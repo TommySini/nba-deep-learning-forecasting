@@ -338,3 +338,22 @@ class BedrockTransportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForecastRowsTest(unittest.TestCase):
+    def row(self, module, game_id="espn:1"):
+        return {"game_id": game_id, "game_date_et": "2022-11-02", "module": module, "split": "train",
+                "messages": [{"role": "system", "content": "Scout."},
+                             {"role": "user", "content": "Pregame: BOS at CLE on 2022-11-02. Analyze."},
+                             {"role": "assistant", "content": "Cleveland's frontcourt decides it.\n"}]}
+
+    def test_matchup_target_ends_with_smoothed_probability(self):
+        rows = [self.row("Home team"), self.row("Matchup"), self.row("Matchup", "espn:2")]
+        result = pilot.forecast_rows(rows, {"espn:1": 1.0, "espn:2": 0.0}, {"espn:1": 0.4})
+        self.assertEqual(result[0], rows[0])
+        self.assertEqual(result[1]["module"], "Matchup forecast")
+        self.assertTrue(result[1]["messages"][1]["content"].endswith("probability that CLE wins."))
+        self.assertEqual(result[1]["messages"][2]["content"],
+                         "Cleveland's frontcourt decides it.\n\nHome win probability: 0.82")
+        self.assertTrue(result[2]["messages"][2]["content"].endswith("Home win probability: 0.00"))
+        self.assertEqual(rows[1]["module"], "Matchup")  # inputs are not modified
