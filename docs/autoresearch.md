@@ -26,7 +26,8 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 ## Rules the agent must not break
 
 - Pregame inputs only: every source at or before tipoff minus 60 minutes. Never feed raw ESPN responses, recaps or results to a model.
-- **Language-model knowledge cutoff.** A base model trained on text after a game has seen its result. Qwen2.5 (September 2024) is clean only for later games. Qwen4 (December 4, 2026) has seen every historical season, so its text-arm scores are valid only for games after its release, which means the 2026–27 season scored prospectively. Report every text-arm result with the base model and the evaluated dates.
+- **Market prices are the benchmark, never a model input** (maintainer decision, December 17, 2026). The question is whether the model beats the market. Training targets may still blend in the cutoff moneyline (0.3 weight); the smoothing sweep tests that choice.
+- **Language-model knowledge cutoff.** A model trained on text from after a game may recall its result. Qwen2.5 (September 2024) predates the published TEST period; Qwen3 and later, and current frontier models, do not. Such a model may write reports for historical games only if every report passes the leakage screen and the recall probe shows no game-level recall; any report-arm claim must also hold on games after the model's release (the 2026–27 season, scored prospectively). Report every text-arm result with the model and the evaluated dates.
 - Writer leakage: a game the writer trained on (its teacher saw the postmortem) cannot count as an evaluated game with reports.
 - Keep frozen datasets frozen. The published paper results are reproducible from commit `5cb0122` (main after PR #15); later model edits do not need to preserve them.
 - Rewrite, don't accumulate: experiments edit the implementing file; no `_v2` copies.
@@ -35,9 +36,11 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 Each run takes about one minute on a laptop, so a night holds about 200 runs. The game arrays are cached in `runs/experiments/` by the hashes of their inputs. Ideas that need no new text go here: architecture, regularization, ensembling, target smoothing, calibration, market features and how the report vector enters.
 
-## GPU outer loop (paid, one job per night at most)
+## Language-model work: local first, then paid GPU
 
-GPU work generates new text or new adapters. Before each launch the agent writes a launch plan, checks the cost ledger (`config/writer_budget.json`; about $102 of the $200 cap remained on December 3, 2026) and waits for maintainer approval. The `cs230` AWS sign-in is bound to Codex only, so Codex or a maintainer launches the job with the scoped worker roles in `infra/aws/`. Validate a small TRAIN-only fixture before any full run.
+Run language-model work where it costs nothing first: on the M5 Pro with MLX (48 GB unified memory; Qwen2.5-14B is cached and `mlx_lm` includes LoRA training) or through the Stanford Claude seat (`scouting.py direct-teacher --stanford` already uses it). Move a job to AWS only when a measured local run would take more than a night, or the model needs CUDA (Qwen4's mixture-of-experts layers are not in the installed `mlx_lm`).
+
+Paid GPU work generates new text or new adapters. Before each launch the agent writes a launch plan, checks the cost ledger (`config/writer_budget.json`; $84.29 available on December 17, 2026, with $17.25 still reserved for the unreconciled `cs230-season-notes-59` job) and waits for maintainer approval. The `cs230` AWS sign-in is bound to Codex only, so Codex or a maintainer launches the job with the scoped worker roles in `infra/aws/`. Validate a small TRAIN-only fixture before any full run.
 
 Make each GPU hour count:
 
@@ -49,20 +52,26 @@ Make each GPU hour count:
 
 ## Queue
 
-Status: `next`, `queued`, `needs-approval`, `running`, `done`, `dropped`. The agent works top to bottom within its lane and records results in the ledger, not here.
+Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`, `dropped`. Lanes: CPU (harness runs), Local (MLX or the Stanford seat, $0), GPU (AWS, paid), Data. The agent works top to bottom within its lane and records results in the ledger, not here.
 
 | Status | Lane | Idea |
 | --- | --- | --- |
 | done | CPU | Season-shuffled CV for the statistics arms versus the chronological split |
-| next | CPU | Cutoff moneyline as an input feature (forecaster learns a market adjustment) |
+| dropped | CPU | Cutoff moneyline as an input feature: the market is the benchmark, never an input |
+| needs-decision | CPU | All-season nested shuffle: draw TRAIN, DEV and TEST seasons from the fourteen complete seasons 2012–13 to 2025–26 so every season is tested once; this consumes the published TEST period |
+| next | Local | Closed-book recall probe: from only the date and teams, can Qwen2.5-14B, Qwen4-35B-A3B or Claude name a historical game's winner and score, or a team's final record? Compare winner accuracy with the moneyline favourite's |
+| queued | Local | Report leakage screen: run `postgame_screen.py` rules and a citation-grounding check on every generated report; flag final records, playoff results, awards, later trades and claims the cited packet does not support |
+| queued | Data | Screen game notes for betting lines and spreads, which would bring the market back into the inputs |
+| queued | Local | MLX fixture: measure Qwen2.5-14B LoRA training and report generation speed on the M5 Pro to decide what leaves AWS |
+| queued | Local | Season-fold cross-fitted writer adapters, required before any report-arm claim on shuffled seasons |
+| queued | Local | Research agents in the Jajal et al. pattern (prompted, not fine-tuned): game card, availability, home team, away team, matchup, gap analysis |
+| queued | Local | Frontier forecasters on identical research context (Claude through the Stanford seat), raw and with Platt or isotonic calibration fitted on TRAIN |
+| queued | Local | Fine-tuned forecaster baseline (Jajal et al.): the matchup target ends with a home-win probability, 0.7 × outcome + 0.3 × cutoff moneyline (`scouting.py forecast-examples --out <run>` builds the corpus); sample five times at temperature 0.2, parse the probability and take the median |
+| needs-approval | GPU | Qwen4-35B-A3B: TRAIN-only fixture (transformers 5.26 or later, PEFT and bitsandbytes support for its mixture-of-experts and Gated DeltaNet layers) |
 | queued | CPU | Market smoothing weight sweep (0, 0.15, 0.3, 0.5) on season-shuffled CV |
 | queued | CPU | Wider ensembles and seed bagging for the statistics network |
 | queued | CPU | Post-hoc calibration (Platt, isotonic) fitted on TRAIN out-of-fold forecasts |
-| needs-approval | GPU | Qwen4-35B-A3B writer: TRAIN-only fixture (transformers, PEFT and bitsandbytes support for its MoE and Gated DeltaNet layers) |
-| needs-approval | GPU | Fine-tuned forecaster baseline (Jajal et al.): the writer's matchup target ends with a home-win probability, 0.7 × outcome + 0.3 × cutoff moneyline (`scouting.py forecast-examples --out <run>` builds the corpus); at inference sample the matchup section five times at temperature 0.2, parse the probability and take the median |
-| needs-approval | GPU | Season-fold cross-fitted writer adapters so the text arm can be scored on shuffled seasons |
-| queued | GPU | Research agents: one per team versus one per evidence type (injuries, form, matchup), feeding one fine-tuned forecaster |
-| queued | Data | Prospective 2026–27 evaluation against Polymarket, scored as games finish |
+| queued | Data | Prospective 2026–27 evaluation against Polymarket and the moneyline, scored as games finish |
 
 ## Morning review
 
