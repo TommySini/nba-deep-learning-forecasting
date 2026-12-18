@@ -83,7 +83,9 @@ def fit_forecasts(inputs, boosting_params):
     for split in ("train", "test"):
         values = scaler.transform(inputs[split + "_x"])
         stats[split] = torch.tensor(np.nan_to_num(values), dtype=torch.float32)
-        projected = report_scaler.transform(pca.transform(inputs[split + "_v"].astype(float)))
+        vectors = inputs[split + "_v"].astype(float)
+        projected = (report_scaler.transform(pca.transform(vectors)) if len(vectors)
+                     else np.zeros((0, pca.n_components_)))
         projected[:, 128:] = 0
         reports[split] = torch.tensor(np.pad(projected, ((0, 0), (0, 252 - projected.shape[1]))), dtype=torch.float32)
         masks[split] = inputs[split + "_mask"]
