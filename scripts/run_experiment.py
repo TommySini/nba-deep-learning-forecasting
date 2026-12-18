@@ -33,6 +33,8 @@ ODDS = ROOT / "data/supplements/historical_moneylines/game_odds.csv.gz"
 SEASONS = tuple(range(2012, 2024))  # complete seasons that never overlap the TEST period
 CACHE_INPUTS = ("config/gradient_boosting.json", "scripts/prepare_forecast_inputs.py",
                 "scripts/run_gradient_boosting.py", "scripts/box_score_features.py")
+RUN_CODE = CACHE_INPUTS + ("scripts/run_experiment.py", "scripts/train_report_conditioned_network.py",
+                           "scripts/nba_dataset.py")  # files whose edits change a run's result
 MODELS = ("off", "on", "gb")
 
 
@@ -109,10 +111,11 @@ def run(games, boosting, args):
                                 "TRAIN with reports": score(fit & paired, y, fitted, games["market"])})
         folds.append({"name": name, "fit_games": int(fit.sum()),
                       "DEV": score(evaluate, y, forecasts, games["market"])})
-    scores = {label: {key: (round(float(np.mean([f[label][key] for f in train_forecasts])), 5)
-                            if key not in ("games", "market_games") else train_forecasts[0][label][key])
+    scores = {label: {key: (round(float(np.mean([f[label][key] for f in train_forecasts])))
+                            if key in ("games", "market_games")
+                            else round(float(np.mean([f[label][key] for f in train_forecasts])), 5))
                       for key in train_forecasts[0][label]}
-              for label in ("TRAIN", "TRAIN with reports")}
+              for label in ("TRAIN", "TRAIN with reports")}  # per-fit averages when there are several fits
     scores["DEV"] = score(dev, y, forecasts, games["market"])
     scores["DEV with reports"] = score(dev & paired & visible, y, forecasts, games["market"])
     by_season = {str(s): score(dev & (games["seasons"] == s), y, forecasts, games["market"])
@@ -135,12 +138,13 @@ def main():
     parser.add_argument("--no-record", action="store_true", help="Print the result without appending to the ledger")
     args = parser.parse_args()
     started = time.monotonic()
+    commit, uncommitted = git("rev-parse", "--short", "HEAD"), bool(git("status", "--porcelain", *RUN_CODE))
     games, boosting = load_games()
     scores, folds, by_season, hidden = run(games, boosting, args)
     row = {
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": git("rev-parse", "--short", "HEAD"),
-        "uncommitted": bool(git("status", "--porcelain", "scripts", "config")),
+        "commit": commit,
+        "uncommitted": uncommitted,
         "description": args.description,
         "split": ("published" if not (args.dev_seasons or args.season_folds)
                   else f"dev seasons {sorted(args.dev_seasons)}" if args.dev_seasons
