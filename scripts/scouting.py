@@ -3,7 +3,8 @@
 The published run uses report-cohort to verify game membership, prepare-reports
 to rebuild the inference packets, and infer with the fitted adapter to write
 the home, away and matchup reports. prepare-teacher and direct-teacher build
-new training targets. The remaining stages support the original small
+new training targets. forecast-examples adds a market-smoothed home-win
+probability to each matchup target for the fine-tuned forecaster baseline. The remaining stages support the original small
 writer-draft and manual-review workflow used for the first training games.
 See docs/writer.md for commands and artifact locations.
 """
@@ -950,6 +951,48 @@ def stage_teacher(run, config, *, client=None, dry_run=False, rows=None, postgam
             "cap_cents": round(config["teacher_spend_cap_usd"] * 100)}
 
 
+FORECAST_INSTRUCTION = ("\n\nAfter the matchup section, finish with one line exactly in the form "
+                        "`Home win probability: 0.57`, giving your calibrated probability that {home} wins.")
+MARKET_WEIGHT = 0.3
+
+
+def forecast_rows(rows, outcomes, markets):
+    """Append a market-smoothed home-win probability to each matchup target (Jajal et al., 2026).
+
+    The target is 0.7 x outcome + 0.3 x the cutoff moneyline probability, or the outcome when
+    no quote exists, so one adapter learns to write the reports and to forecast the game.
+    """
+    result = []
+    for row in rows:
+        if row["module"] == "Matchup":
+            outcome, market = outcomes[row["game_id"]], markets.get(row["game_id"])
+            probability = outcome if market is None else (1 - MARKET_WEIGHT) * outcome + MARKET_WEIGHT * market
+            *context, prompt, target = row["messages"]
+            home = re.match(r"(?:Pregame: )?\S+ at (\S+) on \d{4}-\d\d-\d\d", prompt["content"]).group(1)
+            row = {**row, "module": "Matchup forecast", "messages": [
+                *context, {**prompt, "content": prompt["content"] + FORECAST_INSTRUCTION.format(home=home)},
+                {**target, "content": f"{target['content'].rstrip()}\n\nHome win probability: {probability:.2f}"}]}
+        result.append(row)
+    return result
+
+
+def stage_forecast_examples(run, destination):
+    from math import isfinite
+    from run_experiment import load_games
+    games, _ = load_games()
+    ids = games["ids"].tolist()
+    outcomes = dict(zip(ids, games["y"].astype(float).tolist()))
+    markets = {g: m for g, m in zip(ids, games["market"].astype(float).tolist()) if isfinite(m)}
+    path = Path(destination) / "research_examples.jsonl"
+    _require(not path.exists(), "Choose a new forecast directory")
+    rows = forecast_rows([json.loads(line) for line in (Path(run) / "research_examples.jsonl").open() if line.strip()],
+                         outcomes, markets)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    return {"rows": len(rows), "forecast_rows": sum(r["module"] == "Matchup forecast" for r in rows),
+            "without_market": sum(r["module"] == "Matchup forecast" and r["game_id"] not in markets for r in rows)}
+
+
 def encode(records):
     return ("\n".join(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in records) + "\n").encode()
 
@@ -1179,7 +1222,7 @@ details .links {margin:.2rem 0 .7rem} article>p:last-child {margin:1.5rem 0 0;fo
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "check", "select", "research", "infer", "ingest", "rows", "postgame",
+    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "forecast-examples", "check", "select", "research", "infer", "ingest", "rows", "postgame",
                                           "teacher-pack", "teacher", "export-scouts", "status", "inspect"])
     parser.add_argument("--run", type=Path, default=ROOT / "runs/writer")
     parser.add_argument("--frozen-run", type=Path, default=ROOT / "runs/writer",
@@ -1196,14 +1239,17 @@ def main():
     parser.add_argument("--after-scouting", action="store_true", help="teacher-pack: prepare a controller that can build rows from AWS scouting outputs")
     parser.add_argument("--decisions", type=Path, help="human decisions for export-scouts")
     parser.add_argument("--stanford", action="store_true", help="Use Stanford Claude Code for direct-teacher")
+    parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
+    if args.stage == "forecast-examples" and args.out is None:
+        parser.error("forecast-examples requires --out")
     if args.stage == "export-scouts" and args.decisions is None:
         parser.error("export-scouts requires --decisions")
     if args.stage in {"prepare-reports", "infer", "ingest"} and args.round is None:
         parser.error(f"{args.stage} requires --round")
     config = load_config(args.config)
     stages = {"prepare-reports": lambda: prepare_reports(args.round, args.frozen_run, config),
-              "prepare-teacher": lambda: prepare_teacher(args.run, args.frozen_run), "report-cohort": lambda: report_cohort(args.run), "direct-teacher": lambda: stage_direct_teacher(args.run, config, stanford=args.stanford), "export-scouts": lambda: export_scout_examples(args.run, args.decisions), "check": lambda: {"teacher_blockers": readiness(config)},
+              "prepare-teacher": lambda: prepare_teacher(args.run, args.frozen_run), "report-cohort": lambda: report_cohort(args.run), "direct-teacher": lambda: stage_direct_teacher(args.run, config, stanford=args.stanford), "forecast-examples": lambda: stage_forecast_examples(args.run, args.out), "export-scouts": lambda: export_scout_examples(args.run, args.decisions), "check": lambda: {"teacher_blockers": readiness(config)},
               "select": lambda: stage_select(args.run, config), "inspect": lambda: stage_inspect(args.run),
               "research": lambda: stage_research(args.run, config),
               "infer": lambda: stage_infer(args.round, args.snapshot_path, cpu_offload_gb=args.cpu_offload_gb, writer_adapter=args.writer_adapter, adapted_only=args.adapted_only),
