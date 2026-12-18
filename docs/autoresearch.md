@@ -66,4 +66,9 @@ Status: `next`, `queued`, `needs-approval`, `running`, `done`, `dropped`. The ag
 
 ## Morning review
 
-The dashboard shows the latest runs, the best kept result per arm, season-level DEV scores, budget use and this queue. Maintainers leave comments on it; the agent reads them at the start of each session and turns them into queue edits.
+The [dashboard](https://app.paradev.com/page/nba-forecasting-autoresearch-22besz) shows the latest runs, the best kept result per arm, season-level DEV scores, budget use and this queue. Maintainers leave comments on it; the agent reads them at the start of each session and turns them into queue edits. Refresh it with:
+
+```sh
+.venv/bin/python scripts/experiment_dashboard.py runs/experiments/dashboard.html
+paradev pages publish runs/experiments/dashboard.html --page af5ea7c7-2ed7-4463-a129-854b26386ae3 --label "<what changed>"
+```
