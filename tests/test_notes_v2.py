@@ -35,6 +35,92 @@ def capture(ts, original, digest, status="200"):
 
 
 class NotesV2Tests(unittest.TestCase):
+    def test_upcoming_story_requires_observation_before_cutoff_and_rechecks_after_final(self):
+        final = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
+        pending = {k: v for k, v in final.items() if not k.endswith("_score")}
+        url = "https://www.nba.com/celtics/news/preview-cavs"
+        item = dict(title="Game Preview: Celtics vs Cavaliers", permalink=url, date="2024-12-02T15:00Z",
+                    modified="2024-12-02T16:00Z", status="publish", type="article",
+                    contentExpanded=[dict(type="paragraph", text="Boston will host the Cavaliers tonight. " * 18)])
+
+        def payload():
+            return ('<script id="__NEXT_DATA__">' + json.dumps({"props": {"pageProps": {"pageObject": item}}})
+                    + '</script>').encode()
+
+        def record(fixture, receipt):
+            before = notes.records_before([final]) if "home_score" in fixture else {}
+            return articles.article_record("BOS", url, payload(), [fixture], before, 60, retrieved=receipt)
+
+        for bad in (None, "2024-12-02T15:59Z", "2024-12-02T22:00:01Z"):
+            self.assertIsNone(record(pending, bad))
+        receipt = "2024-12-02T22:00Z"
+        saved = record(pending, receipt)
+        self.assertEqual(saved["game_id"], "g")
+        self.assertEqual(record(final, receipt), saved)
+        with tempfile.TemporaryDirectory() as tmp:
+            recent = Path(tmp) / "recent_notes"
+            slate = Path(tmp) / "prospective_notes" / "2024-12-02"
+            slate.mkdir(parents=True)
+            fixture = dict(pending, tipoff_utc=final["scheduled_start_utc"])
+            (slate / "manifest.json").write_text(json.dumps({"games": {"g": fixture}}))
+            (recent / "articles").mkdir(parents=True)
+            (recent / saved["path"]).write_bytes(gzip.compress(payload()))
+            (recent / "articles.jsonl").write_text(json.dumps(dict(saved, retrieved_at_utc=receipt)) + "\n")
+            (recent / "manifest.json").write_text('{"games": {}}')
+            (recent / "outcomes.jsonl").write_text('{"game_id": "earlier"}\n')
+            with patch.object(prospective, "season_finals", return_value={"earlier": {"game_id": "earlier"}}):
+                prospective.validate_recent(recent, CONFIG)
+        item["contentExpanded"][0]["text"] += "In a 110-100 home win over the Cavaliers."
+        self.assertIsNone(record(final, receipt))
+
+    def test_recap_with_publisher_in_another_paragraph(self):
+        g = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
+        self.assertTrue(articles.reports_final(g, "BOS", "In a 110–100 home win over the Cavaliers, they rallied."))
+        self.assertTrue(articles.reports_final(g, "CLE", "A 100-110 loss to Boston."))
+        self.assertFalse(articles.reports_final(g, "CLE", "In a 100-110 loss to Chicago on Friday."))
+        self.assertFalse(articles.reports_final(g, "CLE", "Last week’s 112-110 win over the Celtics."))
+
+    def test_older_notes_sections_stop_before_unrelated_content(self):
+        def extract(team, *paras):
+            blocks = [dict(type="paragraph", text=p) for p in paras]
+            return articles.article_body(team, dict(title="Game Preview", contentStructured=blocks))
+
+        notes = "The teams have split the first two meetings of the season. " * 3
+        for team, parts in [
+            ("MIA", ["Series Notes:", "- " + notes, "What to watch for:"]),
+            ("DEN", ["SERIES NOTES\n" + notes]),
+            ("IND", ["Matchup\nNoteworthy\n" + notes + "\nTickets\nBuy tickets"]),
+            ("NYK", ["News and Notes:", notes]),
+            ("OKC", ["In the Notes:", "- " + notes, "Broadcast info:"]),
+        ]:
+            kind, text = extract(team, "Intro", *parts, "More information")
+            self.assertEqual(kind, "notes_section")
+            self.assertIn("meetings of the season", text)
+            self.assertNotRegex(text, "Intro|Tickets|More information|Broadcast|What to watch")
+        self.assertEqual(extract("MIA", "Game Notes:", "- Short note")[0], "matchup_preview")
+
+    def test_chicago_columns_separate_pregame_scouting_from_roundups_and_finals(self):
+        g = dict(game("g", "2022-12-02T23:00Z", "BOS", "CLE", 2022),
+                 away_abbr="CHI", away_team="Chicago Bulls")
+        url = "https://www.nba.com/bulls/news/chuck-checks-in-12-02-22"
+        preview = "CCI PREVIEW: " + "The Bulls face the Celtics tonight in Boston. " * 15
+
+        def record(header, section=preview):
+            lines = [header, section, "CCI 24 SECONDS NBA NEWS AND NOTES", "Unrelated game scores"]
+            item = dict(title="Chuck Checks In - 12.02.22", permalink=url, date="2022-12-02T14:00Z",
+                        modified="2022-12-02T15:00Z", status="publish", type="article",
+                        contentExpanded=[dict(type="paragraph", text=p) for p in lines])
+            raw = ('<script id="__NEXT_DATA__">' + json.dumps({"props": {"pageProps": {"pageObject": item}}})
+                   + '</script>').encode()
+            return articles.article_record("CHI", url, raw, [g], notes.records_before([g]), 60)
+
+        row = record("GAME NIGHT FROM BOSTON: Bulls at Celtics")
+        self.assertEqual(row["kind"], "matchup_preview")
+        self.assertNotIn("Unrelated", row["text"])
+        self.assertIsNone(record("FINAL FROM BOSTON: Bulls at Celtics"))
+        self.assertIsNone(record("GAME NIGHT FROM BOSTON: Bulls at Celtics", "TV and radio " * 40))
+        self.assertIsNone(record("GAME NIGHT FROM MIAMI: Heat at Bulls", "CCI PREVIEW: " + "Matchup " * 90))
+
     def test_title_dates_records_and_result_headlines(self):
         for title in ["Things to Know: Cavs at Boston 11-29-26", "Game Preview | Sixers (12-10, 7-6 away) at Boston",
                       "Game Notes: Celtics vs Sixers, Nov. 29, 2026", "Game Preview | Sixers 31/82"]:
@@ -69,10 +155,40 @@ class NotesV2Tests(unittest.TestCase):
         item["taxonomy"] = {"games": {"9": "20241030/NYKBOS"}}
         self.assertIsNone(record("preview"))
         self.assertEqual(record("preview-20241102")["match_basis"], "dated_path")
+        self.assertEqual(record("preview-november-2-2024")["match_basis"], "dated_path")
+        item["modified"] = item["date"]
+        self.assertIsNone(record("preview-20241102"))
+        item["modified"] = "2024-11-01T21:00Z"
         item["title"] = "Game Notes: Celtics (1-0) at Sixers (0-0)"
         self.assertEqual(record("preview")["match_basis"], "both_pregame_records")
         item["contentStructured"][0]["text"] = "Rockets scoring and defense. " * 35
         self.assertIsNone(record("preview-20241102"))
+
+    def test_printed_fixture_distinguishes_rematches_with_stale_tags(self):
+        games = [game(f"g{d}", f"2024-11-0{d}T23:00Z", "BOS", "CLE") for d in (1, 2)]
+        index = articles.game_index(games)
+
+        def match(header):
+            return articles.match_article(index, "BOS", stamp("2024-11-01T15:00Z"),
+                                          {"7": "20241018/PHIBOS"}, "/notes", "Game Notes: Boston vs. Cleveland",
+                                          "Cleveland Cavaliers @ Boston Celtics" + header + " • 7:00 pm ET",
+                                          notes.records_before(games))
+
+        self.assertEqual(match("Friday, November 1, 2024"), (games[0], "dated_header"))
+        self.assertEqual(match("Saturday, November 2, 2024"), (games[1], "dated_header"))
+        self.assertEqual(match("Friday, November 2, 2024"), (None, None))
+        self.assertEqual(match("Saturday, November 2, 2023"), (None, None))
+
+    def test_early_preview_requires_next_opponent_and_correct_weekday(self):
+        games = [game("g1", "2024-11-01T23:00Z", "BOS", "CLE")]
+
+        def match(lead):
+            return articles.match_article(games, "BOS", stamp("2024-10-30T22:00Z"), {}, "/preview",
+                                          "Game Preview: Boston vs. Cavs", lead, {})
+
+        self.assertEqual(match("The Celtics host Cleveland on Friday."), (games[0], "early_preview"))
+        self.assertEqual(match("The Celtics host Cleveland on Tuesday."), (None, None))
+        self.assertEqual(match("The Celtics host Dallas on Friday."), (None, None))
 
     def test_archived_story_verifies_bytes_time_and_only_extracts_the_body(self):
         games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE")]
@@ -209,6 +325,16 @@ class NotesV2Tests(unittest.TestCase):
         front = ("Cleveland Cavaliers at Boston Celtics Tuesday, December 1st, 2026. "
                  "Upcoming: December 4 Philadelphia 76ers. " + "notes " * 110)
         self.assertIn("masthead_date_mismatch", prospective.slate_header_flags(front, g, "CLE", before, CONFIG))
+
+    def test_masthead_after_stats_table_overrides_incidental_date(self):
+        g = game("g", "2026-12-04T23:00Z", "PHI", "CLE")
+        before = {("g", "home"): (9, 8), ("g", "away"): (8, 9)}
+        front = ("Cleveland Cavaliers at Philadelphia 76ers. " + "stats " * 140
+                 + "On this day in history December 4. TUESDAY , DECEMBER 1, 2026 "
+                   "7:30 P.M. EST REGULAR SEASON GAME #18")
+        self.assertIn("masthead_date_mismatch", prospective.slate_header_flags(front, g, "CLE", before, CONFIG))
+        current = front.replace("TUESDAY , DECEMBER 1", "FRIDAY , DECEMBER 4")
+        self.assertNotIn("masthead_date_mismatch", prospective.slate_header_flags(current, g, "CLE", before, CONFIG))
 
     def test_final_scoreboard_requires_completed_matching_games_and_keeps_labels_separate(self):
         day = date(2026, 11, 23)

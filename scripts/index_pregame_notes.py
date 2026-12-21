@@ -23,13 +23,8 @@ INDEX = DEST.parent / "pregame_notes.parquet"
 
 def schedule(config):
     """Keep a row for each side even if neither team has an eligible source."""
-    games = {g["game_id"]: g for g in load_history(config) + season_games(DIRECTORY)}
-    for path in sorted(DEST.glob("????-??-??/manifest.json")):
-        for gid, game in json.loads(path.read_bytes())["games"].items():
-            if gid not in games:
-                day = date.fromisoformat(game["game_date_et"])
-                games[gid] = dict(game, scheduled_start_utc=game["tipoff_utc"], season=day.year - (day.month < 7))
-    return sorted(games.values(), key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+    games = load_history(config) + season_games(DIRECTORY, include_scheduled=True)
+    return sorted(games, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
 
 
 def source(gid, team, kind, collection, evidence, available, url, path, checksum, text, archive=None,
@@ -139,8 +134,12 @@ def articles():
         for row in read_rows(directory / "articles.jsonl"):
             archive = row.get("archive")
             available = max(stamp(row[k]) for k in ("published_utc", "modified_utc", "captured_utc") if row.get(k))
+            evidence = "archive_proven" if archive else "site_timestamped"
+            received = stamp(row["retrieved_at_utc"])
+            if not archive and available <= received <= stamp(row["cutoff_utc"]):
+                evidence, available = "pregame_capture", received
             yield source(row["game_id"], row["publisher"], row["kind"], directory.name,
-                         "archive_proven" if archive else "site_timestamped", available, row["url"],
+                         evidence, available, row["url"],
                          directory / row["path"], row["sha256"], row["text"], archive and archive["replay_url"],
                          lines=row.get("lines"))
 

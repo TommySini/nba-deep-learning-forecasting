@@ -81,7 +81,9 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 .venv/bin/python scripts/index_pregame_notes.py --validate
 ```
 
-The article collector without `--validate` extends its own journal from live team sites. Use `--historical` for prior seasons. It preserves accepted revisions and stores additional candidates separately from the frozen snapshot. A live search cannot recover every archived version.
+For a new slate, run `scripts/capture_pregame_notes.py --date YYYY-MM-DD` with the Eastern schedule date, then `scripts/collect_recent_articles.py --upcoming` with the same Python interpreter. The article collector uses the saved fixtures and requires receipt of the actual bytes before or at the cutoff. After the games finish, save outcomes separately with `--date YYYY-MM-DD --outcomes` on the capture script. Import completed fixtures with `--recent-finals-through YYYY-MM-DD` and repeat the offline checks and index build above.
+
+Use the article collector without flags to extend the current-season journal, or with `--historical` for prior seasons. It preserves accepted revisions separately from the frozen snapshot. Some migrated articles describe an intervening game even though both publisher timestamps precede it. When the timestamps are identical and another game for that team intervenes, the collector requires an independent pregame capture. A live search cannot recover every archived version.
 
 ## Building a release
 

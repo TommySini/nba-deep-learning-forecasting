@@ -57,16 +57,23 @@ def slate_header_flags(front, game, team, before, config):
     reasons, _ = header_checks(front, game, team, before, config)
     # The schedule lower on a stale cover can contain the requested game.
     # Prefer a fully spelled-out, dated masthead when it contradicts the schedule.
-    masthead = re.search(
+    # In some PDFs the masthead is the last text object on the page.
+    # Away from the opening, require a tip time and game number as well.
+    cover = " ".join(front.split()).replace(" ,", ",")
+    dates = re.finditer(
         r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+"
         r"(January|February|March|April|May|June|July|August|September|October|November|December)"
         r"\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b",
-        " ".join(front.split())[:400], re.I)
-    if masthead:
+        cover, re.I)
+    for masthead in dates:
+        if masthead.start() >= 400 and not re.match(
+                r" \d{1,2}:\d{2} .{0,80}\bGAME #\s*\d+", cover[masthead.end():], re.I):
+            continue
         month, day, year = masthead.groups()
         printed = datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
         if printed.isoformat() != game["game_date_et"]:
             reasons.append("masthead_date_mismatch")
+        break
     return reasons
 
 
@@ -165,6 +172,11 @@ def capture_slate(day, directory, config):
             urls = [base + "?date=" + date_key, base]
             if team in media_files:
                 urls.append(media_files[team])
+            if "HOU" in (game["home_abbr"], game["away_abbr"]):
+                # Both rolling links on the Rockets media page require
+                # cover checks, including on the road.
+                name = "rockets" if team == "HOU" else "visitor"
+                urls.append(f"https://d26dmzpiksq0q.cloudfront.net/shared/game-notes/{name}-game-notes.pdf")
             if team == config["dated_team"]:
                 pair = (game["away_abbr"] + game["home_abbr"]).lower()
                 urls.insert(0, config["dated_url"].format(day=day, pair=pair))
@@ -452,7 +464,8 @@ def validate_recent(directory, config):
     summary = {"completed_games": len(records), "retrospective_pairs": len(games), "unpaired_games": len(singles)}
     if (directory / "articles.jsonl").exists():
         from collect_recent_articles import season_games, validate_articles
-        summary["site_articles"] = validate_articles(directory, season_games(directory), config)
+        fixtures = season_games(directory, include_scheduled=True)
+        summary["site_articles"] = validate_articles(directory, fixtures, config)
     print(json.dumps(summary))
 
 
