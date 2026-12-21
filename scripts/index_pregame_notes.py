@@ -49,6 +49,19 @@ def page_text(pages, bounds=None):
     return "\n\n".join(f"=== PDF PAGE {i} ===\n{pages[i]}" for i in range(first, last + 1))
 
 
+def pdf_selection(raw, text):
+    """Game programs can contain advertising and previews of other fixtures."""
+    if raw.get("scope") == "program_notes":
+        selected = raw.get("program_pages")
+        pages = {int(m[1]): m[0].rstrip() for m in re.finditer(
+            r"^=== PDF PAGE (\d+) ===\n(.*?)(?=^=== PDF PAGE |\Z)", text, re.M | re.S) if m[2].strip()}
+        if not selected or selected != sorted(set(selected)) or any(not pages.get(i) for i in selected):
+            raise ValueError("Invalid game program page selection")
+        return "notes_section", "\n\n".join(pages[i] for i in selected)
+    kind = {"png": "image_excerpt", "pdf_prefix": "pdf_excerpt"}.get(raw.get("raw_format"), "pdf")
+    return kind, text
+
+
 def historical_sources():
     hosts = {}
     # Frozen links are immutable. A reviewed correction only suppresses the
@@ -69,7 +82,7 @@ def historical_sources():
             if doc["kind"] == "html_post":
                 kind = "game_notes" if "game notes" in doc["title"].lower() else "notes_section"
             else:
-                kind = {"png": "image_excerpt", "pdf_prefix": "pdf_excerpt"}.get(raw.get("raw_format"), "pdf")
+                kind, text = pdf_selection(raw, text)
             yield source(gid, doc["team"], kind, directory.name, doc["tier"], availability_time(doc), raw["url"],
                          resolve_source_path(ROOT, raw["raw_path"]), raw["sha256"], text, raw.get("replay_url"))
 
@@ -122,7 +135,8 @@ def current_pdfs():
         available = stamp(raw["retrieved_at_utc"] if captured else raw["source_time_utc"])
         if available > stamp(game["cutoff_utc"]):
             raise ValueError(f"Late PDF for {gid} {team}")
-        yield source(gid, team, "pdf", DEST.name if captured else DIRECTORY.name,
+        kind, text = pdf_selection(raw, text)
+        yield source(gid, team, kind, DEST.name if captured else DIRECTORY.name,
                      "pregame_capture" if captured else raw["evidence"], available, raw.get("url") or raw["source_url"],
                      path, sha, text, raw.get("replay_url"))
 

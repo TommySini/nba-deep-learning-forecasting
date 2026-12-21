@@ -37,7 +37,7 @@ FIXTURE = re.compile(
 EXCLUDE = re.compile(
     r"\b(?:post[- ]?game|rewind|highlights?|photos?|takeaways|quotes|diary|postponed|rescheduled|"
     r"wrap[- ]?up(?! (?:the )?season series)|observations|summer league|pre[- ]?season|playoffs?|play-in|season preview|draft|"
-    r"tickets?|promotions?|betting|odds|fantasy|all[- ]?star|final score|box score|podcast|"
+    r"tickets?|promotions?|betting|odds|fantasy|all[- ]?star|final score|box score|podcast|popcorn machine|"
     r"the fast break|watch part(?:y|ies)|celebrat(?:e|ion)|jerseys? to be|fan appreciation|broadcast team|"
     r"to honor|to unveil|giveaway|bobblehead night|broadcast of|donat(?:e|ion)|benefit|announces?|press release|"
     r"comes? up short|post[- ]?mortem|media availability|fan guide|ticket offer|game[ -]?day changes?|"
@@ -65,7 +65,8 @@ SITE = {"DAL": "mavs", "PHI": "sixers", "CHA": "hornets", "POR": "blazers"}
 SLUGS = {team: slug for slug, team in json.loads(CONFIG_PATH.read_text())["slugs"].items()}
 EXTRA_FEEDS = {"NYK": "category/game-notes", "POR": "tag/preview", "DEN": "category/game-preview",
                "DAL": "category/inside-report", "GSW": "category/gameday", "BOS": "tag/game-preview"}
-REPORT_KINDS = ("pdf", "game_notes", "notes_section", "reprinted_notes", "pdf_excerpt", "image_excerpt", "matchup_preview")
+REPORT_KINDS = ("pdf", "game_notes", "notes_section", "scouting_section", "reprinted_notes",
+                "pdf_excerpt", "image_excerpt", "matchup_preview")
 
 
 def report_rank(row):
@@ -83,16 +84,38 @@ def story_text(blocks):
     """Some migrated story blocks contain old byline scripts or Drupal media metadata."""
     text = blocks_text(blocks)
     text = re.sub(r'(?m)^\s*addByline\([^\n]*?\);[ \t]*', '', text)
+    text = re.sub(r"(?m)^var switchTo5x=true;stLight\.options\([^\n]*\);\s*", "", text)
+    text = re.split(r'(?m)^jQuery\(document\)\.ready\([^\n]+\n\s*jQuery\("#buybtn"\)', text, maxsplit=1)[0]
     text = re.sub(r'\[\[\{"fid":.*?\}\]\]', '', text, flags=re.S)
     text = re.sub(r'\(function\(d, s, id\).*?"twitter-wjs"\);', '', text, flags=re.S)
     text = re.sub(r'\(function \(\$\) \{.*?\}\)\(jQuery\);', '', text, flags=re.S)
     return re.sub(r'try\{Typekit\.load\(\);\}catch\(e\).*?\{\}', '', text).strip()
 
 
+def story_lines(blocks):
+    return [line for block in blocks if (line := html.unescape(blocks_text([block])).strip())]
+
+
 def printed_notes(team, blocks):
     """Older team pages use bold paragraphs or line breaks in place of headings."""
     labels = {"MIA": {"game notes", "series notes"}, "NYK": {"game notes", "news and notes"},
-              "OKC": {"in the notes"}, "DEN": {"series notes"}, "IND": {"noteworthy"}}
+              "OKC": {"in the notes"}, "DEN": {"series notes"}, "IND": {"noteworthy"}, "WAS": {"other notes"}}
+    if team in {"NOP", "CHA", "LAC", "MEM"}:
+        lines = story_lines(blocks)
+        if team == "NOP":
+            # Each side has a record, previous game, projected lineup and notes.
+            # Both sections are written by New Orleans, regardless of order.
+            ends = [i for i, line in enumerate(lines) if i >= 3 and line.startswith("Notes:")
+                    and re.search(r"\(\d{1,2}[-–]\d{1,2}", lines[i - 3])]
+            if len(ends) == 2 and ends[1] == ends[0] + 4:
+                return "\n".join(lines[ends[0] - 3:ends[1] + 1])
+        elif team == "MEM":
+            first = next((i for i, s in enumerate(lines) if s.rstrip(":").lower() == "misc. notes"), None)
+            last = next((i for i, s in enumerate(lines) if s.lower() == "one obscure stat"), None)
+            if first is not None and last is not None and first < last < len(lines) - 1:
+                return "\n".join(lines[first:last + 2])
+        else:
+            return "\n".join(s for s in lines if re.match(r"^(?:Game Notes|Notes):\s+", s, re.I))
     if team not in labels:
         return ""
     if team == "IND":
@@ -117,6 +140,38 @@ def printed_notes(team, blocks):
                 break
             parts.append(part)
         return blocks_text(parts)
+    return ""
+
+
+def scouting_section(team, blocks):
+    """Keep the explicitly labeled scouting report, excluding promotions and live game widgets."""
+    if team not in {"GSW", "CHA", "OKC"}:
+        return ""
+    lines = story_lines(blocks)
+    if team == "CHA":
+        # Multi-game previews can have several opponents. Only take a single matchup.
+        starts = [i for i, s in enumerate(lines) if s.upper().startswith("SCOUTING THE ")]
+        if len(starts) == 2 and re.match(r"SCOUTING THE (?:BOBCATS|HORNETS)", lines[starts[0]], re.I):
+            sections = []
+            for i in starts:
+                sections.append(lines[i])
+                if len(lines[i].split()) < 12 and i + 1 < len(lines) and i + 1 not in starts:
+                    sections.append(lines[i + 1])
+            return "\n".join(sections)
+    for i, line in enumerate(lines):
+        if team == "OKC" and line.upper() == "SCOUTING REPORT" and len(lines) - i <= 4:
+            return "\n".join(lines[i:])
+        if team == "GSW" and re.match(r"^[A-Z .’\-]{2,27} SCOUTING REPORT", line):
+            # The old template printed both records under the introduction.
+            # The scouting text can also mention a potential record with a win.
+            opening = []
+            if i >= 3 and all(re.fullmatch(r"\(\d{1,2}[-–]\d{1,2}\)", s) for s in lines[1:3]):
+                opening = lines[:3]
+            if line.endswith("SCOUTING REPORT") and i + 1 < len(lines):
+                line += "\n" + lines[i + 1]
+            # The city in the heading sometimes belongs to a prior opponent.
+            # Keep the scouting prose and require it to name the actual opponent.
+            return "\n".join(opening + ["SCOUTING REPORT", line.partition("SCOUTING REPORT")[2].strip()])
     return ""
 
 
@@ -156,9 +211,10 @@ def article_body(team, item):
         inside = False
         for block in blocks:
             line = blocks_text([block]).strip()
-            if re.match(r"By The Numbers$|Here are the RAV4 Things to Know", line, re.I):
+            if re.match(r"By The Numbers$|Here are the RAV4 Things to Know|Below are Six Stats to Know", line, re.I):
                 inside = True
-            if inside and re.search(r"^(Tonight.s Uniforms|Injury Report|How to Watch)", line, re.I):
+            if inside and re.search(r"^(Tonight.s Uniforms|Injury Report|[\w -]{1,30} Injury Report$|How to Watch|"
+                                    r"Where to Watch|Quote(?:\(s\)|s)? to Note)", line, re.I):
                 break
             if inside:
                 parts.append(block)
@@ -175,6 +231,9 @@ def article_body(team, item):
     section = printed_notes(team, blocks)
     if len(section.split()) >= 20:
         return "notes_section", html.unescape(section)
+    section = scouting_section(team, blocks)
+    if len(section.split()) >= 60:
+        return "scouting_section", section
     return "matchup_preview", story_text(blocks)
 
 
@@ -445,6 +504,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
             datetime.fromisoformat(day).strftime("%y%m%d")):
         return None
     kind, body = article_body(team, item)
+    if kind == "scouting_section" and not mentions_opponent(game, team, body.split("SCOUTING REPORT")[-1]):
+        return None
     if kind == "matchup_preview" and (not preview_content(team, title, body)
                                       or not mentions_opponent(game, team, body)):
         return None
@@ -453,7 +514,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     # on a page that also recaps the previous game.
     if RESULT_PATH.search(urlsplit(url).path) and not (kind == "notes_section" and "recap" in title.lower()):
         return None
-    if len(body.split()) < (20 if kind == "notes_section" else 80):
+    if kind in {"game_notes", "matchup_preview"} and len(body.split()) < 80:
         return None
     if RESULT.search(body) or RESULT.search(opening):
         return None

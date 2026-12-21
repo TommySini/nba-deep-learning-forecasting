@@ -35,6 +35,44 @@ def capture(ts, original, digest, status="200"):
 
 
 class NotesV2Tests(unittest.TestCase):
+    def test_program_notes_keep_only_reviewed_pages_and_original_numbers(self):
+        text = pregame.page_text({1: "Sponsor", 2: "Team notes", 3: "Other game", 4: "Head to head", 5: ""})
+        source = {"scope": "program_notes", "program_pages": [2, 4]}
+        self.assertEqual(pregame.pdf_selection(source, text),
+                         ("notes_section", "=== PDF PAGE 2 ===\nTeam notes\n\n=== PDF PAGE 4 ===\nHead to head"))
+        self.assertEqual(pregame.pdf_selection({}, text), ("pdf", text))
+        for selection in ([], [4, 2], [2, 2], [0], [5], [6]):
+            with self.assertRaises(ValueError):
+                pregame.pdf_selection(dict(source, program_pages=selection), text)
+
+    def test_scouting_sections_keep_the_matchup_without_site_furniture(self):
+        def extract(team, *lines):
+            item = dict(title="Game Preview", contentExpanded=[dict(type="paragraph", text=s) for s in lines])
+            return articles.article_body(team, item)
+
+        text = "The Cavaliers average over ten offensive rebounds per game. " * 8
+        for parts in (["INDIANA SCOUTING REPORT" + text], ["CLEVELAND SCOUTING REPORT", text]):
+            kind, body = extract("GSW", "Warriors visit the Cavaliers", "(8-0)", "(3-5)", "Tickets",
+                                 *parts, "Featured promotion", "Live stats")
+            self.assertEqual(kind, "scouting_section")
+            self.assertEqual(body, "Warriors visit the Cavaliers\n(8-0)\n(3-5)\nSCOUTING REPORT\n" + text.strip())
+        self.assertEqual(extract("OKC", "Quotable", "Scouting Report", text)[0], "scouting_section")
+        matchup = ["SCOUTING THE BOBCATS", text, "SCOUTING THE CAVALIERS", text]
+        self.assertEqual(extract("CHA", *matchup, "Tune in")[0], "scouting_section")
+        self.assertEqual(extract("CHA", *matchup, "SCOUTING THE HEAT", text)[0], "matchup_preview")
+        self.assertEqual(extract("GSW", "CLEVELAND SCOUTING REPORT", "Tune in")[0], "matchup_preview")
+
+    def test_paired_lineup_notes_are_one_publishers_section(self):
+        def extract(lines):
+            item = dict(title="Behind the Numbers", contentExpanded=[dict(type="paragraph", text=s) for s in lines])
+            return articles.article_body("NOP", item)
+
+        first = ["NEW ORLEANS (4-5)", "Last game", "First lineup", "Notes: This unit has started four games."]
+        second = ["MIAMI (6-3)", "Last game", "Second lineup", "Notes: Miami had twenty assists on Friday."]
+        self.assertEqual(extract(["Overview", *first, *second, "Sponsor"]), ("notes_section", "\n".join(first + second)))
+        self.assertEqual(extract(first)[0], "matchup_preview")
+        self.assertEqual(extract(first + ["Other section"] + second)[0], "matchup_preview")
+
     def test_upcoming_story_requires_observation_before_cutoff_and_rechecks_after_final(self):
         final = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
         pending = {k: v for k, v in final.items() if not k.endswith("_score")}
