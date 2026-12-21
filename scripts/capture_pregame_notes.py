@@ -490,7 +490,7 @@ def verified_pdfs(directory, prospective):
 
 def write_coverage(directory, prospective):
     """Index verified team sources for completed games, keeping scores out of the CSV."""
-    from collect_recent_articles import report_rank, season_games
+    from collect_recent_articles import report_rank, season_games, wire_credit
 
     pdfs = verified_pdfs(directory, prospective)
     articles = {}
@@ -498,6 +498,8 @@ def write_coverage(directory, prospective):
     if journal.exists():
         with journal.open() as stream:
             for article in map(json.loads, stream):
+                if wire_credit(article):
+                    continue
                 key = article["game_id"], article["publisher"]
                 if key not in articles or report_rank(article) < report_rank(articles[key]):
                     articles[key] = article

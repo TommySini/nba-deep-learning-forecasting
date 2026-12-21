@@ -22,13 +22,15 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 
 | Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 20 (425 games) |
 |---|---:|---:|
-| Full team PDFs | 2,575 / 280 | 205 / 131 |
-| Add team game notes and labeled notes sections | 4,500 / 696 | 264 / 140 |
-| Add labeled scouting sections | 5,384 / 881 | 264 / 140 |
-| Add reviewed reprints and excerpts | 5,473 / 956 | 264 / 140 |
-| Add team-site matchup previews | 9,481 / 2,190 | 302 / 158 |
+| Full team PDFs | 2,618 / 282 | 205 / 131 |
+| Add team game notes and labeled notes sections | 4,573 / 721 | 264 / 140 |
+| Add labeled scouting sections | 5,483 / 915 | 264 / 140 |
+| Add reviewed reprints and excerpts | 5,572 / 989 | 264 / 140 |
+| Add team-site matchup previews | 9,429 / 2,208 | 295 / 156 |
 
-Separate neutral previews cover 4,316 historical games and 418 current games through Dec 20. Counting each game once across team and neutral sources gives 11,131 historical games and all 425 current games. A neutral preview never counts toward a team pair.
+Separate neutral previews cover 4,770 historical games and 418 current games through Dec 20. Counting each game once across team and neutral sources gives 11,354 historical games and all 425 current games. Identified wire copies on team websites count as neutral. A neutral preview never counts toward a team pair.
+
+The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 6,803 historical games and all 425 current games through Dec 20. In 404 of the latter, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 
 Cover review identified 19 historical links to packets for other games (11 Oklahoma City, six New York, two Milwaukee). The working index omits those links. Four affected games have paired reports in the published forecast file, all in TRAIN. The original data, generated reports and published scores remain frozen. These new counts measure available sources, independently of the 396 reports in the final experiment.
 

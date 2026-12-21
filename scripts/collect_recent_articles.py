@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 
 from capture_pregame_notes import DEST, atomic_save, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, MONTHS, REPLAY, blocks_text, load_history, records_before, strip_html, utc
-from collect_pilot import iso, normalize_game, stamp
+from collect_pilot import ET, iso, normalize_game, stamp
 from postgame_screen import DASH, postgame_flags
 from validate_notes_v2 import article_state, inline_text
 
@@ -36,6 +36,7 @@ FIXTURE = re.compile(
     r"on the road|against)\b| @ ", re.I)
 EXCLUDE = re.compile(
     r"\b(?:post[- ]?game|rewind|highlights?|photos?|takeaways|quotes|diary|postponed|rescheduled|"
+    r"four-point play: follow-up|helped fuel .{1,30} win|in (?:a |an )?(?:NBA Cup )?(?:win|loss) (?:versus|over|to)|"
     r"wrap[- ]?up(?! (?:the )?season series)|observations|summer league|pre[- ]?season|playoffs?|play-in|season preview|draft|"
     r"tickets?|promotions?|betting|odds|fantasy|all[- ]?star|final score|box score|podcast|popcorn machine|"
     r"the fast break|watch part(?:y|ies)|celebrat(?:e|ion)|jerseys? to be|fan appreciation|broadcast team|"
@@ -73,6 +74,24 @@ REPORT_KINDS = ("pdf", "game_notes", "notes_section", "scouting_section", "repri
 def report_rank(row):
     """Prefer a dedicated report, then the most substantial item of the same kind."""
     return REPORT_KINDS.index(row["kind"]), -len(row["text"].split()), row["url"]
+
+
+def wire_credit(row):
+    """A team can host a syndicated preview without contributing its own notes."""
+    if row["kind"] != "matchup_preview":
+        return
+    author = row.get("byline")
+    text = " ".join(row["text"].split())
+    if author == "Field Level Media" or "by Field Level Media" in text[:200] or text.endswith("Field Level Media"):
+        return "Field Level Media"
+    if "Data Skrive" in text[-80:]:
+        return "Data Skrive"
+    if re.search(r"(?:^(?:By )?|Copyright \d{4} by )STATS LLC and Associated Press", text, re.I):
+        return "STATS / Associated Press"
+    if text.startswith("STATS LLC --"):
+        return "STATS"
+    if author in ("AP", "Associated Press") or re.search(r"\bAssociated Press\b|\(AP\)", text[:200]):
+        return "Associated Press"
 
 
 def story_blocks(item):
@@ -393,6 +412,10 @@ def candidate_title(title):
 
 def preview_content(team, title, text):
     """Drop broadcast guides, event promotions and daily link roundups with no scouting."""
+    # A recap published after the first meeting can precede the next one by a day.
+    if re.search(r"\bKEY MOMENT\b", text) and re.match(
+            r"^\w+ \d{1,2}, 20\d\d .{3,36} \d{2,3} .{3,36} \d{2,3}\b", " ".join(text[:160].split())):
+        return False
     if team == "NOP" and re.search(r"^How to Watch|things to know about the Pelicans on", title, re.I):
         # These TV listings and daily digests include old box scores.
         return False
@@ -559,6 +582,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     day = game["game_date_et"]
     if max(times) > cutoff or not title_date_matches(title, day):
         return None
+    if team == "IND" and re.search(r"/preview-[^/]+-\d{6}/?$", target.path) and not dated_path(target.path, day):
+        return None
     # Some migrated previews report the outcome of a game the team had
     # yet to play at both identical timestamps. Require independent
     # evidence for an unchanged timestamp spanning another fixture.
@@ -598,16 +623,22 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not (re.match(r"GAME (?:NIGHT|DAY)\b", header, re.I) and re.search(r"\bBulls\b", header, re.I)
                 and mentions_opponent(game, team, header) and re.search(r"\bCCI PREVIEW\b", body, re.I)):
             return None
-    if not named and not column and not (PREVIEW.search(title) and (tags or legacy)
+    # Philadelphia's Game Preview series sometimes names only the theme
+    # in the title. Require the same day's opponent in the outlook itself.
+    outlook = (kind == "scouting_section" and body.startswith("Opponent Outlook")
+               and title.startswith("Game Preview") and reference.astimezone(ET).date().isoformat() == day
+               and mentions_opponent(game, team, body))
+    if not named and not column and not (PREVIEW.search(title) and (tags or legacy or outlook)
                           and not re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I)
                           and mentions_opponent(game, team, opening)):
         return None
-    preview = PREVIEW.search(title) or column or item.get("category") == "Game Preview" or (
+    preview = PREVIEW.search(title) or column or item.get("category") in ("Game Preview", "WU Game Preview") or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))
     # Evaluate an unlabeled story using the complete article even if only a
     # short, separately headed notes section will be included in the index.
     forward = LOOKAHEAD.search(title + "\n" + opening) or (
-        tagged_game(game, team, tags) and re.search(r"\b(?:shootaround update|NBA Cup group stage)\b", title, re.I))
+        tagged_game(game, team, tags) and re.search(r"\b(?:shootaround update|NBA Cup group stage)\b", title, re.I)) or (
+        team == "BKN" and "/nets/news/" in target.path and dated_path(target.path, day) and FIXTURE.search(title))
     if not preview and not (named and forward and mentions_opponent(game, team, opening)
                             and len(SCOUTING.findall(story_text(story_blocks(item)))) >= 4):
         return None

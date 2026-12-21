@@ -13,7 +13,7 @@ from pypdf import PdfReader
 from capture_pregame_notes import DEST, slate_lock, verified_pdfs
 from collect_notes_v2 import CONFIG_PATH, DATA, cutoff_of, load_history, note_text, note_texts, read_rows
 from collect_pilot import ROOT, stamp
-from collect_recent_articles import DIRECTORY, HISTORICAL, report_rank, season_games
+from collect_recent_articles import DIRECTORY, HISTORICAL, report_rank, season_games, wire_credit
 from nba_dataset import resolve_source_path, write_table
 from notes_snapshot import availability_time, digest, source_bytes
 
@@ -141,21 +141,27 @@ def current_pdfs():
                      path, sha, text, raw.get("replay_url"))
 
 
-def articles():
+def articles(*, syndicated=False):
     for directory in (HISTORICAL, DIRECTORY):
         if not (directory / "articles.jsonl").exists():
             continue
         for row in read_rows(directory / "articles.jsonl"):
+            credit = wire_credit(row)
+            if bool(credit) != syndicated:
+                continue
             archive = row.get("archive")
             available = max(stamp(row[k]) for k in ("published_utc", "modified_utc", "captured_utc") if row.get(k))
             evidence = "archive_proven" if archive else "site_timestamped"
             received = stamp(row["retrieved_at_utc"])
             if not archive and available <= received <= stamp(row["cutoff_utc"]):
                 evidence, available = "pregame_capture", received
-            yield source(row["game_id"], row["publisher"], row["kind"], directory.name,
-                         evidence, available, row["url"],
-                         directory / row["path"], row["sha256"], row["text"], archive and archive["replay_url"],
-                         lines=row.get("lines"))
+            result = source(row["game_id"], row["publisher"], row["kind"], directory.name, evidence, available,
+                            row["url"], directory / row["path"], row["sha256"], row["text"],
+                            archive and archive["replay_url"], lines=row.get("lines"))
+            if credit:
+                result.update(publisher=credit, title=row["title"], retrieved_at_utc=received,
+                              published_utc=stamp(row["published_utc"]) if row.get("published_utc") else None)
+            yield result
 
 
 def check_shared(first, second):

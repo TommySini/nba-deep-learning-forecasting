@@ -18,7 +18,7 @@ from capture_pregame_notes import DEST, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, cutoff_of, records_before, strip_html, utc
 from collect_pilot import ROOT, iso
 from collect_recent_articles import RESULT, SCOUTING, archive_time, mentions_opponent, reports_final
-from index_pregame_notes import schedule
+from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
 from notes_snapshot import digest, stamp
 from postgame_screen import postgame_flags
@@ -27,6 +27,7 @@ RAW = ROOT / "data/raw/matchup_previews"
 INDEX = DEST.parent / "matchup_previews.parquet"
 WIRE = "https://fieldlevelmedia.com"
 FEED = WIRE + "/wp-json/wp/v2/news?"
+FOX = "https://www.foxsports.com/stories/nba/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 SIDES = ("away", "home")
@@ -80,9 +81,16 @@ def league_page(raw):
 def capture_upcoming(games, config):
     by_day = defaultdict(dict)
     now = datetime.now(UTC)
+    # The live page also contains a changing scoreboard. Once the preview
+    # passes validation, fetching another snapshot usually duplicates it.
+    captured = {}
+    if INDEX.exists():
+        columns = ["game_id", "cutoff_utc", "publisher", "evidence"]
+        captured = {r["game_id"]: r["cutoff_utc"] for r in pq.read_table(INDEX, columns=columns).to_pylist()
+                    if r["publisher"] == "NBA.com" and r["evidence"] == "captured"}
     for game in games:
         cutoff = cutoff_of(game, config)
-        if now < cutoff <= now + timedelta(hours=36):
+        if now < cutoff <= now + timedelta(hours=36) and captured.get(game["game_id"]) != cutoff:
             by_day[game["game_date_et"]][game["away_abbr"] + game["home_abbr"]] = cutoff
     for day, pairs in by_day.items():
         raw, _ = fetch(NBA + "/games?date=" + day)
@@ -107,7 +115,7 @@ def team_mentions(game, text):
 
 
 def wire_game(item, received, fixtures, review=None):
-    """A later revision cannot move an article forward to a different game."""
+    """Use only published, public NBA stories from the original news feed."""
     if (item["type"] != "news" or item["status"] != "publish" or item["content"]["protected"]
             or not item["link"].startswith(WIRE + "/nba/")
             or "news_cat-nba" not in item["class_list"]):
@@ -115,18 +123,53 @@ def wire_game(item, received, fixtures, review=None):
     if "news_cat-preview" not in item["class_list"] and not review:
         return
     published, modified = (stamp(item[k] + "Z") for k in ("date_gmt", "modified_gmt"))
-    if not published <= modified <= received:
-        return
     title = html.unescape(item["title"]["rendered"]).strip()
     text = "\n".join(p.strip() for p in strip_html(item["content"]["rendered"]).splitlines() if p.strip())
+    return published_story(fixtures, received, published, modified, "Field Level Media",
+                           item["link"], str(item["id"]), title, text, review)
+
+
+def fox_story(raw, meta, fixtures):
+    """Preview slugs recur across seasons. Only use the story currently bound to that URL."""
+    url = meta["url"]
+    if not url.startswith(FOX) or meta["resolved_url"] != url:
+        return
+    schema = re.search(rb'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', raw, re.S)
+    if not schema:
+        return
+    graph = json.loads(schema[1]).get("@graph", [])
+    pages = [x for x in graph if x["@type"] == "WebPage"]
+    articles = [x for x in graph if x["@type"] == "NewsArticle"]
+    if len(pages) != 1 or len(articles) != 1:
+        return
+    page, item = pages[0], articles[0]
+    if (page["url"] != url or item["@id"] != url + "#article" or item["articleSection"] != "fs/nba"
+            or item["mainEntityOfPage"]["@id"] != page["@id"]
+            or any(page[k] != item[k] for k in ("datePublished", "dateModified"))):
+        return
+    title, text = item["headline"].strip(), item["articleBody"].strip()
+    if not (title.lower().endswith(" preview") or "BOTTOM LINE:" in text[:350]):
+        return
+    return published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
+                           stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
+
+
+def published_story(fixtures, received, published, modified, publisher, url, article_id, title, text, review=None):
+    """A later revision cannot move an article forward to a different game."""
+    if not published <= modified <= received:
+        return
     lead = text[:1700 if review else 1100]
-    if not FORWARD.search(title + " " + lead):
+    # In syndicated capsule previews, the two teams and venue precede the analysis.
+    listing = lead.partition("BOTTOM LINE:")[0] if "BOTTOM LINE:" in lead[:350] else ""
+    if not listing and not FORWARD.search(title + " " + lead):
         return
     options = []
     for cutoff, game in fixtures.get(published.date(), ()):
         if not timedelta() <= cutoff - published <= timedelta(hours=54):
             continue
-        strength = team_mentions(game, title)
+        strength = team_mentions(game, listing or title)
+        if listing and strength != 2:
+            continue
         if review and team_mentions(game, review["passage"]) == 2:
             strength = 2
         if strength and team_mentions(game, lead) == 2:
@@ -146,11 +189,11 @@ def wire_game(item, received, fixtures, review=None):
         quote = review["passage"]
         if (game["game_id"] != review["game_id"] or len(quote.split()) < 8
                 or quote not in " ".join(lead.split()) or not FORWARD.search(quote)):
-            raise ValueError(f"Preview review disagrees with article {item['id']}")
-    elif day.strftime("%A") not in lead and not (day.month == 12 and day.day == 25 and "Christmas" in lead):
+            raise ValueError(f"Preview review disagrees with article {article_id}")
+    elif day.strftime("%A") not in (listing or lead) and not (day.month == 12 and day.day == 25 and "Christmas" in lead):
         return
-    return game, dict(publisher="Field Level Media", evidence="publisher_revision", available_utc=modified,
-                      published_utc=published, url=item["link"], article_id=str(item["id"]), title=title, text=text)
+    return game, dict(publisher=publisher, evidence="publisher_revision", available_utc=modified,
+                      published_utc=published, url=url, article_id=article_id, title=title, text=text)
 
 
 def league_story(raw, meta, codes):
@@ -190,7 +233,7 @@ def league_story(raw, meta, codes):
                       url=url, article_id=state["gameId"], title=story["header"]["headline"], text=text)
 
 
-def preview_rows(games, config):
+def preview_rows(games, config, syndicated=()):
     fixtures, codes = defaultdict(list), {}
     before = records_before(g for g in games if "home_score" in g)
     for g in games:
@@ -209,6 +252,8 @@ def preview_rows(games, config):
         if meta["url"].startswith(FEED):
             reviews = meta.get("reviews", {})
             matches = (wire_game(item, received, fixtures, reviews.get(str(item["id"]))) for item in json.loads(raw))
+        elif meta["url"].startswith(FOX):
+            matches = [fox_story(raw, meta, fixtures)]
         else:
             matches = [league_story(raw, meta, codes)]
         for match in matches:
@@ -236,7 +281,26 @@ def preview_rows(games, config):
                                         home_abbr=game["home_abbr"], game_date_et=date.fromisoformat(game["game_date_et"]),
                                         cutoff_utc=cutoff, **row, text_sha256=key, raw_path=str(path.relative_to(ROOT)),
                                         source_sha256=meta["sha256"], retrieved_at_utc=received)
-    return [found[g["game_id"]][1] for g in games if g["game_id"] in found]
+    # Team-site journals also contain attributed wire copies. Their own
+    # article replay checks the team page, dates and exact selected text.
+    # Use these only to fill games missing a direct or league preview.
+    selected = {gid: row for gid, (_, row) in found.items()}
+    fixtures_by_id = {g["game_id"]: g for g in games}
+    for item in sorted(syndicated, key=lambda r: (-len(r["text"].split()), r["url"])):
+        gid = item["game_id"]
+        game = fixtures_by_id[gid]
+        cutoff = cutoff_of(game, config)
+        if item["available_utc"] > cutoff or ("home_score" not in game and item["retrieved_at_utc"] > cutoff):
+            raise ValueError(f"Late syndicated preview for {gid}")
+        if gid in selected:
+            continue
+        fields = ("publisher", "url", "title", "text", "text_sha256", "source_sha256", "raw_path",
+                  "published_utc", "available_utc", "retrieved_at_utc")
+        selected[gid] = dict(game_id=gid, season=game["season"], away_abbr=game["away_abbr"],
+                             home_abbr=game["home_abbr"], game_date_et=date.fromisoformat(game["game_date_et"]),
+                             cutoff_utc=cutoff, reviewed=False, evidence=item["evidence"], article_id=item["url"],
+                             **{k: item[k] for k in fields})
+    return [selected[g["game_id"]] for g in games if g["game_id"] in selected]
 
 
 def main():
@@ -257,7 +321,7 @@ def main():
             collect_wire(args.after, args.before or datetime.now(UTC))
         elif args.upcoming:
             capture_upcoming(games, config)
-        rows = preview_rows(games, config)
+        rows = preview_rows(games, config, articles(syndicated=True))
         if not rows:
             raise ValueError("No eligible preview sources")
         if args.validate:

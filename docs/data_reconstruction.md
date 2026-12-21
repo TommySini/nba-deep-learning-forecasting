@@ -81,9 +81,23 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 .venv/bin/python scripts/index_pregame_notes.py --validate
 ```
 
-The local `data/supplements/matchup_previews.parquet` has at most one neutral story per `game_id`. Join it separately. Neither team gets credit for this story in the pair counts. The collector compares Field Level Media publication and revision times with the cutoff, matches the headline and opening text to scheduled opponents, and checks the finished game for evidence of a recap. A reviewed passage and game ID in the receipt can resolve a mislabeled category or omitted weekday. NBA.com copies require a pregame capture with the exact scheduled matchup, tipoff and an unstarted game state. Only the story enters the text field.
+### Neutral previews
 
-Rebuild offline with `.venv/bin/python scripts/collect_matchup_previews.py` and check with `--validate`. Both require `data/raw/matchup_previews/`, including receipts. The source hash covers a whole saved response, which can contain several articles. The article ID and text hash identify the selection. Use `--upcoming` to capture previews after the daily schedules are on disk. To fetch a historical publisher window, pass `--after` and `--before` with ISO timestamps and UTC offsets. Repeat the rebuild after importing finals.
+Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one independent preview per game. A team can republish wire copy. Explicit credits in a byline, dateline or copyright notice move those stories to this table and neither team gets credit for a pair. Rebuild the team journals first.
+
+For Field Level Media and FOX Sports, check both publication and revision times against the cutoff. Match the scheduled opponents to the headline and opening text, or to the matchup above a syndicated capsule. A reviewed passage and game ID in a Field Level Media receipt can resolve a mislabeled category or omitted weekday. A reused URL is evidence only for the saved edition. NBA.com game pages require an unstarted game, the scheduled matchup and tipoff, and a pregame capture. The index extracts only the story.
+
+Rebuild offline with `.venv/bin/python scripts/collect_matchup_previews.py` and check with `--validate`. Both require the saved team journals and `data/raw/matchup_previews/`, including receipts. A source hash covers the entire saved response, which can include several articles. The article ID and text hash identify the selection. Use `--upcoming` after saving the daily schedules. To fetch a Field Level Media window, pass `--after` and `--before` with UTC offsets. Repeat the rebuild after importing finals.
+
+### League injury reports
+
+Join `data/supplements/injury_reports.parquet` separately by `game_id`. Each row contains only the matching date and away-at-home block from the latest eligible saved [NBA injury report](https://official.nba.com/nba-injury-report-2026-27-season/). The printed edition must be within six hours of the cutoff. Both that timestamp and the PDF's last modification must precede or equal the cutoff. Without a modification time, the collector requires a pre-cutoff receipt. It always requires that receipt for games awaiting a final score.
+
+`teams_with_rows` lists the teams with player entries. A missing team is unknown. A block marked as awaiting submission is ineligible. Injury reports never count as a team's game notes.
+
+Use `.venv/bin/python scripts/collect_pilot.py --stage injuries --date YYYY-MM-DD` to capture a scheduled Eastern date. Keep the PDFs and their receipts together in `data/raw/injuries/`. Replay with `--stage injuries --offline` and verify with `--stage injuries --validate`.
+
+### Extending the current season
 
 For a new slate, run `scripts/capture_pregame_notes.py --date YYYY-MM-DD` with the Eastern schedule date, then `scripts/collect_recent_articles.py --upcoming` with the same Python interpreter. The article collector uses the saved fixtures and requires receipt of the actual bytes before or at the cutoff. After the games finish, save outcomes separately with `--date YYYY-MM-DD --outcomes` on the capture script. Import completed fixtures with `--recent-finals-through YYYY-MM-DD` and repeat the offline checks and index build above.
 
