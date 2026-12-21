@@ -47,7 +47,8 @@ EXCLUDE = re.compile(
 STATUS_ONLY = re.compile(
     r"\b(?:injury (?:report|update)|questionable|sidelined|will miss|ruled out|day.to.day|"
     r"doubtful|probable|game[- ]?time decision|status uncertain|out (?:for|vs|against))\b", re.I)
-RESULT = re.compile(r"(?:^|\n)\s*(?:final(?: score)?\s*:|behind the box score|post[- ]?game\b|game recap\b)|"
+RESULT = re.compile(r"(?:^|\n)\s*(?:final(?: score)?\s*:|behind the box score|post[- ]?game\b|game recap\b|"
+                    r"(?:end (?:of )?)?Q[1-4]\s*:|\[block:boxes=game_night_)|"
                     r"\bbox score\s*\|?\s*highlights\b|\b(?:tonight|today)['’]s (?:win|loss|victory|defeat)\b", re.I)
 RESULT_PATH = re.compile(r"[/_-](?:post-?game|box-?score|game-?recap|recap|rewind|highlights|press-release)(?:[/_-]|$)", re.I)
 SCOUTING = re.compile(
@@ -100,15 +101,19 @@ def printed_notes(team, blocks):
     """Older team pages use bold paragraphs or line breaks in place of headings."""
     labels = {"MIA": {"game notes", "series notes"}, "NYK": {"game notes", "news and notes"},
               "OKC": {"in the notes"}, "DEN": {"series notes"}, "IND": {"noteworthy"}, "WAS": {"other notes"}}
-    if team in {"NOP", "CHA", "LAC", "MEM"}:
+    if team in {"NOP", "CHA", "LAC", "MEM", "BKN", "DAL"}:
         lines = story_lines(blocks)
         if team == "NOP":
             # Each side has a record, previous game, projected lineup and notes.
             # Both sections are written by New Orleans, regardless of order.
-            ends = [i for i, line in enumerate(lines) if i >= 3 and line.startswith("Notes:")
-                    and re.search(r"\(\d{1,2}[-–]\d{1,2}", lines[i - 3])]
-            if len(ends) == 2 and ends[1] == ends[0] + 4:
-                return "\n".join(lines[ends[0] - 3:ends[1] + 1])
+            ends = [i for i, line in enumerate(lines) if line.startswith("Notes:")]
+            if len(ends) == 2:
+                # Older layouts put starters and the previous result on one line.
+                width = ends[1] - ends[0]
+                start = ends[0] + 1 - width
+                if (2 <= width <= 4 and start >= 0
+                        and all(re.search(r"\(\d{1,2}[-–]\d{1,2}", lines[i]) for i in (start, ends[0] + 1))):
+                    return "\n".join(lines[start:ends[1] + 1])
         elif team == "MEM":
             first = next((i for i, s in enumerate(lines) if s.rstrip(":").lower() == "misc. notes"), None)
             last = next((i for i, s in enumerate(lines) if s.lower() == "one obscure stat"), None)
@@ -118,6 +123,12 @@ def printed_notes(team, blocks):
             return "\n".join(s for s in lines if re.match(r"^(?:Game Notes|Notes):\s+", s, re.I))
     if team not in labels:
         return ""
+    if team == "OKC":
+        lines = story_lines(blocks)
+        for i, line in enumerate(lines):
+            if line.upper() in {"NEWS & NOTES", "SHOOTAROUND NOTES"} and i + 1 < len(lines):
+                if lines[i + 1].startswith(("-", "•", "–")):
+                    return "\n".join(lines[i:])
     if team == "IND":
         # Archived Drupal stories can be one block, including ticket offers.
         match = re.search(r"(?im)^[ \t]*Noteworthy:?[ \t]*\n(.+?)(?=^[ \t]*(?:Tickets|Last Meeting|"
@@ -145,9 +156,43 @@ def printed_notes(team, blocks):
 
 def scouting_section(team, blocks):
     """Keep the explicitly labeled scouting report, excluding promotions and live game widgets."""
-    if team not in {"GSW", "CHA", "OKC"}:
+    if team not in {"GSW", "CHA", "OKC", "BKN", "PHI", "LAC", "DAL"}:
         return ""
     lines = story_lines(blocks)
+    if team == "BKN":
+        # The archived format has the whole story in a single HTML field.
+        # Keep the full modern preview when a standalone record in the
+        # opponent section would lose the surrounding team context.
+        lines = [s.strip() for s in "\n".join(lines).splitlines() if s.strip()]
+        starts = [i for i, s in enumerate(lines) if re.fullmatch(r"ABOUT THE [A-Z0-9 .\-]{2,28}", s)]
+        if len(starts) == 1 and 1 <= len(lines) - starts[0] - 1 <= 6:
+            section = "\n".join(lines[starts[0]:])
+            if len(blocks) == 1 or not re.search(r"\b\d{1,2}[-–]\d{1,2}\b", section):
+                return section
+    if team == "DAL":
+        # Two team capsules from one publisher. Omit the betting lines
+        # that sometimes appear between the other scouting observations.
+        parts = []
+        for line in lines:
+            if re.match(r"About the [\w .’\-]{2,29}(?: \(\d{1,2}[-–]\d{1,2}\))?:", line, re.I):
+                snippets = re.split(r"\s+(?:\.\s*\.\s*\.|…)\s+", line)
+                parts.append(" . . . ".join(s for s in snippets if not re.search(
+                    r"\b(?:bovada|odds(?:makers?)?|las vegas|sportsbook|over/under|favored by|"
+                    r"point (?:underdogs?|favorites?|spread))\b", s, re.I)))
+        if (len(parts) == 2 and all(len(s.split()) >= 40 and s.lower().startswith("about the ") for s in parts)
+                and sum(bool(re.match(r"About the (?:Mavs|Mavericks)\b", s, re.I)) for s in parts) == 1):
+            return "\n".join(parts)
+    if team in {"PHI", "LAC"}:
+        for i, line in enumerate(lines):
+            if line.upper().rstrip(":") != "OPPONENT OUTLOOK":
+                continue
+            for j in range(i + 1, len(lines)):
+                following = lines[j].lstrip("\u200b").strip()
+                if re.match(r"Follow Along\b|^.{0,35}(?:Injury Report|(?:Key|Top) Performances)\b",
+                            following, re.I):
+                    opening = lines[:1] if i and len(re.findall(r"\(\d{1,2}[-–]\d{1,2}\)", lines[0])) == 2 else []
+                    return "\n".join(opening + lines[i:j])
+            break
     if team == "CHA":
         # Multi-game previews can have several opponents. Only take a single matchup.
         starts = [i for i, s in enumerate(lines) if s.upper().startswith("SCOUTING THE ")]
@@ -311,7 +356,7 @@ def title_date_matches(title, day):
 def dated_path(path, day):
     day = datetime.fromisoformat(day)
     month = rf"(?:0?{day.month}|{day:%b}|{day:%B})"
-    return bool(re.search(rf"(?<!\d)(?:{day:%Y%m%d}|{day:%y%m%d}|{day:%m%d%y}|"
+    return bool(re.search(rf"(?<!\d)(?:{day:%Y%m%d}|{day:%y%m%d}|{day:%m%d%y}|{day:%Y/%m/%d}|"
                           rf"{month}-0?{day.day}-{day.year}|{day.year}-0?{day.month}-0?{day.day})(?!\d)", path, re.I))
 
 
@@ -353,6 +398,8 @@ def preview_content(team, title, text):
         return False
     if team == "MIN" and title.lower().startswith("get tickets"):
         return False
+    if re.search(r"\bgame[ -]?day blog\b", title, re.I) and not text.startswith("Pregame "):
+        return False
     if re.search(r"Pregame Post-Ups|Everything You Need to Know|Injury Report", title, re.I):
         return len(SCOUTING.findall(text)) >= 3
     return True
@@ -367,16 +414,37 @@ def reports_final(game, team, text):
 
 
 def legacy_article(markup, url, captured):
-    """The pre-migration sites wrapped the story in one Drupal body field."""
-    canonical, = re.findall(r'<link\b[^>]*rel="canonical"\s+href="([^"]+)"', markup, re.I)
-    target = urlsplit(html.unescape(canonical))
-    if target.hostname != "www.nba.com" or target.path.rstrip("/") != urlsplit(url).path.rstrip("/"):
-        raise ValueError("Archived article has a different canonical URL")
+    """Read only the story field or the dated preview tab of an archived team page."""
     title, = re.findall(r"<title\b[^>]*>(.*?)</title>", markup, re.I | re.S)
-    posted, = re.findall(r'__post-date">Posted:\s*([A-Za-z]+ \d{1,2}, 20\d\d)<', markup)
-    day = datetime.strptime(posted, "%b %d, %Y").date()
-    if not 0 <= (captured.date() - day).days <= 7:
-        raise ValueError("Stale article in archive")
+    path = urlsplit(url).path.rstrip("/")
+    field_pattern = r'<div class="[^"]*\bfield-name-body\b[^"]*">'
+    tab = re.fullmatch(r"/warriors/gameday/(20\d{6})", path) if 'id="previewText"' in markup else None
+    posted_day = None
+    if tab:
+        if (f'id="pid-gameday-{tab[1]}"' not in markup or f'id="pagecontainer" name="{tab[1]}"' not in markup
+                or not title.startswith("Gameday: Warriors ")):
+            raise ValueError("Mismatched archived game page")
+        field_pattern = r'<div id="previewText"[^>]*>'
+    elif re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path) and 'id="left_side"' in markup:
+        canonical, = re.findall(r'<meta property="og:url" content="([^"]+)"', markup, re.I)
+        target = urlsplit(html.unescape(canonical))
+        if (target.hostname != "www.nba.com" or target.path.rstrip("/") != path
+                or f'id="pid-{path.split("/")[-1]}"' not in markup or not title.startswith("Game Preview: Pacers ")):
+            raise ValueError("Mismatched archived Pacers preview")
+        field_pattern = r'<div id="left_side">'
+    else:
+        canonical, = re.findall(r'<link\b[^>]*rel="canonical"\s+href="([^"]+)"', markup, re.I)
+        target = urlsplit(html.unescape(canonical))
+        if target.hostname != "www.nba.com" or target.path.rstrip("/") != path:
+            raise ValueError("Archived article has a different canonical URL")
+        if '<div class="node-body">' in markup and "field-name-body" not in markup:
+            field_pattern = r'<div class="node-body">'
+            posted, = re.findall(r"Posted:\s*([A-Za-z]{3}\.? \d{1,2}, 20\d\d)\s*<", markup)
+        else:
+            posted, = re.findall(r'__post-date">Posted:\s*([A-Za-z]+ \d{1,2}, 20\d\d)<', markup)
+        posted_day = datetime.strptime(posted.replace(".", ""), "%b %d, %Y").date()
+        if not 0 <= (captured.date() - posted_day).days <= 7:
+            raise ValueError("Stale article in archive")
     metadata = {}
     for script in re.findall(r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', markup, re.I | re.S):
         item = json.loads(script)
@@ -386,7 +454,7 @@ def legacy_article(markup, url, captured):
             metadata = item
     markup = re.sub(r"<(?:script|style)\b[^>]*/\s*>", " ", markup, flags=re.I)
     markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", markup, flags=re.I | re.S)
-    field, = re.finditer(r'<div class="[^"]*\bfield-name-body\b[^"]*">', markup, re.I)
+    field, = re.finditer(field_pattern, markup, re.I)
     depth = 1
     for tag in re.compile(r"</?div\b[^>]*>", re.I).finditer(markup, field.end()):
         depth += -1 if tag[0].startswith("</") else 1
@@ -395,9 +463,11 @@ def legacy_article(markup, url, captured):
             break
     else:
         raise ValueError("Incomplete archived article")
+    paragraphs = [s.strip() for s in body.splitlines() if s.strip()] if tab else [body]
     return dict(title=title.rsplit(" | ", 1)[0], permalink=url, status="publish", type="article",
                 date=metadata.get("datePublished"), modified=metadata.get("dateModified"),
-                contentExpanded=[dict(type="paragraph", text=body)])
+                posted_day=posted_day.isoformat() if posted_day else None,
+                contentExpanded=[dict(type="paragraph", text=s) for s in paragraphs])
 
 
 def archive_time(url, raw, archive):
@@ -499,10 +569,13 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                and reference < stamp(g["scheduled_start_utc"]) <= cutoff for g in fixtures):
             return None
     if legacy and not published and not dated_path(target.path, day):
-        return None
-    if legacy and re.search(r"(?:^|[-/])\d{6}/?$", target.path) and not target.path.rstrip("/").endswith(
-            datetime.fromisoformat(day).strftime("%y%m%d")):
-        return None
+        if not (item["posted_day"] == day and mentions_opponent(game, team, title)
+                and mentions_opponent(game, team, opening) and re.search(r"\btonight\b", opening, re.I)):
+            return None
+    if legacy and re.search(r"(?:^|[-/])\d{6}/?$", target.path):
+        date_format = "%m%d%y" if team == "CHI" and BULLS_COLUMN.search(title) else "%y%m%d"
+        if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
+            return None
     kind, body = article_body(team, item)
     if kind == "scouting_section" and not mentions_opponent(game, team, body.split("SCOUTING REPORT")[-1]):
         return None
@@ -529,7 +602,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                           and not re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I)
                           and mentions_opponent(game, team, opening)):
         return None
-    preview = PREVIEW.search(title) or column or item.get("category") == "Game Preview"
+    preview = PREVIEW.search(title) or column or item.get("category") == "Game Preview" or (
+        captured and kind == "scouting_section" and named and dated_path(target.path, day))
     # Evaluate an unlabeled story using the complete article even if only a
     # short, separately headed notes section will be included in the index.
     forward = LOOKAHEAD.search(title + "\n" + opening) or (

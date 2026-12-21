@@ -22,11 +22,13 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 
 | Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 20 (425 games) |
 |---|---:|---:|
-| Full team PDFs | 2,556 / 279 | 205 / 131 |
-| Add team game notes and labeled notes sections | 4,366 / 670 | 264 / 140 |
-| Add labeled scouting sections | 5,010 / 790 | 264 / 140 |
-| Add reviewed reprints and excerpts | 5,104 / 862 | 264 / 140 |
-| Add team-site matchup previews | 9,119 / 2,005 | 302 / 158 |
+| Full team PDFs | 2,575 / 280 | 205 / 131 |
+| Add team game notes and labeled notes sections | 4,500 / 696 | 264 / 140 |
+| Add labeled scouting sections | 5,384 / 881 | 264 / 140 |
+| Add reviewed reprints and excerpts | 5,473 / 956 | 264 / 140 |
+| Add team-site matchup previews | 9,481 / 2,190 | 302 / 158 |
+
+Separate neutral previews cover 4,316 historical games and 418 current games through Dec 20. Counting each game once across team and neutral sources gives 11,131 historical games and all 425 current games. A neutral preview never counts toward a team pair.
 
 Cover review identified 19 historical links to packets for other games (11 Oklahoma City, six New York, two Milwaukee). The working index omits those links. Four affected games have paired reports in the published forecast file, all in TRAIN. The original data, generated reports and published scores remain frozen. These new counts measure available sources, independently of the 396 reports in the final experiment.
 
