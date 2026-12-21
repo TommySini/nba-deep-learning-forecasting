@@ -456,28 +456,38 @@ def validate_recent(directory, config):
     print(json.dumps(summary))
 
 
-def write_coverage(directory, prospective):
-    """Index verified team sources for completed games, keeping scores out of the CSV."""
-    from collect_recent_articles import season_games
-
-    pdfs, articles = {}, {}
-    paired = directory / "manifest.json"
-    for gid, game in json.loads(paired.read_text())["games"].items():
-        for team, source in game["sources"].items():
-            pdfs[gid, team] = directory / source["path"]
-    for row in map(json.loads, (directory / "pending.jsonl").read_text().splitlines()):
-        pdfs[row["game_id"], row["publisher"]] = directory / row["path"]
+def verified_pdfs(directory, prospective):
+    """Return (path, source, game) for each accepted publisher. Prefer direct pregame captures."""
+    pdfs = {}
+    if (directory / "manifest.json").exists():
+        for gid, game in json.loads((directory / "manifest.json").read_text())["games"].items():
+            for team, source in game["sources"].items():
+                pdfs[gid, team] = (directory / source["path"], source, game)
+    if (directory / "pending.jsonl").exists():
+        with (directory / "pending.jsonl").open() as stream:
+            for row in map(json.loads, stream):
+                pdfs[row["game_id"], row["publisher"]] = (directory / row["path"], row, row)
     for path in sorted(prospective.glob("????-??-??/manifest.json")):
         for gid, game in json.loads(path.read_text())["games"].items():
             for team, source in game["sources"].items():
                 if source["header_status"] in ("matched", "manually_matched"):
-                    pdfs[gid, team] = path.parent / source["path"]
+                    pdfs[gid, team] = (path.parent / source["path"], source, game)
+    return pdfs
+
+
+def write_coverage(directory, prospective):
+    """Index verified team sources for completed games, keeping scores out of the CSV."""
+    from collect_recent_articles import report_rank, season_games
+
+    pdfs = verified_pdfs(directory, prospective)
+    articles = {}
     journal = directory / "articles.jsonl"
-    rank = {"game_notes": 0, "notes_section": 1, "matchup_preview": 2}
-    for article in map(json.loads, journal.read_text().splitlines() if journal.exists() else []):
-        key = article["game_id"], article["publisher"]
-        if key not in articles or rank[article["kind"]] < rank[articles[key]["kind"]]:
-            articles[key] = article
+    if journal.exists():
+        with journal.open() as stream:
+            for article in map(json.loads, stream):
+                key = article["game_id"], article["publisher"]
+                if key not in articles or report_rank(article) < report_rank(articles[key]):
+                    articles[key] = article
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     fields = ["team", "pdf_path", "article_kind", "article_url"]
@@ -489,7 +499,7 @@ def write_coverage(directory, prospective):
             key = game["game_id"], team
             pdf = pdfs.get(key)
             article = articles.get(key, {})
-            row.extend((team, pdf.relative_to(directory.parent) if pdf else "",
+            row.extend((team, pdf[0].relative_to(directory.parent) if pdf else "",
                         article.get("kind", ""), article.get("url", "")))
         writer.writerow(row)
     atomic_save(directory / "coverage.csv", buffer.getvalue().encode())

@@ -418,7 +418,7 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert d["tier"] == "site_timestamped"
                 assert source["last_modified"] == (headers.get("x-archive-orig-last-modified") or headers.get("last-modified"))
                 if "replay_url" in source:
-                    replay = re.fullmatch(r"https://(?:web\.archive\.org/web|arquivo\.pt/noFrame/replay)/(\d{14})id_/(.+)", source["replay_url"])
+                    replay = REPLAY.fullmatch(source["replay_url"])
                     assert replay and replay[2] == source["url"]
                     captured = parsedate_to_datetime(source["memento_datetime"])
                     assert utc(replay[1]) == captured

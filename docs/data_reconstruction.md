@@ -52,6 +52,37 @@ source-level validators require `--include-raw`. Fresh downloads already use the
 3. **Reports.** The frozen writer cohort identifies 396 eligible PDF/website pairs by ESPN game ID and both source hashes. Its original 277-game writer-training membership is separate from the forecasting split. The maintainer artifacts include 831 teacher targets, the fitted writer, 396 generated reports, and 396 report vectors of width 5,120. The retrospective collection includes manually reviewed candidate sources and OCR. Reuse the accepted source records, saved page text and receipts to replay that evidence selection.
 4. **Forecasting dataset.** The feature-preparation stage joins statistics, the frozen report vectors, source formats and eligible dated moneylines by game ID. The final forecasting split is TRAIN through 2022–23, DEV through January 15, 2025 and TEST through the end of 2025–26. For the training-input archive, score verification and rerun instructions, see the [reproduction guide](reproduction.md).
 
+## Working with the expanded pregame collection
+
+The maintainer checkout has a separate, local `data/supplements/pregame_notes.parquet`. It includes every scheduled side in the historical cohort and the current slates on disk, including missing sides. `season` is the starting year. The key is `(game_id, publisher)`. Filter on `kind` **before** counting games with both publishers. This example finds pairs with direct team notes through 2025–26.
+
+```python
+from collections import Counter
+import pyarrow.parquet as pq
+
+notes = pq.read_table("data/supplements/pregame_notes.parquet",
+                      columns=["game_id", "publisher", "kind"],
+                      filters=[("season", "<", 2026), ("kind", "in", ["pdf", "game_notes", "notes_section"])])
+pairs = [gid for gid, n in Counter(notes["game_id"].to_pylist()).items() if n == 2]
+```
+
+The index prefers a full `pdf`, a dedicated team article (`game_notes`), then a labeled `notes_section`. Reviewed team sections from a secondary publisher (`reprinted_notes`) and partial documents (`pdf_excerpt`, `image_excerpt`) have their own labels. `matchup_preview` is a broader team-site preview. A null `kind` means that side has no accepted source. Only the selected text is in `text`. The index has no scores or outcomes. The frozen writer and forecast inputs do not consume this collection.
+
+Use `raw_path`, `url`, `archive_url`, `evidence`, `available_utc` and `cutoff_utc` to audit the selected version. The cutoff is one hour before tipoff. Where both pregame and final schedules exist, use the earlier tipoff. `source_sha256` covers the original bytes before local compression, or the canonical article object for a frozen API response. `text_sha256` covers the selected UTF-8 text. PDF markers retain physical page numbers. `source_lines` identifies the inclusive, one-based range in a normalized reprint. Shared documents require disjoint team sections.
+
+Rebuilding requires the processed data, raw sources and local `opponent_notes`, `historical_notes`, `recent_notes` and `prospective_notes` supplements. Keep the saved receipts, reviewed page text and `historical_notes/exclusions.jsonl` together. The latter suppresses only a specific wrong-game link by game ID, team and digest. The public release alone cannot reproduce these later captures or manual decisions. The following checks and rebuild work offline.
+
+```sh
+.venv/bin/python scripts/validate_notes_v2.py --dataset data/supplements/historical_notes --history-dataset data/processed
+.venv/bin/python scripts/collect_recent_articles.py --historical --validate
+.venv/bin/python scripts/collect_recent_articles.py --validate
+.venv/bin/python scripts/capture_pregame_notes.py --validate-recent
+.venv/bin/python scripts/index_pregame_notes.py
+.venv/bin/python scripts/index_pregame_notes.py --validate
+```
+
+The article collector without `--validate` extends its own journal from live team sites. Use `--historical` for prior seasons. It preserves accepted revisions and stores additional candidates separately from the frozen snapshot. A live search cannot recover every archived version.
+
 ## Building a release
 
 The maintainer builds from an already validated shared dataset:

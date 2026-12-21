@@ -1,4 +1,7 @@
-"""Checks for game-notes v2 matching: team slugs, stale versions, windows, dated files and header checks."""
+"""Checks for pregame source matching, timing, extraction and indexing."""
+import base64
+import gzip
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -11,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import collect_notes_v2 as notes
 import capture_pregame_notes as prospective
 import collect_recent_articles as articles
+import index_pregame_notes as pregame
 from notes_snapshot import availability_time
 from collect_pilot import stamp
 from validate_notes_v2 import api_notes_blocks, archived_notes_list
@@ -31,6 +35,122 @@ def capture(ts, original, digest, status="200"):
 
 
 class NotesV2Tests(unittest.TestCase):
+    def test_title_dates_records_and_result_headlines(self):
+        for title in ["Things to Know: Cavs at Boston 11-29-26", "Game Preview | Sixers (12-10, 7-6 away) at Boston",
+                      "Game Notes: Celtics vs Sixers, Nov. 29, 2026", "Game Preview | Sixers 31/82"]:
+            self.assertTrue(articles.candidate_title(title), title)
+            self.assertTrue(articles.title_date_matches(title, "2026-11-29"), title)
+        for title in ["Game Preview: Cavs at Boston 11/28", "Game Preview 11-29-25", "Game Preview November 28, 2026"]:
+            self.assertFalse(articles.title_date_matches(title, "2026-11-29"))
+        for title in ["Post-Game Notes: Celtics 107, 76ers 106", "Gameday: Celtics win 100-95",
+                      "Cavs vs Celtics Game Time Change", "Knicks vs Celtics Injury Report"]:
+            self.assertFalse(articles.candidate_title(title), title)
+
+    def test_back_to_back_and_stale_game_tags(self):
+        first = game("g1", "2024-11-01T23:00Z", "BOS", "CLE")
+        second = game("g2", "2024-11-02T23:00Z", "PHI", "BOS")
+        games = [first, second]
+        before = notes.records_before(games)
+        self.assertTrue(articles.tagged_game(first, "BOS", {"x": "20241101/CLEBOS"}))
+        self.assertTrue(articles.tagged_game(first, "BOS", {"7": "11/1/2024 @ CLE (7)"}))
+        self.assertFalse(articles.tagged_game(first, "BOS", {"7": "11/1/2024 @ PHI (7)"}))
+        item = dict(title="Game Preview: Celtics at Sixers", date="2024-11-01T20:00Z",
+                    modified="2024-11-01T21:00Z", type="article", status="publish",
+                    contentStructured=[{"type": "paragraph", "text": "After facing the Cavs the Celtics play the Sixers. " * 12}])
+
+        def record(slug):
+            item["permalink"] = "https://www.nba.com/celtics/" + slug
+            raw = ('<script id="__NEXT_DATA__">' + json.dumps({"props": {"pageProps": {"pageObject": item}}})
+                   + '</script>').encode()
+            return articles.article_record("BOS", item["permalink"], raw, articles.game_index(games), before, 60)
+
+        self.assertIsNone(record("preview"))
+        self.assertEqual(record("preview-241102")["game_id"], "g2")
+        item["taxonomy"] = {"games": {"9": "20241030/NYKBOS"}}
+        self.assertIsNone(record("preview"))
+        self.assertEqual(record("preview-20241102")["match_basis"], "dated_path")
+        item["title"] = "Game Notes: Celtics (1-0) at Sixers (0-0)"
+        self.assertEqual(record("preview")["match_basis"], "both_pregame_records")
+        item["contentStructured"][0]["text"] = "Rockets scoring and defense. " * 35
+        self.assertIsNone(record("preview-20241102"))
+
+    def test_archived_story_verifies_bytes_time_and_only_extracts_the_body(self):
+        games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE")]
+        url = "http://www.nba.com/celtics/preview-241101"
+        markup = (f'<title>Game Preview: Celtics vs Cavs | Boston</title><link rel="canonical" href="{url}">'
+                  '<span class="article__post-date">Posted: Nov 01, 2024</span>'
+                  '<div class="field field-name-body"><div><p>' + "The Cavs offense will face Boston tonight. " * 15
+                  + '</p><script>live ticker</script></div></div><div>Final score: 110-100</div>')
+        raw = gzip.compress(markup.encode(), mtime=0)
+        receipt = dict(cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode(),
+                       replay_url=f"https://arquivo.pt/noFrame/replay/20241101220000id_/{url}",
+                       memento_datetime="Fri, 01 Nov 2024 22:00:00 GMT")
+
+        def record(data):
+            return articles.article_record("BOS", url, data, games, notes.records_before(games), 60, archive=receipt)
+
+        found = record(raw)
+        self.assertIsNone(found["published_utc"])
+        self.assertEqual(found["captured_utc"], found["cutoff_utc"])
+        self.assertNotIn("live ticker", found["text"])
+        self.assertNotIn("Final score", found["text"])
+        with self.assertRaises(ValueError):
+            record(raw + b"x")
+        receipt["memento_datetime"] = "Fri, 01 Nov 2024 22:00:01 GMT"
+        with self.assertRaises(ValueError):
+            record(raw)
+        receipt["replay_url"] = f"https://web.archive.org/web/20241101220001id_/{url}"
+        self.assertIsNone(record(raw))
+
+    def test_reprints_keep_reviewed_lines_and_require_both_team_names(self):
+        games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE")]
+        post = dict(site_ID=158151163, status="publish", ID=17, URL="https://manyhats.press/story",
+                    title="Cavs at Celtics pregame notes", date="2024-11-01T01:00Z", modified="2024-11-01T03:00Z",
+                    content="<p>Cavs notes</p><p>" + "Boston Celtics defense. " * 32 + "</p>")
+
+        def record():
+            return articles.reprinted_notes("BOS", json.dumps(post).encode(), articles.game_index(games),
+                                            notes.records_before(games), 60, [2, 2])
+
+        self.assertNotIn("Cavs notes", record()["text"])
+        post["title"] = "Knicks at Celtics pregame notes"
+        with self.assertRaises(ValueError):
+            record()
+        post.update(title="Cavs at Celtics pregame notes", modified="2024-11-01T22:00:01Z")
+        with self.assertRaises(ValueError):
+            record()
+
+    def test_earlier_pregame_tip_controls_cutoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            current = root / "recent_notes"
+            manifest = root / "prospective_notes" / "2024-11-01" / "manifest.json"
+            manifest.parent.mkdir(parents=True)
+            (current / "raw").mkdir(parents=True)
+            (current / "raw" / "2024-11-01.json").write_text('{"events":[{}]}')
+            final = game("g", "2024-11-01T23:15Z", "BOS", "CLE")
+            manifest.write_text(json.dumps({"games": {"g": dict(final, tipoff_utc="2024-11-01T23:00Z")}}))
+            with patch.object(articles, "normalize_game", return_value=final):
+                self.assertEqual(articles.season_games(current)[0]["scheduled_start_utc"], "2024-11-01T23:00:00Z")
+
+    def test_index_keeps_gaps_ranks_sources_and_rejects_wrong_assignments(self):
+        games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE"), game("h", "2024-11-03T23:00Z", "BOS", "PHI")]
+        item = dict(game_id="g", publisher="BOS", kind="pdf", available_utc=stamp("2024-11-01T22:00Z"),
+                    source_sha256="1" * 64, text="=== PDF PAGE 1 ===\nBoston", url="one")
+        preview = dict(item, source_sha256="2" * 64, kind="matchup_preview", text="preview " * 100)
+        rows = pregame.indexed_rows(games, [preview, item], CONFIG)
+        self.assertEqual([r.get("kind") for r in rows], [None, "pdf", None, None])
+        self.assertFalse(any("home_score" in row or "away_score" in row for row in rows))
+        for change in [dict(publisher="PHI"), dict(available_utc=stamp("2024-11-01T22:00:01Z")),
+                       dict(game_id="h"), dict(publisher="CLE")]:
+            with self.assertRaises(ValueError):
+                pregame.indexed_rows(games, [item, item | change], CONFIG)
+        other = dict(item, publisher="CLE", text=pregame.page_text({1: "host", 2: "Cavs"}, [2, 2]))
+        self.assertEqual(pregame.indexed_rows(games, [item, other], CONFIG)[0]["text"], "=== PDF PAGE 2 ===\nCavs")
+        with self.assertRaises(ValueError):
+            pregame.check_shared(dict(item, kind="reprinted_notes", source_lines=[1, 4]),
+                                 dict(other, kind="reprinted_notes", source_lines=[4, 7]))
+
     def test_team_site_revision_and_game_tag(self):
         first = game("g1", "2026-11-01T23:00Z", "BOS", "CLE")
         second = game("g2", "2026-11-03T23:00Z", "NYK", "BOS")
@@ -39,7 +159,7 @@ class NotesV2Tests(unittest.TestCase):
         item = dict(title="11/3 Game Preview: Celtics at Knicks", date="2026-11-01T12:00Z",
                     modified="2026-11-03T22:00Z", type="article", status="publish", permalink=url,
                     taxonomy={"games": {"2": "11/03/2026 BOS@NYK 2"}},
-                    contentExpanded=[{"type": "paragraph", "text": "A pregame matchup. " * 30},
+                    contentExpanded=[{"type": "paragraph", "text": "A pregame matchup against the Knicks. " * 18},
                                      {"type": "nba/standings", "text": "live scores"}])
 
         def record():
@@ -49,6 +169,10 @@ class NotesV2Tests(unittest.TestCase):
 
         self.assertEqual(record()["game_id"], "g2")
         self.assertNotIn("live scores", record()["text"])
+        # A copied story about a different game can retain a correct heading and tag.
+        item["contentExpanded"][0]["text"] = "A pregame matchup against the Rockets. " * 18
+        self.assertIsNone(record())
+        item["contentExpanded"][0]["text"] = "A pregame matchup against the Knicks. " * 18
         item["modified"] = "2026-11-03T22:00:01Z"
         self.assertIsNone(record())
         item["modified"] = item["date"]

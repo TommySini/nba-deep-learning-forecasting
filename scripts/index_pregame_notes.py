@@ -1,0 +1,211 @@
+"""Index validated pregame sources across seasons without changing the published dataset."""
+import argparse
+from collections import Counter, defaultdict
+from datetime import date
+import gzip
+from itertools import chain
+import json
+import re
+
+import pyarrow.parquet as pq
+from pypdf import PdfReader
+
+from capture_pregame_notes import DEST, slate_lock, verified_pdfs
+from collect_notes_v2 import CONFIG_PATH, DATA, cutoff_of, load_history, note_text, note_texts, read_rows
+from collect_pilot import ROOT, stamp
+from collect_recent_articles import DIRECTORY, HISTORICAL, report_rank, season_games
+from nba_dataset import resolve_source_path, write_table
+from notes_snapshot import availability_time, digest, source_bytes
+
+OPPONENT = DEST.parent / "opponent_notes"
+INDEX = DEST.parent / "pregame_notes.parquet"
+
+
+def schedule(config):
+    """Keep a row for each side even if neither team has an eligible source."""
+    games = {g["game_id"]: g for g in load_history(config) + season_games(DIRECTORY)}
+    for path in sorted(DEST.glob("????-??-??/manifest.json")):
+        for gid, game in json.loads(path.read_bytes())["games"].items():
+            if gid not in games:
+                day = date.fromisoformat(game["game_date_et"])
+                games[gid] = dict(game, scheduled_start_utc=game["tipoff_utc"], season=day.year - (day.month < 7))
+    return sorted(games.values(), key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+
+
+def source(gid, team, kind, collection, evidence, available, url, path, checksum, text, archive=None,
+           *, payload=None, lines=None):
+    if not text.strip() or not url or not available or available.tzinfo is None:
+        raise ValueError(f"Incomplete source for {gid} {team}")
+    if payload is None:
+        payload = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+    if digest(payload) != checksum:
+        raise ValueError(f"Source checksum mismatch for {gid} {team}")
+    return dict(game_id=gid, publisher=team, kind=kind, collection=collection, evidence=evidence,
+                available_utc=available, url=url, archive_url=archive if archive != url else None,
+                raw_path=str(path.relative_to(ROOT)), source_lines=lines,
+                source_sha256=checksum, text_sha256=digest(text.encode()), text=text)
+
+
+def page_text(pages, bounds=None):
+    """Retain original page numbers when two publishers share a PDF."""
+    first, last = bounds or (1, len(pages))
+    if not 1 <= first <= last <= len(pages):
+        raise ValueError("Invalid PDF page range")
+    return "\n\n".join(f"=== PDF PAGE {i} ===\n{pages[i]}" for i in range(first, last + 1))
+
+
+def historical_sources():
+    hosts = {}
+    # Frozen links are immutable. A reviewed correction only suppresses the
+    # exact stale association, never a replacement or the packet's real game.
+    audit = HISTORICAL / "exclusions.jsonl"
+    stale = {(r["game_id"], r["publisher"], r["sha256"]) for r in read_rows(audit)} if audit.exists() else set()
+    for directory in (OPPONENT, HISTORICAL):
+        if not (directory / "approved.jsonl").exists():
+            continue
+        texts = note_texts(directory) if (directory / "note_texts.parquet").exists() else None
+        for doc in read_rows(directory / "approved.jsonl"):
+            raw, gid = doc["source"], doc["game_id"]
+            text = note_text(doc, directory, texts=texts)
+            if doc["reasons"] or digest(text.encode()) != doc["text_sha256"]:
+                raise ValueError(f"Unverified supplement text for {gid}")
+            if "host_page_range" in raw:
+                hosts[gid, raw["host_team"], raw["sha256"]] = raw["host_page_range"]
+            if doc["kind"] == "html_post":
+                kind = "game_notes" if "game notes" in doc["title"].lower() else "notes_section"
+            else:
+                kind = {"png": "image_excerpt", "pdf_prefix": "pdf_excerpt"}.get(raw.get("raw_format"), "pdf")
+            yield source(gid, doc["team"], kind, directory.name, doc["tier"], availability_time(doc), raw["url"],
+                         resolve_source_path(ROOT, raw["raw_path"]), raw["sha256"], text, raw.get("replay_url"))
+
+    pages = defaultdict(dict)
+    for batch in pq.ParquetFile(DATA / "note_pages.parquet").iter_batches(columns=["source_sha256", "page", "text"]):
+        for row in batch.to_pylist():
+            pages[row["source_sha256"]][row["page"]] = row["text"]
+    # The older review journal includes revisions withdrawn from research.
+    # Only use it to recover a specific article object within a saved API page.
+    posts = {(d["game_id"], d["team"]): d for d in read_rows(DATA / "approved.jsonl") if d["kind"] == "html_post"}
+    for row in pq.read_table(DATA / "notes.parquet").to_pylist():
+        if not row["active_for_research"]:
+            continue
+        gid, team, sha = row["game_id"], row["publisher"], row["sha256"]
+        if (gid, team, sha) in stale:
+            stale.remove((gid, team, sha))
+            continue
+        payload = None
+        if row["source_kind"] == "pdf":
+            kind = "pdf"
+            text = page_text(pages[sha], hosts.pop((gid, team, sha), None))
+        else:
+            kind = "game_notes"
+            payload = source_bytes(posts[gid, team])
+            text = "\n\n".join(pages[sha][i] for i in sorted(pages[sha]))
+        yield source(gid, team, kind, "processed", row["evidence_tier"], row["archive_time"], row["url"],
+                     resolve_source_path(ROOT, row["raw_path"]), sha, text, row["archive_url"], payload=payload)
+    if hosts:
+        raise ValueError(f"Missing hosts for embedded opponent sections: {list(hosts)}")
+    if stale:
+        raise ValueError(f"Exclusions did not match the frozen sources: {stale}")
+
+
+def current_pdfs():
+    cache = DIRECTORY / "note_texts.parquet"
+    texts = {r["text_path"]: r for r in pq.read_table(cache).to_pylist()} if cache.exists() else {}
+    for (gid, team), (path, raw, game) in verified_pdfs(DIRECTORY, DEST).items():
+        sha = raw["sha256"]
+        saved = texts.get("sha256:" + sha)
+        if saved:
+            text = saved["text"]
+            if saved["text_sha256"] != digest(text.encode()) or saved["pages"] != raw["pages"]:
+                raise ValueError(f"Cached page mismatch for {gid} {team}")
+        else:
+            pages = {i: p.extract_text() or "" for i, p in enumerate(PdfReader(path).pages, 1)}
+            if len(pages) != raw["pages"] or not any(t.strip() for t in pages.values()):
+                raise ValueError(f"{path} needs a reviewed text extraction")
+            text = page_text(pages)
+        captured = "header_status" in raw
+        available = stamp(raw["retrieved_at_utc"] if captured else raw["source_time_utc"])
+        if available > stamp(game["cutoff_utc"]):
+            raise ValueError(f"Late PDF for {gid} {team}")
+        yield source(gid, team, "pdf", DEST.name if captured else DIRECTORY.name,
+                     "pregame_capture" if captured else raw["evidence"], available, raw.get("url") or raw["source_url"],
+                     path, sha, text, raw.get("replay_url"))
+
+
+def articles():
+    for directory in (HISTORICAL, DIRECTORY):
+        if not (directory / "articles.jsonl").exists():
+            continue
+        for row in read_rows(directory / "articles.jsonl"):
+            archive = row.get("archive")
+            available = max(stamp(row[k]) for k in ("published_utc", "modified_utc", "captured_utc") if row.get(k))
+            yield source(row["game_id"], row["publisher"], row["kind"], directory.name,
+                         "archive_proven" if archive else "site_timestamped", available, row["url"],
+                         directory / row["path"], row["sha256"], row["text"], archive and archive["replay_url"],
+                         lines=row.get("lines"))
+
+
+def check_shared(first, second):
+    """One document can supply two sides only via disjoint pages or reviewed lines."""
+    if first["game_id"] != second["game_id"] or first["kind"] != second["kind"]:
+        raise ValueError("One source linked to different games or formats")
+    if first["publisher"] == second["publisher"]:
+        return
+    if first["kind"] == "pdf":
+        spans = [set(re.findall(r"^=== PDF PAGE (\d+) ===$", row["text"], re.M)) for row in (first, second)]
+    elif first["kind"] == "reprinted_notes":
+        spans = [range(row["source_lines"][0], row["source_lines"][1] + 1) for row in (first, second)]
+    else:
+        raise ValueError("One source assigned to both teams")
+    if not all(spans) or not set(spans[0]).isdisjoint(spans[1]):
+        raise ValueError("Overlapping team sections")
+
+
+def indexed_rows(games, candidates, config):
+    sides = {}
+    for game in games:
+        for side, other in (("away", "home"), ("home", "away")):
+            gid, team = game["game_id"], game[side + "_abbr"]
+            if (gid, team) in sides:
+                raise ValueError(f"Duplicate scheduled team {gid} {team}")
+            sides[gid, team] = dict(season=game["season"], game_id=gid, game_date_et=date.fromisoformat(game["game_date_et"]),
+                                    side=side, publisher=team, opponent=game[other + "_abbr"], cutoff_utc=cutoff_of(game, config))
+    found, packets = {}, {}
+    for row in candidates:
+        key = row["game_id"], row["publisher"]
+        if key not in sides or row["available_utc"] > sides[key]["cutoff_utc"]:
+            raise ValueError(f"Wrong team or late source for {key}")
+        prior = packets.setdefault(row["source_sha256"], row)
+        if prior is not row:
+            check_shared(prior, row)
+        if key not in found or report_rank(row) < report_rank(found[key]):
+            found[key] = row
+    return [side | found.get(key, {}) for key, side in sides.items()]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--validate", action="store_true", help="Rebuild in memory and compare all rows")
+    args = parser.parse_args()
+    config = json.loads(CONFIG_PATH.read_text())
+    with slate_lock(INDEX.parent):
+        rows = indexed_rows(schedule(config), chain(historical_sources(), current_pdfs(), articles()), config)
+        if args.validate:
+            table = pq.ParquetFile(INDEX)
+            if table.metadata.num_rows != len(rows) or set(table.schema_arrow.names) != set().union(*rows):
+                raise ValueError("Pregame index shape changed")
+            pos = 0
+            for batch in table.iter_batches(batch_size=512):
+                for stored in batch.to_pylist():
+                    if any(stored[k] != rows[pos].get(k) for k in stored):
+                        raise ValueError(f"Pregame index disagrees with inputs at row {pos}")
+                    pos += 1
+        else:
+            write_table(INDEX, rows)
+    counts = Counter(row["kind"] for row in rows if row.get("kind"))
+    games = {row["game_id"] for row in rows if row.get("kind")}
+    print(f"{sum(counts.values())} sources, {len(games)} games, {sum(counts.values()) - len(games)} pairs", dict(counts))
+
+
+if __name__ == "__main__":
+    main()

@@ -37,7 +37,7 @@ from postgame_screen import postgame_flags
 
 CONFIG_PATH = ROOT / "config/notes_v2.json"
 DATA = ROOT / "data/processed"
-REPLAY = re.compile(r"https://web\.archive\.org/web/(\d{14})id_/(.+)")
+REPLAY = re.compile(r"https://(?:web\.archive\.org/web|arquivo\.pt/noFrame/replay)/(\d{14})id_/(.+)")
 DATED_NAME = re.compile(r"/(\d{6})-([a-z]{2,4})([a-z]{3})-notes\.pdf$")
 
 

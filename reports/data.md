@@ -16,6 +16,19 @@ The original collection approved 2,144 documents covering 1,997 games. Revision 
 
 A pre-cutoff archive capture or a supported publisher timestamp establishes availability by one hour before tipoff. PDF records retain physical page coordinates. Website records identify the selected article sections. Each accepted source has a URL, timestamp evidence and a content digest. Sources, extracted text and game-level links are preserved separately. [Dataset layout and source lineage](../docs/data_reconstruction.md)
 
+### Expanded working collection
+
+The [local pregame index](../docs/data_reconstruction.md#working-with-the-expanded-pregame-collection) keeps the strongest eligible source for each team and game. Each column counts games with at least one source and games with both teams represented, in that order. Rows are cumulative. Coverage varies substantially by team and season.
+
+| Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 20 (425 games) |
+|---|---:|---:|
+| Full team PDFs | 2,502 / 271 | 205 / 131 |
+| Add team game notes and labeled sections | 3,451 / 514 | 251 / 139 |
+| Add reviewed reprints and excerpts | 3,552 / 584 | 251 / 139 |
+| Add team-site matchup previews | 6,926 / 1,282 | 302 / 156 |
+
+Cover review identified 19 historical links to packets for other games (11 Oklahoma City, six New York, two Milwaukee). The working index omits those links. Four affected games have paired reports in the published forecast file, all in TRAIN. The original data, generated reports and published scores remain frozen. These new counts measure available sources, independently of the 396 reports in the final experiment.
+
 ## Market supervision
 
 During neural training, eligible pregame moneylines provide a no-vig home-win probability. The training target combines 70% realized outcome with 30% market probability. Inference uses the model’s own probability. The historical source CSV has SHA-256 `e91eef1c143a347eeeddb2a3446cc4e4bd1e65d824f6bd94d9401e594f829a75`. Its supplement retains each selected quote, timestamp, source URL and cutoff. [Historical odds source](https://www.kaggle.com/datasets/chevronronson/nba-stats-dataset)
