@@ -47,7 +47,9 @@ FUBO = "https://www.fubo.tv/news/"
 IHEART = "https://sports.iheart.com/content/"
 DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
+LAST_WORD = "https://lastwordonsports.com/basketball/"
 MAVS_BLOG = "https://mavsmadness.blogspot.com/"
+GOTHAM = "https://gothamcitysportsnews.blogspot.com/"
 DOCS = "https://www.docsports.com/"
 MADDUX = "https://www.madduxsports.com/blog/"
 WORDPRESS_FEEDS = {
@@ -81,10 +83,14 @@ MARKETS = {
 LOCAL = re.compile(r"https://(" + "|".join(re.escape("www.dailythunder" if site == "dailythunder" else site)
                                            for site in MARKETS) + r")\.com/(?:(20\d{2}/\d{2}/\d{2})/|posts/)?[\w-]+/?")
 THUNDER_COLUMNS = {"heartland-sports": "Heartland Sports", "nowthatsthunderbasketball": "Now That's Thunder Basketball"}
-PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|moneyline|"
-                   r"cover(?:ing)? (?:the )?spread|"
+PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|money[- ]?line|"
+                   r"(?:beat|cover)(?:ing)? (?:the )?spread|line: [A-Z][\w .]{1,30} (?:by )?[+–-]?\d+|"
+                   r"\d+(?:\.\d+)? (?:spread|favou?rites?|underdogs?)|"
                    r"favou?rites? by|favou?red by|point (?:favou?rites?|underdogs?)|against the spread|"
-                   r"over[ /–—-]*under|gambling|draftkings|fanduel|vegas (?:line|says|has))\b", re.I)
+                   r"over[ /–—-]*under|gambling|draftkings|fanduel|vegas (?:line|says|has|favou?rs|predicted)|"
+                   r"(?:take|and|need) the (?:over|under)|with the points|(?:I|we)(?:[’']ll| will) take the \w+|"
+                   r"give me the \w+ \d{2,3}|(?:I |we )?(?:will )?predict \d{2,3}|"
+                   r"expect .{1,65}final score of \d{2,3}|we will win)\b", re.I)
 MARKET = re.compile(
     r"\b(?:ats|spreads?|underdogs?|favou?rites?|favou?red|oddsmakers?|bookmakers?|handicapp?\w*|"
     r"bettors?|wager\w*|pick|against the number|cash|laying|covers?|covered|covering|totals?|money[- ]?lines?|"
@@ -100,7 +106,9 @@ PROMO = re.compile(
     r"US ?PRESSWIRE|image credit|facebook|twitter|instagram|fansided|follow (?:us|me|along)|podcast|"
     r"stay tuned|social media|voice heard|write for|looking for writers|"
     r"add new talent|join (?:us|our)|contributors?|comments?|newsletter|subscribe|game thread|"
-    r"check out|watch online|livestream|let us know|click here|sign up)\b|\b[a-z]{4,}\.[a-z]{3,}\b", re.I)
+    r"check out|check back|watch online|live ?stream|fubo(?:tv)?|let us know|click here|sign up|"
+    r"read our recap here|how to watch|watch live|free trial)\b|"
+    r"\b[a-z]{4,}\.[a-z]{3,}\b", re.I)
 SIDES = ("away", "home")
 TIP_TIME = re.compile(
     r"(?:When|Tip[ -]?off|Game time)\s*:\s*(?:(?P<day>\w+, \d\d \w+ 20\d\d) at )?"
@@ -618,7 +626,8 @@ def local_story(raw, meta, fixtures, before=None):
     thunder = site == "dailythunder"
     fansided = not (wordpress or thunder or bulls)
     review = meta.get("review")
-    if review and (wordpress or thunder):
+    pinned = bool(review and review.get("text_sha256") and match[2])
+    if review and (wordpress or thunder) and not (pinned and site == "raptorsrepublic"):
         return
     reviewed_excerpt = bool(review and fansided and not match[2])
     if reviewed_excerpt and not meta.get("sitemap"):
@@ -652,12 +661,31 @@ def local_story(raw, meta, fixtures, before=None):
                 r"(?:looks?|hopes?|aims?|seeks?) (?:to|for))\b", item["headline"], re.I):
             return
     if not bulls:
+        clocks = []
         for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
             times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
-            if len(times) != 1 or stamp(times[0]) != stamp(item[key]):
+            if len(times) != 1:
                 return
-        published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+            clocks.append((stamp(times[0]), stamp(item[key])))
+        if any(a != b for a, b in clocks):
+            # Older Toronto pages sometimes shift both fields by exactly one
+            # hour. Require the sitemap to corroborate the Open Graph clocks.
+            (pub, pub_schema), (edit, edit_schema) = clocks
+            if (site != "raptorsrepublic" or not meta.get("sitemap")
+                    or abs(pub - pub_schema) != timedelta(hours=1) or edit - edit_schema != pub - pub_schema
+                    or pub.astimezone(ET).date() != pub_schema.astimezone(ET).date()
+                    or sitemap_revision(meta, r"https://raptorsrepublic\.com/post-sitemap\d+\.xml") != max(pub, edit)):
+                return
+        published, modified = map(max, clocks)
         title = html.unescape(item["headline"]).strip()
+        # Some imported columns label local wall time as UTC, even on recaps
+        # with the final score. Keep the printed publication time and require
+        # both interpretations of the last revision to precede cutoff.
+        if match[2] and site in ("lakeshowlife", "airalamo", "spacecityscoop", "thesmokingcuban"):
+            if modified < published:
+                return
+            zone = TIP_ZONES["P" if site == "lakeshowlife" else "C"]
+            modified = max(modified, modified.replace(tzinfo=zone, fold=1).astimezone(UTC))
     if thunder:
         title = title.removesuffix(" - Daily Thunder")
     if (re.sub("[^a-z0-9]", "", publisher.lower()) != site.replace("-", "") or PICKS.search(title)
@@ -718,7 +746,14 @@ def local_story(raw, meta, fixtures, before=None):
                 or re.fullmatch(r"\s*(?:<[^>]+>\s*)*<a\s.*?</a>(?:\s*</[^>]+>)*\s*", markup, re.S)):
             continue
         paragraphs.append(line)
+    if pinned and review.get("omit"):
+        omit = review["omit"]
+        if any(type(i) is not int or not 0 <= i < len(paragraphs) for i in omit):
+            raise ValueError("Unknown paragraph in reviewed column")
+        paragraphs = [line for i, line in enumerate(paragraphs) if i not in omit]
     text = "\n".join(paragraphs)
+    if pinned and digest(text.encode()) != review["text_sha256"]:
+        raise ValueError("Reviewed column text changed")
     if reviewed_excerpt:
         # Newer permalinks omit the date. Pin the same-day entry in the
         # publisher's quarterly sitemap as well as the reviewed passage.
@@ -733,6 +768,9 @@ def local_story(raw, meta, fixtures, before=None):
                             publisher, url, url, title, text, review, market=MARKETS[site], before=before)
     if not story:
         return
+    if pinned and len(re.findall(r"\(\d{1,2}[-–]\d{1,2}\)", title)) == 2:
+        if not before or not fixture_records(story[0], title, before):
+            return
     if bulls and (number := re.search(r"\bGame (?:Preview )?#(\d+)", title)):
         side = "home" if story[0]["home_abbr"] == "CHI" else "away"
         record = (before or {}).get((story[0]["game_id"], side))
@@ -759,8 +797,18 @@ def local_story(raw, meta, fixtures, before=None):
         elif not explicit_fixture_date(game, title, lead):
             return
     labeled = re.search(r"\bpreview\b", title, re.I)
-    if (site not in THUNDER_COLUMNS or labeled) and len(SCOUTING.findall(text)) >= 4:
+    signals = len(SCOUTING.findall(text))
+    if (site not in THUNDER_COLUMNS or labeled) and signals >= 4:
         return story
+    if pinned and signals:
+        # In reviewed columns also count distinct personnel and schedule
+        # details. Repeating the same term does not increase the count.
+        details = re.findall(r"\b(?:injury|injuries|injured|bench|frontcourt|backcourt|guards?|centers?|forwards?|"
+                             r"rookies?|starting|questionable|sidelined|doubtful|minutes|ankle|knee|wing|"
+                             r"back-to-back|standings|road trip|homestand|match-ups?|seed|coach|"
+                             r"healthy|pace|rest|defending|quarter|losing|winning|\d{1,2}-\d{1,2})\b", text.lower())
+        if signals + len(set(details)) >= 4:
+            return story
     if site != "heartland-sports":
         return
     game, _ = story
@@ -787,7 +835,8 @@ def sitemap_revision(meta, pattern):
     xml = gzip.decompress((RAW / "sitemaps" / (source["sha256"] + ".gz")).read_bytes())
     if digest(xml) != source["sha256"]:
         raise ValueError("Corrupt preview sitemap")
-    dates = re.findall(rf"<loc>{re.escape(meta['url'])}</loc>\s*<lastmod>([^<]+)</lastmod>", xml.decode())
+    listing = re.sub(r"<!\[CDATA\[([^<\]]+)\]\]>", r"\1", xml.decode())
+    dates = re.findall(rf"<loc>{re.escape(meta['url'])}</loc>\s*<lastmod>([^<]+)</lastmod>", listing)
     if len(dates) == 1 and stamp(dates[0]) <= stamp(source["retrieved_at_utc"]):
         return stamp(dates[0])
 
@@ -806,10 +855,11 @@ def wordpress_revision(raw, meta, site):
     schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
     graph = {node["@id"]: node for schema in schemas
              for node in json.loads(schema).get("@graph", []) if "@id" in node}
-    item, web = graph.get(url + "#article"), graph.get(url)
+    item = graph.get(url + ("#richSnippet" if site == LAST_WORD else "#article"))
+    web = graph.get(url + ("#webpage" if site == LAST_WORD else ""))
     article_type = "Article" if site == HEAT else "NewsArticle"
     if (not item or not web or item["@type"] != article_type or web["@type"] != "WebPage"
-            or item["mainEntityOfPage"]["@id"] != url
+            or item["mainEntityOfPage"]["@id"] != web["@id"]
             or item["publisher"]["@id"] != site + "#organization" or web["url"] != url):
         return
     published = stamp(item["datePublished"])
@@ -844,20 +894,67 @@ def preview_entry(game, publisher, url, title, text, published, available):
                       published_utc=published, url=url, article_id=url, title=title, text=text)
 
 
-def dallas_lineups(raw, meta, fixtures, before):
-    """Read the signed Blogger post itself, without the surrounding news or odds."""
+def blogger_post(raw, meta, site, blog_id):
+    """Verify the individual entry, including the server's last modification time."""
     entry = json.loads(raw)["entry"]
-    post = entry["id"]["$t"].removeprefix("tag:blogger.com,1999:blog-2714957488288259130.post-")
+    post = entry["id"]["$t"].removeprefix(f"tag:blogger.com,1999:blog-{blog_id}.post-")
     title = entry["title"]["$t"]
-    number = re.search(r"\bGame (\d+) Preview$", title)
     published, modified = (stamp(entry[k]["$t"]) for k in ("published", "updated"))
     links = [link["href"] for link in entry["link"] if link["rel"] == "alternate"]
-    if (not number or not post.isdigit() or meta["url"] != MAVS_BLOG + f"feeds/posts/default/{post}?alt=json"
-            or meta["url"] != meta["resolved_url"] or len(links) != 1 or not links[0].startswith(MAVS_BLOG)
+    if (not post.isdigit() or meta["url"] != site + f"feeds/posts/default/{post}?alt=json"
+            or meta["url"] != meta["resolved_url"] or len(links) != 1 or not links[0].startswith(site)
             or not entry["author"][0]["name"]["$t"] or not published <= modified <= stamp(meta["retrieved_at_utc"])
             or modified.strftime("%a, %d %b %Y %H:%M:%S GMT") != meta["last_modified"]):
         return
-    lines = [s for part in re.split(r"<br\s*/?>", entry["content"]["$t"]) if (s := " ".join(strip_html(part).split()))]
+    return links[0], title, entry["content"]["$t"], published, modified
+
+
+def gotham_story(raw, meta, fixtures, before):
+    """The Knicks and Nets columns print a signature, full date and visiting team first."""
+    post = blogger_post(raw, meta, GOTHAM, "4060809367948636866")
+    if not post:
+        return
+    url, title, body, published, modified = post
+    day = published.astimezone(ET).date()
+    if (not url.startswith(GOTHAM + f"{day:%Y/%m}/w2w4-") or not title.startswith("W2W4:")
+            or not title_date_matches(title, day.isoformat())):
+        return
+    # Photos and credits live in tables. Office formatting splits ordinals and city names.
+    body = re.sub(r"<(table|script|style|figure|iframe)\b.*?</\1>", " ", body, flags=re.S | re.I)
+    body = re.sub(r"</?(?:st1:\w+|sup|span)\b[^>]*>", "", body)
+    lines = [s for part in re.split(r"<br\s*/?>|</div>|</p>", body, flags=re.I)
+             if (s := " ".join(strip_html(part).split()))]
+    if (len(lines) < 5 or not re.fullmatch(r"(?:(?:Written )?By )?(?:Kenneth Teape \( *@teapester725 *\)"
+                                          r"|Nick Ziegler \( *@Ziggy26x *\))", lines[0])
+            or not re.fullmatch(rf"(?:{day:%A}, )?{day:%B} {day.day}(?: ?(?:st|nd|rd|th))?, {day.year}", lines[1])):
+        return
+    listing = next((s for s in lines[2:4] if " vs" in s), "")
+    clubs = re.split(r" vs\.? ", listing)
+    if len(clubs) != 2:
+        return
+    text = "\n".join(s for s in lines[1:] if not PROMO.search(s) and not PICKS.search(s))
+    games = [g for cutoff, g in fixtures.get(published.date(), ())
+             if "home_score" in g and modified <= cutoff and g["game_date_et"] == day.isoformat()
+             and {g["home_abbr"], g["away_abbr"]} & {"BKN", "NYK"} and team_mentions(g, title) == 2
+             and mentions_opponent(g, g["home_abbr"], clubs[0]) and mentions_opponent(g, g["away_abbr"], clubs[1])]
+    if len(games) != 1 or not FORWARD.search(text[:1100]) or len(SCOUTING.findall(text)) < 4:
+        return
+    game = games[0]
+    if any(re.search(r"\(\d{1,2}-\d{1,2}\)", name) for name in clubs) and not fixture_records(game, listing, before):
+        return
+    return preview_entry(game, "Gotham City Sports News", url, title, text, published, modified)
+
+
+def dallas_lineups(raw, meta, fixtures, before):
+    """Keep the signed lineup post, without the surrounding news or odds."""
+    post = blogger_post(raw, meta, MAVS_BLOG, "2714957488288259130")
+    if not post:
+        return
+    url, title, body, published, modified = post
+    number = re.search(r"\bGame (\d+) Preview$", title)
+    if not number:
+        return
+    lines = [s for part in re.split(r"<br\s*/?>", body) if (s := " ".join(strip_html(part).split()))]
     if len(lines) < 18 or "Projected Starters" not in lines or "Team Leaders" not in lines:
         return
     time_match = re.search(r"\b(\d{1,2}:\d\d)(?: (C[DS]?T))? at ", lines[1])
@@ -884,7 +981,7 @@ def dallas_lineups(raw, meta, fixtures, before):
                 return
     text = "\n".join(lines[:2] + starters + notes)
     if not PICKS.search(text) and not PROMO.search(text):
-        return preview_entry(game, "Mavs Madness", links[0], title, text, published, modified)
+        return preview_entry(game, "Mavs Madness", url, title, text, published, modified)
 
 
 def denver_story(raw, meta, fixtures, before):
@@ -967,6 +1064,36 @@ def analysis_paragraphs(markup):
     return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
 
 
+def last_word_story(raw, meta, fixtures, before):
+    """Start with the reviewed matchup sentence, omitting any general league roundup."""
+    evidence = wordpress_revision(raw, meta, LAST_WORD)
+    review = meta.get("review")
+    if not evidence or not review:
+        return
+    page, item, published, modified, received = evidence
+    url, title, author = meta["url"], item["headline"], item["author"]
+    day = published.astimezone(ET).date()
+    if (not url.startswith(LAST_WORD + f"{day:%Y/%m/%d}/") or not author["name"].strip()
+            or not author["@id"].startswith(LAST_WORD + "author/") or PICKS.search(title)):
+        return
+    body = page.partition('entry-content content-styled max-w-none">')[2].partition("</article>")[0]
+    body = re.sub(r"<(blockquote|figure|script|aside)\b.*?</\1>", "", body, flags=re.S | re.I)
+    lines = analysis_paragraphs(body)
+    quote = review["passage"]
+    if not lines or quote not in re.split(r"(?<=[.!?]) +", lines[0]):
+        return
+    lines[0] = quote
+    text = "\n".join(s for s in lines if s and not PROMO.search(s) and not PICKS.search(s))
+    clock = re.search(r"\b(noon|\d{1,2}(?::\d\d)? *[ap]\.?m\.?) ([ECMP][DS]?T)\b", quote, re.I)
+    if not clock or day.strftime("%A") not in title + " " + text[:1100] or len(SCOUTING.findall(text)) < 4:
+        return
+    tip = "12 pm" if clock[1].lower() == "noon" else clock[1]
+    story = published_story(fixtures, received, published, modified, "Last Word On Basketball", url, url,
+                            title, text, review, market="NBA", before=before)
+    if story and printed_tip_matches(story[0], f"When: {tip} {clock[2]}"):
+        return story
+
+
 def overall_records(text):
     return re.findall(r"\b(?:(?<!road )(?<!home )record of|record stands at|record to|(?:with a |at a )?mark of|"
                       r"to this game at|to this one at) (\d+-\d+)\b", text, re.I)
@@ -1008,7 +1135,8 @@ def column_paragraphs(paragraphs, season):
     """Keep offsets in the original article while excluding picks and trend sections."""
     if 2017 <= season <= 2019:
         labels = {"Player Spotlight", "Useful Team Statistics", "Advanced Statistics"}
-        return [s if i in (6, 7) or (i and paragraphs[i - 1] in labels) else ""
+        openings = (6, 7) if season < 2019 else (6, 10)
+        return [s if i in openings or (i and paragraphs[i - 1] in labels) else ""
                 for i, s in enumerate(paragraphs)]
     for i, paragraph in enumerate(paragraphs[3:], 3):
         if (re.search(r"^(?:ATS Trends|Injuries to Watch|Read more articles|[^\n]{1,60}Pick:|"
@@ -1077,9 +1205,9 @@ def docsports_article(raw, meta, fixtures, before):
         # Check the original lead even when its lines are omitted from the extract.
         expected = ["%d-%d" % before[g["game_id"], side] for side in SIDES]
         lead = " ".join(paragraphs[3:9])
-        if 2015 <= g["season"] <= 2019 and overall_records(lead)[:2] != expected:
+        if 2015 <= g["season"] <= 2018 and overall_records(lead)[:2] != expected:
             continue
-        if g["season"] >= 2020 and re.findall(r"\((\d+-\d+)\)", lead)[:2] != expected[::-1]:
+        if g["season"] >= 2019 and not any(fixture_records(g, s, before) for s in paragraphs[3:11]):
             continue
         matches.append(g)
     if len(matches) == 1:
@@ -1395,6 +1523,8 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     if not published <= modified <= received:
         return
     lead = text[:1700 if review and not market else 1100]
+    if market and review and review.get("text_sha256"):
+        lead = text[:2200]
     # In syndicated capsule previews, the two teams and venue precede the analysis.
     listing = lead.partition("BOTTOM LINE:")[0] if "BOTTOM LINE:" in lead[:350] else ""
     if not listing and not FORWARD.search(lead if market else title + " " + lead):
@@ -1434,7 +1564,11 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                 or quote not in " ".join(lead.split()) or not FORWARD.search(quote)):
             raise ValueError(f"Preview review disagrees with article {article_id}")
     if market:
-        if not title_date_matches(title, game["game_date_et"]):
+        dated = title
+        if publisher == "Raptors Republic":
+            # “Feb. 10/13” is a day and two-digit year after a named month.
+            dated = re.sub(rf"\b({day:%b}\.? {day.day})/{day:%y}\b", r"\1", title)
+        if not title_date_matches(dated, game["game_date_et"]):
             return
         reference = re.search(rf"\b(?:{day:%A}|{day:%B} {day.day}|tonight|today|this (?:evening|afternoon))\b",
                               text[:1600], re.I)
@@ -1596,6 +1730,7 @@ def league_story(raw, meta, codes):
 
 
 def preview_rows(games, config, syndicated=()):
+    columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)
     for g in games:
@@ -1634,9 +1769,8 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith(tuple(WORDPRESS_FEEDS)):
             kind = "commercial_excerpt" if meta["url"].startswith(MADDUX) else "independent"
             matches = wordpress_articles(raw, meta, fixtures, before)
-        elif meta["url"].startswith((DENVER, HEAT)):
+        elif extract := next((fn for site, fn in columns.items() if meta["url"].startswith(site)), None):
             kind = "independent"
-            extract = heat_story if meta["url"].startswith(HEAT) else denver_story
             matches = [extract(raw, meta, fixtures, before)]
         elif LOCAL.fullmatch(meta["url"]):
             kind = "independent"

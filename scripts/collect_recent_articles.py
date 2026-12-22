@@ -111,8 +111,11 @@ def story_blocks(item):
 
 
 def story_text(blocks):
-    """Some migrated story blocks contain old byline scripts or Drupal media metadata."""
+    """Strip migrated page scripts and standalone promotions before counting scouting words."""
     text = blocks_text(blocks)
+    text = re.sub(r"(?im)^[ \t]*(?:Not in Betway|Find season-long[^\n]*?Betway|In the US\?[^\n]*?Betway|"
+                  r"Check out the Betway Insider|Come join us at the game!|Great Games coming up in )[^\n]*\n?", "", text)
+    text = re.sub(r"\bPREDICTION: [^\n]*\d{2,3}, [^\n]*\d{2,3}\s*$", "", text)
     text = re.sub(r'(?m)^\s*add(?:Byline|Photo)\([^\n]*?\);[ \t]*', '', text)
     text = re.sub(r"(?m)^var switchTo5x=true;stLight\.options\([^\n]*\);\s*", "", text)
     text = re.split(r'(?m)^jQuery\(document\)\.ready\([^\n]+\n\s*jQuery\("#buybtn"\)', text, maxsplit=1)[0]

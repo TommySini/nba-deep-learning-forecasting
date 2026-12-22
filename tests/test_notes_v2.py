@@ -135,6 +135,14 @@ class NotesV2Tests(unittest.TestCase):
                              ("scouting_section", "Opponent Outlook:\n" + text.strip()))
             self.assertEqual(extract(team, "Opponent Outlook", text, "Live scores")[0], "matchup_preview")
 
+    def test_team_preview_omits_sponsor_blocks_before_measuring_content(self):
+        lines = ["Last meeting: Boston won at home.", "Find season-long&nbsp;NBA odds on the Betway Sportsbook.",
+                 "Not in Betway's sports betting states? Register here.",
+                 "The Knicks rely on their bench.PREDICTION: Boston 108, New York 102",
+                 "Come join us at the game!"]
+        text = articles.story_text([dict(type="paragraph", text=s) for s in lines])
+        self.assertEqual(text, "Last meeting: Boston won at home.\nThe Knicks rely on their bench.")
+
     def test_dallas_capsules_need_both_teams_and_exclude_the_betting_line(self):
         paragraph = "The starters have improved their shooting over the last five games. " * 5
         mavs = "About the Mavs: " + paragraph.strip()
@@ -1250,6 +1258,61 @@ class MatchupPreviewTests(unittest.TestCase):
                              ("Reporter", ""), ("Game News", "Recaps"), ("e-shared-sec", "unrelated")):
                 self.assertIsNone(parse(page.replace(old, new)))
 
+    def test_last_word_requires_the_dated_reviewed_matchup_and_tip(self):
+        url = previews.LAST_WORD + "2024/12/17/injury-update/"
+        posted = "2024-12-17T12:41:00Z"
+        listing = "The Boston Celtics will face the New York Knicks at the 7 pm ET tip."
+        item = dict(datePublished=posted, headline="Knicks face Celtics on Tuesday",
+                    publisher={"@id": previews.LAST_WORD + "#organization"},
+                    author={"name": "Reporter", "@id": previews.LAST_WORD + "author/reporter/"},
+                    mainEntityOfPage={"@id": url + "#webpage"}, **{"@id": url + "#richSnippet", "@type": "NewsArticle"})
+        web = dict(datePublished=posted, url=url, **{"@id": url + "#webpage", "@type": "WebPage"})
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            source = self.sitemap_receipt(url, previews.LAST_WORD + "post-sitemap4.xml", posted)
+
+            def parse(quote=listing, **changes):
+                graph = json.dumps({"@graph": [item | changes, web]})
+                page = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                        f'<script type="application/ld+json">{graph}</script><article>'
+                        f'<div class="entry-content content-styled max-w-none"><p>Roundup. {quote} Favorites.</p>'
+                        '<p>Their defense, starters, rotation and shooting are all affected.</p>'
+                        '<blockquote><p>Later updates.</p></blockquote></div></article>')
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), sitemap=source,
+                            review=dict(game_id="first", passage=quote))
+                return previews.last_word_story(page.encode(), meta, self.fixtures, {})
+
+            match, row = parse()
+            self.assertEqual(match, self.game)
+            self.assertEqual(row["text"], listing + "\nTheir defense, starters, rotation and shooting are all affected.")
+            self.assertIsNone(parse(listing.replace("7 pm", "noon")))
+            self.assertIsNone(parse(dateModified="2024-12-17T23:05:00Z"))
+            self.assertIsNone(parse(mainEntityOfPage={"@id": url}))
+
+    def test_gotham_requires_signed_dated_visitor_first_listing_and_pregame_revision(self):
+        url = previews.GOTHAM + "feeds/posts/default/82?alt=json"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
+                    last_modified="Tue, 17 Dec 2024 15:30:00 GMT")
+        body = ("By Nick Ziegler (@Ziggy26x)<br>December 17<sup>th</sup>, 2024<br>"
+                "Boston Celtics vs. New York Knicks<br>Pre-Game News and Notes<br>" + self.lead +
+                " The Knicks need defense, rebounds, scoring and assists.<br><table>Photo credit</table>")
+
+        def parse(text=body, title="W2W4: Celtics vs. Knicks, December 17", receipt=meta):
+            entry = {"id": {"$t": "tag:blogger.com,1999:blog-4060809367948636866.post-82"},
+                     "published": {"$t": "2024-12-17T14:30:00Z"}, "updated": {"$t": "2024-12-17T15:30:00Z"},
+                     "title": {"$t": title}, "author": [{"name": {"$t": "Anonymous"}}],
+                     "link": [{"rel": "alternate", "href": previews.GOTHAM + "2024/12/w2w4-celtics.html"}],
+                     "content": {"$t": text}}
+            return previews.gotham_story(json.dumps(dict(entry=entry)).encode(), receipt, self.fixtures, {})
+
+        match, row = parse()
+        self.assertEqual(match, self.game)
+        self.assertNotIn("Photo credit", row["text"])
+        self.assertIsNone(parse(body.replace("Nick Ziegler", "Anonymous")))
+        self.assertIsNone(parse(body.replace("17<", "18<")))
+        self.assertIsNone(parse(body.replace("Boston Celtics vs. New York Knicks", "Knicks vs. Celtics")))
+        self.assertIsNone(parse(title="W2W4: Celtics vs. Knicks, December 15"))
+        self.assertIsNone(parse(receipt=dict(meta, last_modified="Tue, 17 Dec 2024 23:30:00 GMT")))
+
     def test_dallas_entry_checks_revision_date_records_and_each_projected_position(self):
         fixture = dict(self.game, home_abbr="DAL", home_team="Dallas Mavericks")
         fixtures = {date(2024, 12, 17): [(self.cutoff, fixture)]}
@@ -1329,6 +1392,8 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertEqual(previews.column_paragraphs(lines + [label, "Expect a close game."], 2013), lines)
         page = [""] * 6 + ["Matchup", "Standings", "Market", "Comment", "Player Spotlight", "Stats"]
         self.assertEqual(previews.column_paragraphs(page, 2018)[6:], ["Matchup", "Standings", "", "", "", "Stats"])
+        page = [""] * 6 + ["Teams", "Odds", "Total", "", "Lineups", "Trends", "Player Spotlight", "Starters"]
+        self.assertEqual(previews.column_paragraphs(page, 2019)[6:], ["Teams", "", "", "", "Lineups", "", "", "Starters"])
 
     def test_doc_sports_checks_the_full_listing_and_latest_possible_revision(self):
         url = previews.DOCS + "free-picks/nba/boston-new-york.html"
@@ -1356,6 +1421,11 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertTrue(row["reviewed"])
             self.assertNotRegex(row["text"] + row["title"], r"Picks|betting")
             self.assertEqual(row["available_utc"], stamp("2024-12-17T22:59:59Z"))
+            raw, meta = save(header=listing.replace("Knicks (0-0) host Celtics (0-0)",
+                                                    "Knicks (9-6, 1st in division) host Celtics (10-5, 2nd)"))
+            before = {("first", "home"): (9, 6), ("first", "away"): (10, 5)}
+            self.assertIsNotNone(previews.docsports_article(raw, meta, self.fixtures, before))
+            self.assertIsNone(previews.docsports_article(raw, meta, self.fixtures, dict.fromkeys(before, (9, 6))))
             for raw, meta in (save("16:58"), save("17:00", dateModified="2024-12-17T17:00CST"),
                               save(header=listing.replace("0-0", "1-0")), save(header=listing.replace("17,", "18,")),
                               save(description="Starts at 7:30 PM ET."), save(headline="Boston Celtics vs Miami Heat")):
@@ -1612,6 +1682,10 @@ class MatchupPreviewTests(unittest.TestCase):
         <p id="inline-text-5">These are the latest odds for the game.</p>
         <p id="inline-text-6">December 1, 2023; Boston, MA, USA; Players warm up before tipoff.</p>
         <p id="inline-text-7">Vegas has the Knicks as four point favorites here.</p>
+        <p id="inline-text-9">Radio broadcast tonight from the Garden. Money Line: New York -140 Boston +130.</p>
+        <p id="inline-text-10">Game time is seven this evening. Line: Knicks by 8.5</p>
+        <p id="inline-text-11">The Knicks are -2.5 favourites to win tonight.</p>
+        <p id="inline-text-12">I would take Boston with the points and the under here.</p>
         </div></article><p id="inline-text-8">The Knicks won the game by ten points.</p>'''.encode()
         meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), sha256=previews.digest(raw))
         return raw, meta
@@ -1631,6 +1705,37 @@ class MatchupPreviewTests(unittest.TestCase):
                         {"headline": "Preview: Celtics at Knicks, picks and odds"}):
             with self.subTest(changes=changes):
                 self.assertIsNone(previews.local_story(*self.local_page(**changes), self.fixtures))
+
+    def test_imported_column_must_clear_cutoff_under_the_local_clock_too(self):
+        home = dict(self.game, home_abbr="HOU", home_team="Houston Rockets")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, home)]}
+
+        def parse(t):
+            raw, meta = self.local_page(slug="spacecityscoop", headline="Preview: Celtics at Rockets",
+                                        modified=f"2024-12-17T{t}Z")
+            return previews.local_story(raw.replace(b"New York Knicks", b"Houston Rockets"), meta, fixtures)
+
+        _, row = parse("17:00:00")
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertEqual(row["published_utc"], stamp("2024-12-17T16:00:00Z"))
+        self.assertIsNone(parse("17:00:01"))
+
+    def test_reviewed_personnel_column_binds_the_full_text_and_matchup(self):
+        raw, meta = self.local_page()
+        opening = ("Several players from the bench are questionable after a knee injury. " * 19).strip()
+        passage = self.lead + " The starting guard and the rookie will be a key part of the rotation."
+        raw = raw.replace(self.lead.encode(), opening.encode()).replace(
+            ("Both teams will rely on scoring in the paint. " * 30).encode(), passage.encode())
+        self.assertIsNone(previews.local_story(raw, meta, self.fixtures))
+        review = dict(game_id="first", passage=self.lead, text_sha256=previews.digest((opening + "\n" + passage).encode()))
+        saved = dict(meta, review=review)
+        self.assertEqual(previews.local_story(raw, saved, self.fixtures)[0], self.game)
+        trimmed = dict(meta, review=dict(review, omit=[0], text_sha256=previews.digest(passage.encode())))
+        self.assertEqual(previews.local_story(raw, trimmed, self.fixtures)[1]["text"], passage)
+        with self.assertRaisesRegex(ValueError, "Unknown paragraph"):
+            previews.local_story(raw, dict(meta, review=dict(review, omit=[2])), self.fixtures)
+        with self.assertRaisesRegex(ValueError, "column text changed"):
+            previews.local_story(raw.replace(b"knee", b"foot"), saved, self.fixtures)
 
     def test_unlabeled_column_requires_a_reviewed_fixture_in_a_dated_article(self):
         title = "Knicks vs. Celtics: The battle in the paint"
@@ -1740,7 +1845,7 @@ class MatchupPreviewTests(unittest.TestCase):
         meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
         published = "2024-12-17T14:00:00Z"
 
-        def parse(edited="2024-12-16T21:00:00Z", override=None):
+        def parse(edited="2024-12-16T21:00:00Z", override=None, reported=published):
             times = dict(datePublished=published, dateModified=edited)
             page = {"@id": url + "#webpage", "@type": "WebPage", "url": url, **times}
             author = {"@id": origin + "#writer", "@type": "Person", "name": "Staff"}
@@ -1751,7 +1856,7 @@ class MatchupPreviewTests(unittest.TestCase):
             schema = {"@graph": [page, author, outlet, post]}
             raw = f'''<link rel="canonical" href="{url}">
             <script type="application/ld+json">{json.dumps(schema)}</script>
-            <meta property="article:published_time" content="{published}">
+            <meta property="article:published_time" content="{reported}">
             <meta property="article:modified_time" content="{override or edited}">
             <article><div class="entry-content" itemprop="text">
             <p>The Toronto Raptors will host the Boston Celtics tonight. Defense, shooting, turnovers and rebounds matter.</p>
@@ -1766,6 +1871,15 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertNotIn("five points", row["text"])
         self.assertIsNone(parse(edited="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(override="2024-12-16T22:00:00Z"))
+        clocks = dict(override="2024-12-16T22:00:00Z", reported="2024-12-17T15:00:00Z")
+        self.assertIsNone(parse(**clocks))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            link = origin + "post-sitemap17.xml"
+            meta["sitemap"] = self.sitemap_receipt(url, link, "<![CDATA[2024-12-17T15:00:00Z]]>")
+            self.assertEqual(parse(**clocks)[1]["available_utc"], stamp("2024-12-17T15:00:00Z"))
+            self.assertIsNone(parse(override=clocks["override"]))
+            meta["sitemap"] = self.sitemap_receipt(url, link, "2024-12-17T14:00:00Z")
+            self.assertIsNone(parse(**clocks))
 
     def test_bulls_preview_needs_both_clocks_and_the_right_game_number(self):
         bulls = dict(self.game, home_abbr="CHI", home_team="Chicago Bulls")
