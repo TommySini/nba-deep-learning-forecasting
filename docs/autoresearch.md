@@ -149,12 +149,12 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | dropped | CPU | Cutoff moneyline as an input feature: the market is the benchmark, never an input |
 | needs-decision | CPU | All-season nested shuffle: draw TRAIN, DEV and TEST seasons from the fourteen complete seasons 2012–13 to 2025–26 so every season is tested once; this consumes the published TEST period |
 | done | Local | Closed-book game recall on 60 TRAIN games using dates and teams only. Claude matched five exact scores. Both Qwen models matched none |
-| queued | Local | Report leakage screen: run `postgame_screen.py` rules and a citation-grounding check on every generated report; flag final records, playoff results, awards, later trades and claims the cited packet does not support |
+| queued | Local | Screen generated prose for outcome leakage, including final records, playoff results, awards and later trades |
 | queued | Data | Extend the pilot's price-language and postgame checks to full source packets before unrestricted text generation |
 | done | Local | Measure Qwen2.5-14B and Qwen4-35B-A3B LoRA training and inference on the M5 Pro |
 | queued | Local | Season-fold cross-fitted writer adapters, required before any report-arm claim on shuffled seasons |
 | done | Local | Cross-fit the 646-game structured Qwen4 pilot and train a separate network to combine its predictions with statistics |
-| running | Local | Prompt three independent Claude scouts for home, away and matchup. Review before showing the TRAIN teacher any box scores. Compare teacher-selected sentences, random reviewed sentences and forecast-only training |
+| running | Local | Give the home, away and matchup scouts room for long-form tactical analysis. Compare a TRAIN column guided by postmortem paragraph selection, random pregame paragraphs and forecast-only training |
 | queued | Local | Compare a frontier forecaster on the same isolated sections with calibration fitted on TRAIN. Discard the earlier batched forecasts |
 | done | Local | Train a Qwen adapter to condense three reviewed Claude sections and forecast a probability. Compare five-sample medians with a separate binary loss |
 | queued | Local | Compare the separate 277 matchup forecast targets built by `scouting.py forecast-examples` only after the small experiments identify a viable probability objective |

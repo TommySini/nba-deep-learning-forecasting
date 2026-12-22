@@ -346,37 +346,60 @@ class SpecialistTest(unittest.TestCase):
 
     def ask(self, role, system, prompt):
         self.calls.append(role)
-        if role == "teacher":
-            self.assertIn("postgame", prompt)
-            return ["M1", "A1"]
+        if role == "postmortem":
+            self.assertEqual(json.loads(prompt)["postgame"], {"home": 99})
+            return "M1 H2 A9 H2 The result was 99"
         self.assertNotIn("postgame", prompt)
-        if role == "review":
-            return ["home0"]
+        self.assertNotIn("99", prompt)
+        if role == "teacher":
+            self.assertIn("especially closely: H2, M1\n", prompt)
+            self.assertNotIn("A9", prompt)
+            self.assertIn("A2  away could spread the floor", prompt)
+            return "The weak side could decide this one."
         if role != "matchup":
             self.assertNotIn("Home signal" if role == "away" else "Away signal", prompt)
-        refs = {"matchup": ["H1", "A1"], "home": ["H1"], "away": ["A1"]}[role]
-        return [dict(text=role + " offense has struggled recently.", refs=refs),
-                dict(text=role + " shooting has improved recently.", refs=refs)]
+        return f"{role} gets a second chance.\n\n{role} could spread the floor and attack."
 
-    def test_only_teacher_sees_outcomes_and_it_cannot_add_text(self):
+    def test_only_paragraph_ids_cross_from_postmortem_to_teacher(self):
         reports = research.specialist_reports(self.packet, self.ask)
-        self.assertEqual(len(reports["home"]), 1)
         summary = research.hindsight_target(self.packet, reports, {"home": 99}, self.ask)
-        self.assertEqual(self.calls, ["home", "away", "matchup", "review", "teacher"])
-        self.assertEqual(summary, "matchup offense has struggled recently. away offense has struggled recently.")
-        for selection in (["H1", "final score"], ["M1", "M2"], ["A1"]):
-            with self.assertRaises(ValueError):
-                research.hindsight_target(self.packet, reports, {}, lambda *_: selection)
-        with self.assertRaises(ValueError):
-            research.hindsight_target(dict(self.packet, split="dev"), reports, {}, self.ask)
+        self.assertEqual(self.calls, ["home", "away", "matchup", "postmortem", "teacher"])
+        self.assertEqual(summary, "The weak side could decide this one.")
+        with self.assertRaisesRegex(ValueError, "No pregame paragraphs"):
+            research.hindsight_target(self.packet, reports, {}, lambda *_: "A9 H42")
+        dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
+                   tipoff="2024-01-20T22:00:00Z")
+        with self.assertRaisesRegex(ValueError, "Postmortems require"):
+            research.hindsight_target(dev, reports, {}, self.ask)
 
-    def test_blocks_late_sources_and_cross_role_citations(self):
+    def test_keeps_long_prose_numbers_rest_and_rotations(self):
+        self.packet["skipped"] = {"home": "no excerpts"}
+        self.packet["evidence"].update(H2="calendar days since playing 1", H9="Pace 99", H10="Home B 34 min",
+                                       A2="calendar days since playing 2")
+        prose = "On the back-to-back, can B keep closing out to the corner?\n\n" + "Attack the gap. " * 150
+
+        def generate(role, system, prompt):
+            self.assertIn("December", prompt)
+            self.assertEqual("1 night off" in prompt, role != "home")
+            for phrase in ("back-to-back", "Pace 99", "Home B 34 min"):
+                self.assertEqual(phrase in prompt, role != "away")
+            self.assertIn(research.SPECIALIST_TASKS[role], prompt)
+            return prose
+
+        results = research.specialist_reports(self.packet, generate)
+        self.assertEqual(results, dict.fromkeys(["home", "away", "matchup"], prose.strip()))
+        self.packet["evidence"]["H4"] = "Screened out"
+        with self.assertRaisesRegex(ValueError, "Blocked excerpt"):
+            research.specialist_reports(self.packet, generate)
+
+    def test_blocks_late_sources_and_price_or_result_language(self):
         with self.assertRaises(ValueError):
             research.specialist_reports(dict(self.packet, game_date="2022-12-11"), self.ask)
         with self.assertRaises(ValueError):
             research.specialist_reports(dict(self.packet, evidence={"H1": "moneyline", "A1": "safe"}), self.ask)
-        with self.assertRaises(ValueError):
-            research.specialist_reports(self.packet, lambda *_: [dict(text="Home lacks recent data.", refs=["A1"])] * 2)
+        for bad in ("", "The final score was 98–97", "Check the moneyline"):
+            with self.assertRaises(ValueError):
+                research.specialist_reports(self.packet, lambda *_: bad)
         self.packet["source"]["home"] = [self.packet["tipoff"]]
         with self.assertRaises(ValueError):
             research.specialist_reports(self.packet, self.ask)
@@ -389,17 +412,17 @@ class SpecialistTest(unittest.TestCase):
             run = Path(temp)
             pilot.write_json(run / "pregame.json", {"a": self.packet, "b": dev})
             pilot.write_json(run / "postgame.json", {"a": {"home": 99}})
-            roles = iter(["home", "away", "matchup", "review", "teacher", "home", "away", "matchup", "review"])
+            roles = iter(["home", "away", "matchup", "postmortem", "teacher", "home", "away", "matchup"])
 
             def generate(model, system, prompt, effort):
-                return dict(result=json.dumps(self.ask(next(roles), system, prompt)), usage={}, stop_reason="end_turn")
+                return dict(result=self.ask(next(roles), system, prompt), usage={}, stop_reason="end_turn")
 
             with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
                 for _ in range(2):
                     result = pilot.specialist_run(run, stanford=True, include_dev=True)
                     self.assertEqual(result["reports"], 2)
                     self.assertEqual(set(pilot.read_json(run / "targets.json")), {"a"})
-                self.assertEqual(api.call_count, 9)
+                self.assertEqual(api.call_count, 8)
                 pilot.write_json(run / "postgame.json", {"a": {}, "b": {}})
                 with self.assertRaises(ValueError):
                     pilot.specialist_run(run, stanford=True)

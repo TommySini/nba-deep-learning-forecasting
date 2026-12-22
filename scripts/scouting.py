@@ -800,51 +800,38 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False):
         if item["usage"].get("fallback_credit") or any(item["usage"].get("server_tool_use", {}).values()):
             raise RuntimeError("Unexpected fallback credit or tool use")
         _require(item["stop"] == "end_turn", "Incomplete generation")
-        fenced = re.findall(r"\x60{3}(?:json)?\s*(.*?)\x60{3}", item["text"], re.DOTALL)
-        try:
-            return json.loads(fenced[0] if len(fenced) == 1 else item["text"])
-        except json.JSONDecodeError:
-            if role not in ("teacher", "review"):
-                raise
-            # Some reviewers append a corrected, single-line selection after commentary.
-            return json.loads(item["text"].strip().splitlines()[-1])
+        return item["text"]
 
-    reports, targets, rejected, retries = {}, {}, {}, {}
+    reports, targets, rejected = {}, {}, {}
     keys = [k for k in packets if k in train] + ([k for k in packets if k not in train] if include_dev else [])
 
     def checkpoint():
-        for name, data in (("reports", reports), ("targets", targets), ("screen", dict(retries=retries, rejected=rejected))):
+        for name, data in (("reports", reports), ("targets", targets), ("screen", dict(rejected=rejected))):
             path = run / (name + ".json")
             write_json(path.with_suffix(".tmp"), data)
             path.with_suffix(".tmp").replace(path)
 
     old = read_json(run / "reports.json") if (run / "reports.json").exists() else {}
     _require(set(old) <= set(keys[:limit]), "Cannot shorten an existing run")
+    _require(all(isinstance(text, str) for report in old.values() for text in report.values()),
+             "Use a fresh run directory for long-form reports")
     for i, game in enumerate(keys[:limit], 1):
         packet = packets[game]
         try:
-            try:
-                claims = research.specialist_reports(packet, ask)
-            except ValueError as exc:
-                retries[game] = str(exc)
-                claims = research.specialist_reports(packet, ask, retry=True)
+            scouts = research.specialist_reports(packet, ask)
             if game in train:
-                try:
-                    targets[game] = research.hindsight_target(packet, claims, boxes[game], ask)
-                except ValueError:
-                    targets[game] = research.hindsight_target(packet, claims, boxes[game], ask, retry=True)
-            reports[game] = claims
+                targets[game] = research.hindsight_target(packet, scouts, boxes[game], ask)
+            reports[game] = scouts
         except ValueError as exc:
             rejected[game] = str(exc)
             if len(rejected) > max(3, i // 5):
-                raise RuntimeError("Review rejected reports before continuing") from exc
+                raise RuntimeError("Too many incomplete or flagged reports") from exc
         _require(game not in old or reports.get(game) == old[game], "Changed existing reports")
-        if (i % 8 == 0 or i == len(train)) and set(old) <= reports.keys():
+        if (i % 4 == 0 or i == len(train)) and set(old) <= reports.keys():
             checkpoint()
-        if i % 8 == 0 or i == len(train):
             print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
     checkpoint()
-    return dict(reports=len(reports), targets=len(targets), retries=len(retries), rejected=len(rejected))
+    return dict(reports=len(reports), targets=len(targets), rejected=len(rejected))
 
 
 def complete_teacher_text(run, config, registry, request, *, client, dry_run, retry_throttled):
