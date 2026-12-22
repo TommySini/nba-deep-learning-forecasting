@@ -1,0 +1,906 @@
+{
+  "summary": "Lower Brier scores are better. A negative change favors the model over the selected baseline on the same paired DEV games. Intervals resample dates 10,000 times. A dash means the comparison does not apply or forecasts are incomplete. TRAIN describes the fit. Some samples overlap, so keep their counts separate.",
+  "panels": [
+    {
+      "title": "Reviewed Claude reports • 48 DEV games",
+      "note": "Claude saw one anonymous game at a time. The editor checked each section against the supplied facts. A separate summary is the training target. Forecasts only use the home, away and matchup sections. Each decimal prediction takes the median of five samples, with 0.50 when fewer than three parse. With outcomes hidden, one reviewer flagged contradictions or unsupported details in 13 of 48 fine-tuned Qwen2.5 summaries and 26 of 48 fine-tuned Qwen4 summaries.",
+      "games": {"TRAIN": 13208, "TRAIN with reports": 45, "DEV": 1794, "DEV with reports": 48},
+      "dates": {"TRAIN with reports": ["2021-01-12", "2023-04-09"], "DEV with reports": ["2023-11-06", "2025-01-07"]},
+      "models": {
+        "Published stats": {"TRAIN": 0.211451353, "TRAIN with reports": 0.212354418, "DEV": 0.216363981, "DEV with reports": 0.224242085, "blend_delta": {"n": 48, "delta": -0.006566, "day_ci95": [-0.021058, 0.008715]}, "market_delta": {"n": 48, "delta": 0.004892, "day_ci95": [-0.012776, 0.021865]}},
+        "Stats + injury counts": {"TRAIN": 0.211078967, "TRAIN with reports": 0.207845771, "DEV": 0.214199159, "DEV with reports": 0.227834852, "paired_delta": {"n": 48, "delta": 0.003593, "day_ci95": [-0.00648, 0.0141]}, "blend_delta": {"n": 48, "delta": -0.002974, "day_ci95": [-0.010056, 0.004811]}, "market_delta": {"n": 48, "delta": 0.008485, "day_ci95": [-0.008512, 0.024338]}},
+        "Net rating blend + counts": {"TRAIN": 0.212613266, "TRAIN with reports": 0.21315805, "DEV": 0.212124774, "DEV with reports": 0.230808499, "paired_delta": {"n": 48, "delta": 0.006566, "day_ci95": [-0.008715, 0.021058]}, "market_delta": {"n": 48, "delta": 0.011458, "day_ci95": [-0.007188, 0.029117]}},
+        "Blend + player impact": {"TRAIN": 0.211909936, "TRAIN with reports": 0.206456589, "DEV": 0.211547489, "DEV with reports": 0.223995777, "paired_delta": {"n": 48, "delta": -0.000246, "day_ci95": [-0.015063, 0.014278]}, "blend_delta": {"n": 48, "delta": -0.006813, "day_ci95": [-0.020865, 0.006037]}, "market_delta": {"n": 48, "delta": 0.004646, "day_ci95": [-0.013083, 0.021302]}},
+        "Logistic model, source facts": {"TRAIN": null, "TRAIN with reports": 0.209969194, "DEV": null, "DEV with reports": 0.240496634, "paired_delta": {"n": 48, "delta": 0.016255, "day_ci95": [-0.014175, 0.046637]}, "blend_delta": {"n": 48, "delta": 0.009688, "day_ci95": [-0.021546, 0.041256]}, "market_delta": {"n": 48, "delta": 0.021147, "day_ci95": [-0.014156, 0.056749]}},
+        "Logistic model, section wording": {"TRAIN": null, "TRAIN with reports": 0.120882352, "DEV": null, "DEV with reports": 0.26125406, "paired_delta": {"n": 48, "delta": 0.037012, "day_ci95": [-0.012523, 0.086154]}, "blend_delta": {"n": 48, "delta": 0.030446, "day_ci95": [-0.021455, 0.082334]}, "market_delta": {"n": 48, "delta": 0.041904, "day_ci95": [-0.011922, 0.095902]}},
+        "Blend + impact + all card facts": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.214283525, "paired_delta": {"n": 48, "delta": -0.009959, "day_ci95": [-0.03517, 0.015325]}, "blend_delta": {"n": 48, "delta": -0.016525, "day_ci95": [-0.042579, 0.00942]}, "market_delta": {"n": 48, "delta": -0.005067, "day_ci95": [-0.031586, 0.021067]}},
+        "Same facts + section wording": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.214316249, "paired_delta": {"n": 48, "delta": -0.009926, "day_ci95": [-0.036237, 0.015677]}, "blend_delta": {"n": 48, "delta": -0.016492, "day_ci95": [-0.04255, 0.00872]}, "market_delta": {"n": 48, "delta": -0.005034, "day_ci95": [-0.032278, 0.021536]}},
+        "Same facts + Qwen2.5 mean vector": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.217492739, "paired_delta": {"n": 48, "delta": -0.006749, "day_ci95": [-0.033015, 0.019318]}, "blend_delta": {"n": 48, "delta": -0.013316, "day_ci95": [-0.038978, 0.012131]}, "market_delta": {"n": 48, "delta": -0.001857, "day_ci95": [-0.029442, 0.026265]}},
+        "Same facts + Qwen2.5 last vector": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.213166336, "paired_delta": {"n": 48, "delta": -0.011076, "day_ci95": [-0.035218, 0.012766]}, "blend_delta": {"n": 48, "delta": -0.017642, "day_ci95": [-0.043064, 0.006966]}, "market_delta": {"n": 48, "delta": -0.006184, "day_ci95": [-0.032379, 0.018525]}},
+        "Qwen2.5 base": {"TRAIN": null, "TRAIN with reports": 0.226386667, "DEV": null, "DEV with reports": 0.2402, "paired_delta": {"n": 48, "delta": 0.015958, "day_ci95": [-0.008982, 0.040227]}, "blend_delta": {"n": 48, "delta": 0.009392, "day_ci95": [-0.014948, 0.032349]}, "market_delta": {"n": 48, "delta": 0.02085, "day_ci95": [-0.008199, 0.048484]}},
+        "Qwen2.5 base, calibrated": {"TRAIN": null, "TRAIN with reports": 0.227809678, "DEV": null, "DEV with reports": 0.239872567, "paired_delta": {"n": 48, "delta": 0.01563, "day_ci95": [-0.008816, 0.038108]}, "blend_delta": {"n": 48, "delta": 0.009064, "day_ci95": [-0.017402, 0.033522]}, "market_delta": {"n": 48, "delta": 0.020522, "day_ci95": [-0.009407, 0.049024]}},
+        "Qwen2.5 fine-tuned, median": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.38074375, "paired_delta": {"n": 48, "delta": 0.156502, "day_ci95": [0.056504, 0.264742]}, "blend_delta": {"n": 48, "delta": 0.149935, "day_ci95": [0.047381, 0.260629]}, "market_delta": {"n": 48, "delta": 0.161394, "day_ci95": [0.058786, 0.271796]}},
+        "Qwen2.5 choice, calibrated": {"TRAIN": null, "TRAIN with reports": 0.22201543, "DEV": null, "DEV with reports": 0.236544181, "paired_delta": {"n": 48, "delta": 0.012302, "day_ci95": [-0.015003, 0.04014]}, "blend_delta": {"n": 48, "delta": 0.005736, "day_ci95": [-0.022737, 0.033431]}, "market_delta": {"n": 48, "delta": 0.017194, "day_ci95": [-0.014097, 0.047609]}},
+        "Qwen2.5 mean vector + stats": {"TRAIN": null, "TRAIN with reports": 0.183860104, "DEV": null, "DEV with reports": 0.228824112, "paired_delta": {"n": 48, "delta": 0.004582, "day_ci95": [-0.006066, 0.014951]}, "blend_delta": {"n": 48, "delta": -0.001984, "day_ci95": [-0.017965, 0.014689]}, "market_delta": {"n": 48, "delta": 0.009474, "day_ci95": [-0.012356, 0.030335]}},
+        "Qwen2.5 last vector + stats": {"TRAIN": null, "TRAIN with reports": 0.202703599, "DEV": null, "DEV with reports": 0.222033609, "paired_delta": {"n": 48, "delta": -0.002208, "day_ci95": [-0.009826, 0.005325]}, "blend_delta": {"n": 48, "delta": -0.008775, "day_ci95": [-0.026278, 0.009023]}, "market_delta": {"n": 48, "delta": 0.002683, "day_ci95": [-0.017783, 0.022085]}},
+        "Qwen2.5 joint training": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.24698698, "paired_delta": {"n": 48, "delta": 0.022745, "day_ci95": [-0.010464, 0.056235]}, "blend_delta": {"n": 48, "delta": 0.016178, "day_ci95": [-0.01543, 0.04757]}, "market_delta": {"n": 48, "delta": 0.027637, "day_ci95": [-0.006641, 0.06211]}},
+        "Qwen2.5 joint, calibrated": {"TRAIN": null, "TRAIN with reports": 0.241151713, "DEV": null, "DEV with reports": 0.248297204, "paired_delta": {"n": 48, "delta": 0.024055, "day_ci95": [-0.017161, 0.064901]}, "blend_delta": {"n": 48, "delta": 0.017489, "day_ci95": [-0.028147, 0.062296]}, "market_delta": {"n": 48, "delta": 0.028947, "day_ci95": [-0.016614, 0.074933]}},
+        "Qwen2.5 forecast training only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.267039233, "paired_delta": {"n": 48, "delta": 0.042797, "day_ci95": [0.006369, 0.08039]}, "blend_delta": {"n": 48, "delta": 0.036231, "day_ci95": [-0.001896, 0.076023]}, "market_delta": {"n": 48, "delta": 0.047689, "day_ci95": [0.007083, 0.087332]}},
+        "Qwen2.5 joint, outcomes only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.259732752, "paired_delta": {"n": 48, "delta": 0.035491, "day_ci95": [-0.018249, 0.090051]}, "blend_delta": {"n": 48, "delta": 0.028924, "day_ci95": [-0.021732, 0.080619]}, "market_delta": {"n": 48, "delta": 0.040383, "day_ci95": [-0.012716, 0.094732]}},
+        "Qwen2.5 joint, token loss": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.249844005, "paired_delta": {"n": 48, "delta": 0.025602, "day_ci95": [-0.012203, 0.063409]}, "blend_delta": {"n": 48, "delta": 0.019036, "day_ci95": [-0.016525, 0.054648]}, "market_delta": {"n": 48, "delta": 0.030494, "day_ci95": [-0.007471, 0.068583]}},
+        "Same facts + Qwen4 mean vector": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.214978264, "paired_delta": {"n": 48, "delta": -0.009264, "day_ci95": [-0.035328, 0.017355]}, "blend_delta": {"n": 48, "delta": -0.01583, "day_ci95": [-0.041595, 0.009206]}, "market_delta": {"n": 48, "delta": -0.004372, "day_ci95": [-0.030782, 0.022265]}},
+        "Same facts + Qwen4 last vector": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.214176038, "paired_delta": {"n": 48, "delta": -0.010066, "day_ci95": [-0.034483, 0.014909]}, "blend_delta": {"n": 48, "delta": -0.016632, "day_ci95": [-0.041866, 0.007879]}, "market_delta": {"n": 48, "delta": -0.005174, "day_ci95": [-0.031469, 0.020717]}},
+        "Qwen4 base": {"TRAIN": null, "TRAIN with reports": 0.226733889, "DEV": null, "DEV with reports": 0.258647917, "paired_delta": {"n": 48, "delta": 0.034406, "day_ci95": [-0.000794, 0.069822]}, "blend_delta": {"n": 48, "delta": 0.027839, "day_ci95": [-0.004388, 0.059548]}, "market_delta": {"n": 48, "delta": 0.039298, "day_ci95": [0.001898, 0.076658]}},
+        "Qwen4 base, calibrated": {"TRAIN": null, "TRAIN with reports": 0.224620617, "DEV": null, "DEV with reports": 0.25399384, "paired_delta": {"n": 48, "delta": 0.029752, "day_ci95": [0.005288, 0.05312]}, "blend_delta": {"n": 48, "delta": 0.023185, "day_ci95": [-0.001048, 0.046862]}, "market_delta": {"n": 48, "delta": 0.034644, "day_ci95": [0.004165, 0.063602]}},
+        "Qwen4 fine-tuned, median": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.287170833, "paired_delta": {"n": 48, "delta": 0.062929, "day_ci95": [-0.017896, 0.140909]}, "blend_delta": {"n": 48, "delta": 0.056362, "day_ci95": [-0.019675, 0.12928]}, "market_delta": {"n": 48, "delta": 0.067821, "day_ci95": [-0.013186, 0.146111]}},
+        "Qwen4 choice, calibrated": {"TRAIN": null, "TRAIN with reports": 0.224500955, "DEV": null, "DEV with reports": 0.242446549, "paired_delta": {"n": 48, "delta": 0.018204, "day_ci95": [-0.008004, 0.046777]}, "blend_delta": {"n": 48, "delta": 0.011638, "day_ci95": [-0.016897, 0.03991]}, "market_delta": {"n": 48, "delta": 0.023096, "day_ci95": [-0.009978, 0.055493]}},
+        "Qwen4 mean vector + stats": {"TRAIN": null, "TRAIN with reports": 0.174709635, "DEV": null, "DEV with reports": 0.225427363, "paired_delta": {"n": 48, "delta": 0.001185, "day_ci95": [-0.008702, 0.011514]}, "blend_delta": {"n": 48, "delta": -0.005381, "day_ci95": [-0.020652, 0.010756]}, "market_delta": {"n": 48, "delta": 0.006077, "day_ci95": [-0.013291, 0.024592]}},
+        "Qwen4 last vector + stats": {"TRAIN": null, "TRAIN with reports": 0.178188842, "DEV": null, "DEV with reports": 0.223747072, "paired_delta": {"n": 48, "delta": -0.000495, "day_ci95": [-0.00728, 0.006258]}, "blend_delta": {"n": 48, "delta": -0.007061, "day_ci95": [-0.022895, 0.009529]}, "market_delta": {"n": 48, "delta": 0.004397, "day_ci95": [-0.015372, 0.023202]}},
+        "Qwen4 joint training": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.28023926, "paired_delta": {"n": 48, "delta": 0.055997, "day_ci95": [-0.007822, 0.124859]}, "blend_delta": {"n": 48, "delta": 0.049431, "day_ci95": [-0.014449, 0.117232]}, "market_delta": {"n": 48, "delta": 0.060889, "day_ci95": [-0.005796, 0.131555]}},
+        "Qwen4 joint, calibrated": {"TRAIN": null, "TRAIN with reports": 0.234731644, "DEV": null, "DEV with reports": 0.247460757, "paired_delta": {"n": 48, "delta": 0.023219, "day_ci95": [-0.020812, 0.06417]}, "blend_delta": {"n": 48, "delta": 0.016652, "day_ci95": [-0.031612, 0.061057]}, "market_delta": {"n": 48, "delta": 0.028111, "day_ci95": [-0.019526, 0.073552]}},
+        "Qwen4 forecast training only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.33620679, "paired_delta": {"n": 48, "delta": 0.111965, "day_ci95": [0.027654, 0.197271]}, "blend_delta": {"n": 48, "delta": 0.105398, "day_ci95": [0.02172, 0.189718]}, "market_delta": {"n": 48, "delta": 0.116857, "day_ci95": [0.029284, 0.203691]}},
+        "Qwen4 joint, outcomes only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.373444428, "paired_delta": {"n": 48, "delta": 0.149202, "day_ci95": [0.054603, 0.242683]}, "blend_delta": {"n": 48, "delta": 0.142636, "day_ci95": [0.05035, 0.232294]}, "market_delta": {"n": 48, "delta": 0.154094, "day_ci95": [0.057854, 0.246719]}},
+        "Qwen4 joint, token loss": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.318448208, "paired_delta": {"n": 48, "delta": 0.094206, "day_ci95": [0.013758, 0.179335]}, "blend_delta": {"n": 48, "delta": 0.08764, "day_ci95": [0.007998, 0.170481]}, "market_delta": {"n": 48, "delta": 0.099098, "day_ci95": [0.018655, 0.18255]}},
+        "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.201997558, "DEV": null, "DEV with reports": 0.219350123, "paired_delta": {"n": 48, "delta": -0.004892, "day_ci95": [-0.021865, 0.012776]}, "blend_delta": {"n": 48, "delta": -0.011458, "day_ci95": [-0.029117, 0.007188]}}
+      }
+    },
+    {
+      "title": "Original writer • 68 DEV games",
+      "note": "The original report vectors come from the paper pipeline. Cleveland appears in 22 games, Detroit in 17. The team-only correction uses home and away identities and no report text. The team exclusion refits only the report component.",
+      "games": {"TRAIN": 13208, "TRAIN with reports": 248, "DEV": 1794, "DEV with reports": 68},
+      "dates": {"TRAIN with reports": ["2013-12-03", "2023-04-09"], "DEV with reports": ["2023-11-29", "2025-01-14"]},
+      "models": {
+        "Published stats": {"TRAIN": 0.211451353, "TRAIN with reports": 0.218277745, "DEV": 0.216363981, "DEV with reports": 0.162819154, "blend_delta": {"n": 68, "delta": -0.004802, "day_ci95": [-0.015785, 0.007005]}, "market_delta": {"n": 68, "delta": 0.008649, "day_ci95": [-0.012074, 0.032534]}},
+        "Stats + injury counts": {"TRAIN": 0.211078967, "TRAIN with reports": 0.21879954, "DEV": 0.214199159, "DEV with reports": 0.164172196, "paired_delta": {"n": 68, "delta": 0.001353, "day_ci95": [-0.006924, 0.009259]}, "blend_delta": {"n": 68, "delta": -0.003449, "day_ci95": [-0.009819, 0.004075]}, "market_delta": {"n": 68, "delta": 0.010002, "day_ci95": [-0.008509, 0.031828]}},
+        "Net rating blend + counts": {"TRAIN": 0.212613266, "TRAIN with reports": 0.22146944, "DEV": 0.212124774, "DEV with reports": 0.167620767, "paired_delta": {"n": 68, "delta": 0.004802, "day_ci95": [-0.007005, 0.015785]}, "market_delta": {"n": 68, "delta": 0.013451, "day_ci95": [-0.004872, 0.034535]}},
+        "Blend + player impact": {"TRAIN": 0.211909936, "TRAIN with reports": 0.216637493, "DEV": 0.211547489, "DEV with reports": 0.167197302, "paired_delta": {"n": 68, "delta": 0.004378, "day_ci95": [-0.007599, 0.014673]}, "blend_delta": {"n": 68, "delta": -0.000423, "day_ci95": [-0.012415, 0.011129]}, "market_delta": {"n": 68, "delta": 0.013027, "day_ci95": [-0.003062, 0.031347]}},
+        "Stats + original reports": {"TRAIN": 0.210859316, "TRAIN with reports": 0.186746998, "DEV": 0.216149089, "DEV with reports": 0.157149776, "paired_delta": {"n": 68, "delta": -0.005669, "day_ci95": [-0.011767, 0.001392]}, "blend_delta": {"n": 68, "delta": -0.010471, "day_ci95": [-0.023238, 0.004069]}, "market_delta": {"n": 68, "delta": 0.00298, "day_ci95": [-0.020135, 0.028557]}},
+        "Blend + original reports": {"TRAIN": 0.212298502, "TRAIN with reports": 0.204705728, "DEV": 0.211984393, "DEV with reports": 0.163917207, "paired_delta": {"n": 68, "delta": 0.001098, "day_ci95": [-0.010517, 0.012711]}, "blend_delta": {"n": 68, "delta": -0.003704, "day_ci95": [-0.006922, 5e-06]}, "market_delta": {"n": 68, "delta": 0.009747, "day_ci95": [-0.009504, 0.031766]}},
+        "Stats + team correction": {"TRAIN": null, "TRAIN with reports": null, "DEV": 0.218725069, "DEV with reports": 0.153674694, "paired_delta": {"n": 68, "delta": -0.009144, "day_ci95": [-0.023984, 0.004643]}, "blend_delta": {"n": 68, "delta": -0.013946, "day_ci95": [-0.030015, 0.003002]}, "market_delta": {"n": 68, "delta": -0.000495, "day_ci95": [-0.021513, 0.024006]}},
+        "Reports, both teams excluded from fit": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.158443021, "paired_delta": {"n": 68, "delta": -0.004376, "day_ci95": [-0.010597, 0.003015]}, "blend_delta": {"n": 68, "delta": -0.009178, "day_ci95": [-0.023487, 0.006928]}, "market_delta": {"n": 68, "delta": 0.004273, "day_ci95": [-0.018679, 0.029596]}},
+        "Reports, team information reduced": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.164760311, "paired_delta": {"n": 68, "delta": 0.001941, "day_ci95": [-0.007034, 0.00951]}, "blend_delta": {"n": 68, "delta": -0.00286, "day_ci95": [-0.017458, 0.012026]}, "market_delta": {"n": 68, "delta": 0.01059, "day_ci95": [-0.011225, 0.03553]}},
+        "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.154170051, "paired_delta": {"n": 68, "delta": -0.008649, "day_ci95": [-0.032534, 0.012074]}, "blend_delta": {"n": 68, "delta": -0.013451, "day_ci95": [-0.034535, 0.004872]}}
+      }
+    },
+    {
+      "title": "Isolated pregame cards • 246 DEV games",
+      "note": "Both teams had pregame notes. The model sees three factual summaries of statistics and availability, without the articles. These games include the 48 in the reviewed Claude panel.",
+      "games": {"TRAIN": 13208, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
+      "dates": {"TRAIN with reports": ["2021-01-03", "2023-04-09"], "DEV with reports": ["2023-11-06", "2025-01-14"]},
+      "models": {
+        "Published stats": {"TRAIN": 0.211451353, "TRAIN with reports": 0.219731952, "DEV": 0.216363981, "DEV with reports": 0.196866414, "blend_delta": {"n": 246, "delta": -0.002917, "day_ci95": [-0.0085, 0.002646]}, "market_delta": {"n": 246, "delta": 0.005559, "day_ci95": [-0.005729, 0.016754]}},
+        "Stats + injury counts": {"TRAIN": 0.211078967, "TRAIN with reports": 0.217763609, "DEV": 0.214199159, "DEV with reports": 0.196286062, "paired_delta": {"n": 246, "delta": -0.00058, "day_ci95": [-0.004334, 0.003435]}, "blend_delta": {"n": 246, "delta": -0.003497, "day_ci95": [-0.006672, -0.000126]}, "market_delta": {"n": 246, "delta": 0.004979, "day_ci95": [-0.005754, 0.01546]}},
+        "Net rating blend + counts": {"TRAIN": 0.212613266, "TRAIN with reports": 0.219306649, "DEV": 0.212124774, "DEV with reports": 0.199783019, "paired_delta": {"n": 246, "delta": 0.002917, "day_ci95": [-0.002646, 0.0085]}, "market_delta": {"n": 246, "delta": 0.008476, "day_ci95": [-0.001584, 0.018124]}},
+        "Blend + player impact": {"TRAIN": 0.211909936, "TRAIN with reports": 0.214883786, "DEV": 0.211547489, "DEV with reports": 0.196228059, "paired_delta": {"n": 246, "delta": -0.000638, "day_ci95": [-0.007749, 0.006598]}, "blend_delta": {"n": 246, "delta": -0.003555, "day_ci95": [-0.009449, 0.002383]}, "market_delta": {"n": 246, "delta": 0.004921, "day_ci95": [-0.003796, 0.013366]}},
+        "Logistic model, same facts": {"TRAIN": null, "TRAIN with reports": 0.219869861, "DEV": null, "DEV with reports": 0.1999743, "paired_delta": {"n": 246, "delta": 0.003108, "day_ci95": [-0.007387, 0.013647]}, "blend_delta": {"n": 246, "delta": 0.000191, "day_ci95": [-0.008171, 0.008693]}, "market_delta": {"n": 246, "delta": 0.008667, "day_ci95": [-0.001749, 0.018631]}},
+        "Stats + numeric correction": {"TRAIN": null, "TRAIN with reports": 0.211104244, "DEV": null, "DEV with reports": 0.19449593, "paired_delta": {"n": 246, "delta": -0.00237, "day_ci95": [-0.010773, 0.006362]}, "blend_delta": {"n": 246, "delta": -0.005287, "day_ci95": [-0.013086, 0.002796]}, "market_delta": {"n": 246, "delta": 0.003189, "day_ci95": [-0.007797, 0.014533]}},
+        "Blend + impact + numeric card": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.194616416, "paired_delta": {"n": 246, "delta": -0.00225, "day_ci95": [-0.012802, 0.008411]}, "blend_delta": {"n": 246, "delta": -0.005167, "day_ci95": [-0.014331, 0.004092]}, "market_delta": {"n": 246, "delta": 0.003309, "day_ci95": [-0.005996, 0.012632]}},
+        "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191306999, "paired_delta": {"n": 246, "delta": -0.005559, "day_ci95": [-0.016754, 0.005729]}, "blend_delta": {"n": 246, "delta": -0.008476, "day_ci95": [-0.018124, 0.001584]}}
+      }
+    },
+    {
+      "title": "Balanced across 30 teams • 270 DEV games",
+      "note": "The same 646-game training set and the same models face different games. Each team appears nine times at home and nine away. These cards require statistics and injury history only. None of these games are in the 246-game panel.",
+      "games": {"TRAIN": 13208, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 270},
+      "dates": {"TRAIN with reports": ["2021-01-03", "2023-04-09"], "DEV with reports": ["2023-11-05", "2025-01-15"]},
+      "models": {
+        "Published stats": {"TRAIN": 0.211451353, "TRAIN with reports": 0.219731952, "DEV": 0.216363981, "DEV with reports": 0.21589185, "blend_delta": {"n": 270, "delta": 0.008205, "day_ci95": [0.002537, 0.013543]}, "market_delta": {"n": 270, "delta": 0.02051, "day_ci95": [0.008615, 0.032056]}},
+        "Stats + injury counts": {"TRAIN": 0.211078967, "TRAIN with reports": 0.217763609, "DEV": 0.214199159, "DEV with reports": 0.212062363, "paired_delta": {"n": 270, "delta": -0.003829, "day_ci95": [-0.00764, 0.000103]}, "blend_delta": {"n": 270, "delta": 0.004375, "day_ci95": [0.001239, 0.007434]}, "market_delta": {"n": 270, "delta": 0.016681, "day_ci95": [0.006374, 0.026964]}},
+        "Net rating blend + counts": {"TRAIN": 0.212613266, "TRAIN with reports": 0.219306649, "DEV": 0.212124774, "DEV with reports": 0.20768714, "paired_delta": {"n": 270, "delta": -0.008205, "day_ci95": [-0.013543, -0.002537]}, "market_delta": {"n": 270, "delta": 0.012305, "day_ci95": [0.002613, 0.022304]}},
+        "Blend + player impact": {"TRAIN": 0.211909936, "TRAIN with reports": 0.214883786, "DEV": 0.211547489, "DEV with reports": 0.206368257, "paired_delta": {"n": 270, "delta": -0.009524, "day_ci95": [-0.015993, -0.002678]}, "blend_delta": {"n": 270, "delta": -0.001319, "day_ci95": [-0.006223, 0.003731]}, "market_delta": {"n": 270, "delta": 0.010987, "day_ci95": [0.001802, 0.020043]}},
+        "Logistic model, same facts": {"TRAIN": null, "TRAIN with reports": 0.219869861, "DEV": null, "DEV with reports": 0.205869809, "paired_delta": {"n": 270, "delta": -0.010022, "day_ci95": [-0.018837, -0.00076]}, "blend_delta": {"n": 270, "delta": -0.001817, "day_ci95": [-0.009223, 0.005505]}, "market_delta": {"n": 270, "delta": 0.010488, "day_ci95": [0.000141, 0.020817]}},
+        "Stats + numeric correction": {"TRAIN": null, "TRAIN with reports": 0.211104244, "DEV": null, "DEV with reports": 0.205322837, "paired_delta": {"n": 270, "delta": -0.010569, "day_ci95": [-0.017787, -0.002879]}, "blend_delta": {"n": 270, "delta": -0.002364, "day_ci95": [-0.008703, 0.004232]}, "market_delta": {"n": 270, "delta": 0.009941, "day_ci95": [-0.00015, 0.020052]}},
+        "Blend + impact + numeric card": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.199903316, "paired_delta": {"n": 270, "delta": -0.015989, "day_ci95": [-0.024989, -0.006306]}, "blend_delta": {"n": 270, "delta": -0.007784, "day_ci95": [-0.015278, -0.000138]}, "market_delta": {"n": 270, "delta": 0.004522, "day_ci95": [-0.004128, 0.013339]}},
+        "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.195381665, "paired_delta": {"n": 270, "delta": -0.02051, "day_ci95": [-0.032056, -0.008615]}, "blend_delta": {"n": 270, "delta": -0.012305, "day_ci95": [-0.022304, -0.002613]}}
+      }
+    },
+    {
+      "title": "Editorial previews • 1,673 quoted DEV games",
+      "note": "This separate source has 1,677 screened DEV previews across 30 teams. Four games lack a price. Compare the blend with corrections for words, availability, length or team names. A whole-season TRAIN check chose the stronger penalty. These corrections use no language model.",
+      "games": {"TRAIN": 13208, "TRAIN with reports": 6924, "DEV": 1794, "DEV with reports": 1673},
+      "dates": {"TRAIN with reports": ["2012-10-30", "2023-04-07"], "DEV with reports": ["2023-10-24", "2025-01-15"]},
+      "models": {
+        "Published stats": {"TRAIN": 0.211451353, "TRAIN with reports": 0.211489164, "DEV": 0.216363981, "DEV with reports": 0.216834237, "blend_delta": {"n": 1673, "delta": 0.004433, "day_ci95": [0.001912, 0.007022]}, "market_delta": {"n": 1673, "delta": 0.01499, "day_ci95": [0.009733, 0.020181]}},
+        "Stats + injury counts": {"TRAIN": 0.211078967, "TRAIN with reports": 0.21119125, "DEV": 0.214199159, "DEV with reports": 0.214646602, "paired_delta": {"n": 1673, "delta": -0.002188, "day_ci95": [-0.003811, -0.000558]}, "blend_delta": {"n": 1673, "delta": 0.002246, "day_ci95": [0.000539, 0.003994]}, "market_delta": {"n": 1673, "delta": 0.012803, "day_ci95": [0.007781, 0.01782]}},
+        "Net rating blend + counts": {"TRAIN": 0.212613266, "TRAIN with reports": 0.212874901, "DEV": 0.212124774, "DEV with reports": 0.212400811, "paired_delta": {"n": 1673, "delta": -0.004433, "day_ci95": [-0.007022, -0.001912]}, "market_delta": {"n": 1673, "delta": 0.010557, "day_ci95": [0.006028, 0.015072]}},
+        "Blend + player impact": {"TRAIN": 0.211909936, "TRAIN with reports": 0.212139957, "DEV": 0.211547489, "DEV with reports": 0.212041247, "paired_delta": {"n": 1673, "delta": -0.004793, "day_ci95": [-0.007841, -0.001751]}, "blend_delta": {"n": 1673, "delta": -0.00036, "day_ci95": [-0.002633, 0.001813]}, "market_delta": {"n": 1673, "delta": 0.010197, "day_ci95": [0.006082, 0.01425]}},
+        "Blend + preview words": {"TRAIN": 0.204895505, "TRAIN with reports": 0.198152749, "DEV": 0.217293888, "DEV with reports": 0.217910167, "paired_delta": {"n": 1673, "delta": 0.001076, "day_ci95": [-0.003021, 0.005089]}, "blend_delta": {"n": 1673, "delta": 0.005509, "day_ci95": [0.002182, 0.008778]}, "market_delta": {"n": 1673, "delta": 0.016066, "day_ci95": [0.010629, 0.021621]}},
+        "Blend + words, TRAIN penalty": {"TRAIN": 0.210311378, "TRAIN with reports": 0.208483894, "DEV": 0.21224598, "DEV with reports": 0.212529245, "paired_delta": {"n": 1673, "delta": -0.004305, "day_ci95": [-0.006997, -0.001617]}, "blend_delta": {"n": 1673, "delta": 0.000128, "day_ci95": [-0.000925, 0.001138]}, "market_delta": {"n": 1673, "delta": 0.010685, "day_ci95": [0.006107, 0.015332]}},
+        "Blend + availability terms": {"TRAIN": 0.211897323, "TRAIN with reports": 0.211509191, "DEV": 0.213845528, "DEV with reports": 0.214243723, "paired_delta": {"n": 1673, "delta": -0.002591, "day_ci95": [-0.005316, 0.000141]}, "blend_delta": {"n": 1673, "delta": 0.001843, "day_ci95": [0.000468, 0.003234]}, "market_delta": {"n": 1673, "delta": 0.0124, "day_ci95": [0.007596, 0.017197]}},
+        "Blend + sentence counts": {"TRAIN": 0.212584928, "TRAIN with reports": 0.212820846, "DEV": 0.212279719, "DEV with reports": 0.212571104, "paired_delta": {"n": 1673, "delta": -0.004263, "day_ci95": [-0.006859, -0.001732]}, "blend_delta": {"n": 1673, "delta": 0.00017, "day_ci95": [-0.000178, 0.000498]}, "market_delta": {"n": 1673, "delta": 0.010727, "day_ci95": [0.00615, 0.015233]}},
+        "Blend + team identities": {"TRAIN": 0.211518177, "TRAIN with reports": 0.210785945, "DEV": 0.212142679, "DEV with reports": 0.212426488, "paired_delta": {"n": 1673, "delta": -0.004408, "day_ci95": [-0.007921, -0.000895]}, "blend_delta": {"n": 1673, "delta": 2.6e-05, "day_ci95": [-0.001974, 0.00204]}, "market_delta": {"n": 1673, "delta": 0.010582, "day_ci95": [0.005896, 0.015236]}},
+        "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.201844053, "paired_delta": {"n": 1673, "delta": -0.01499, "day_ci95": [-0.020181, -0.009733]}, "blend_delta": {"n": 1673, "delta": -0.010557, "day_ci95": [-0.015072, -0.006028]}}
+      }
+    }
+  ],
+  "design": {
+    "split": "Published chronological training through 2022–23. DEV through 2025-01-15. Frozen holdout excluded. Only 2012–2023 season starts enter six-fold sensitivity checks.",
+    "seed": 230,
+    "paired_uncertainty": "Resample dates with replacement, retaining all games on a date. Percentile intervals are descriptive and do not adjust for model search.",
+    "populations": {
+      "original": {"teams": 27, "maximum": 22, "CLE": 22, "DET": 17, "NYK": 1, "dates": ["2023-11-29", "2025-01-14"]},
+      "claude": {"teams": 29, "maximum": 5, "CLE": 4, "DET": 5, "NYK": 0, "dates": ["2023-11-06", "2025-01-07"]},
+      "structured": {"teams": 29, "maximum": 41, "CLE": 36, "DET": 27, "NYK": 0, "dates": ["2023-11-06", "2025-01-14"]},
+      "balanced": {"teams": 30, "maximum": 18, "CLE": 18, "DET": 18, "NYK": 18, "dates": ["2023-11-05", "2025-01-15"]}
+    },
+    "selection": "At least five earlier games, both injury reports and previous status history. Exclude recall games from training and writer-exposed DEV games. The original cohort follows the paper.",
+    "balanced": "Random-cost bipartite matching fixed without scores or outcomes. Six home and six road games per team in 2023–24, three of each through 2025-01-15. No paired articles required.",
+    "balanced_membership_sha256": "1f8867214e1ea31d012db83f6b9c4ce950c70605145d9950781c3aaec33f7cf9",
+    "price_policy": "No price features. Historical targets retain the paper smoothing on its eligible TRAIN rows unless explicitly disabled. Compare on quoted games only.",
+    "injury_snapshot": {
+      "before": "dca0ec09325b8f18fe692a2e985b0f75a7ffd2976664c9171bf8f8866b84a4f2",
+      "current": "8e203bdfaec9de443898a39549eb56870b4884092293a6678d685bfd032b76c1",
+      "changed_train": 0,
+      "changed_dev": 0,
+      "changed_used": 0,
+      "coverage_change": 0,
+      "eligible": 5334,
+      "checked_source": 5176,
+      "source_digest": "0027be3eb503f6018c88eb6257c770c89fdd1d16065e4eca8956afbd9aaffe02"
+    }
+  },
+  "statistics": {
+    "original": 0.216364,
+    "net_and_counts": {"n": 1794, "ref": 0.216364, "brier": 0.212125, "delta": -0.004239, "day_ci95": [-0.006796, -0.001747]},
+    "net_and_counts_on_quotes": {"n": 1789, "ref": 0.201416, "brier": 0.212208, "delta": 0.010792, "day_ci95": [0.006397, 0.015246]},
+    "weighted_absences": "Add home minus away prior box-score game score per team game for listed players, aggregated by out, doubtful and questionable. Normalize by 15. Resolve names from earlier appearances only. This is an exploratory correction with incomplete player linkage.",
+    "impact_increment": {"n": 1794, "ref": 0.212125, "brier": 0.211547, "delta": -0.000577, "day_ci95": [-0.002643, 0.001523]},
+    "impact_cv": {
+      "230": {"n": 14404, "ref": 0.214855, "brier": 0.214206, "delta": -0.000649},
+      "231": {"n": 14404, "ref": 0.214847, "brier": 0.214222, "delta": -0.000625},
+      "232": {"n": 14404, "ref": 0.215103, "brier": 0.214458, "delta": -0.000646}
+    },
+    "zero_market_smoothing": {"n": 1794, "ref": 0.212125, "brier": 0.212206, "delta": 8.1e-05, "day_ci95": [-0.000152, 0.000313]},
+    "sweeps": {
+      "w0_n5": {"TRAIN": 0.211388, "TRAIN with reports": 0.2177, "DEV": 0.216897, "DEV with reports": 0.162933, "cv": [0.217074, 0.217021, 0.217486], "DEV with injury correction": 0.214607},
+      "w0.15_n5": {"TRAIN": 0.211374, "TRAIN with reports": 0.21795, "DEV": 0.216639, "DEV with reports": 0.162923, "cv": [0.216841, 0.216776, 0.217227], "DEV with injury correction": 0.214404},
+      "w0.3_n5": {"TRAIN": 0.211451, "TRAIN with reports": 0.218278, "DEV": 0.216364, "DEV with reports": 0.162819, "cv": [0.216535, 0.216519, 0.216991], "DEV with injury correction": 0.214199},
+      "w0.5_n5": {"TRAIN": 0.211683, "TRAIN with reports": 0.21841, "DEV": 0.216059, "DEV with reports": 0.162702, "cv": [0.216248, 0.21619, 0.216654], "DEV with injury correction": 0.213992},
+      "w0.3_n20": {"TRAIN": 0.211483, "TRAIN with reports": 0.217311, "DEV": 0.216286, "DEV with reports": 0.162421, "cv": [0.216686, 0.216603, 0.216883], "DEV with injury correction": 0.214197},
+      "w0.5_n20": {"TRAIN": 0.211766, "TRAIN with reports": 0.21787, "DEV": 0.215987, "DEV with reports": 0.161841, "cv": [0.216396, 0.216284, 0.216602], "DEV with injury correction": 0.213971},
+      "platt_w0.3_n5": {"DEV": 0.21671, "DEV with reports": 0.164067},
+      "iso_w0.3_n5": {"DEV": 0.216704, "DEV with reports": 0.162205},
+      "std_8": {"TRAIN": 0.211411, "TRAIN with reports": 0.216107, "DEV": 0.21635, "DEV with reports": 0.162449},
+      "std_16": {"TRAIN": 0.211305, "TRAIN with reports": 0.210504, "DEV": 0.216307, "DEV with reports": 0.161313},
+      "std_33": {"TRAIN": 0.210859, "TRAIN with reports": 0.186747, "DEV": 0.216149, "DEV with reports": 0.15715},
+      "std_66": {"TRAIN": 0.209815, "TRAIN with reports": 0.13112, "DEV": 0.216112, "DEV with reports": 0.156159},
+      "pca32_33": {"TRAIN": 0.211264, "TRAIN with reports": 0.208275, "DEV": 0.216243, "DEV with reports": 0.159624},
+      "team_33": {"TRAIN": 0.210879, "TRAIN with reports": 0.187774, "DEV": 0.216219, "DEV with reports": 0.158986}
+    },
+    "sweeps_key": "w is the target smoothing weight and n the ensemble size. cv uses seeds 230, 231 and 232. std uses the indicated number of report updates. pca32 keeps 32 components. team downweights frequent clubs. Platt and isotonic use out-of-season TRAIN forecasts.",
+    "extra_card_numeric": {"n": 1794, "ref": 0.211547, "brier": 0.211427, "delta": -0.000121, "day_ci95": [-0.001309, 0.001116]},
+    "extra_card_numeric_outside_pilot": {"n": 1278, "ref": 0.215591, "brier": 0.216576, "delta": 0.000985},
+    "report_reasons": {
+      "method": "Fit a ridge correction on home minus away status and reason counts in official injury reports with the same alpha and season-held-out errors as the blend. Compare with the corresponding count baseline, with or without player impact. The available variant adds probable and available counts. The reason variant adds five groups for out players and five for doubtful or questionable players. The all variant adds both.",
+      "files": 5176,
+      "additional_features": {
+        "available": {"chrono_change": -0.000471, "day_ci95": [-0.001231, 0.000291], "forward_change": 0.000183, "shuffle_changes": [2.2e-05, 6.3e-05, 3.2e-05]},
+        "reasons": {"chrono_change": -0.000213, "day_ci95": [-0.001514, 0.001074], "forward_change": -0.000193, "shuffle_changes": [1e-06, -0.000213, 1e-05]},
+        "all": {"chrono_change": -0.000654, "day_ci95": [-0.002081, 0.000752], "forward_change": -2.2e-05, "shuffle_changes": [2e-06, -0.000152, 1.4e-05]},
+        "impact_available": {"chrono_change": -0.000362, "day_ci95": [-0.001059, 0.000345], "forward_change": 0.000191, "shuffle_changes": [3.3e-05, 7.5e-05, 4.1e-05]},
+        "impact_reasons": {"chrono_change": 0.000512, "day_ci95": [-0.000368, 0.001394], "forward_change": 0.000105, "shuffle_changes": [0.000191, -6.1e-05, 0.00022]},
+        "impact_all": {"chrono_change": 0.00013, "day_ci95": [-0.00093, 0.001206], "forward_change": 0.000283, "shuffle_changes": [0.000194, 2e-06, 0.000223]}
+      }
+    },
+    "impact_name_support": {"available": 1545, "support": [[7636, 5878], [232, 225], [1844, 1805]]},
+    "support_key": "Among DEV games with usable prior player history, pairs give listings and unambiguous matches on that team in the season so far. Groups are out, doubtful and questionable.",
+    "expanding_window": {
+      "method": "Train the original five-seed statistics network on earlier seasons only, evaluating one complete season at a time from 2018 to 2023. The first fit has six prior seasons. Fit each injury adjustment on season-held-out errors inside that training window. Compare with each separate shuffle on identical games. Differences include training history length as well as chronology.",
+      "timing": {
+        "2018": {"earlier": 7379, "evaluated": 1230, "first": "2018-10-16", "last_training": "2018-04-11"},
+        "2019": {"earlier": 8609, "evaluated": 1059, "first": "2019-10-22", "last_training": "2019-04-10"},
+        "2020": {"earlier": 9668, "evaluated": 1080, "first": "2020-12-22", "last_training": "2020-08-14"},
+        "2021": {"earlier": 10748, "evaluated": 1230, "first": "2021-10-19", "last_training": "2021-05-16"},
+        "2022": {"earlier": 11978, "evaluated": 1230, "first": "2022-10-18", "last_training": "2022-04-10"},
+        "2023": {"earlier": 13208, "evaluated": 1196, "first": "2023-10-24", "last_training": "2023-04-09"}
+      },
+      "results": {
+        "all": {
+          "blend_vs_stats": {"n": 7025, "ref": 0.222349, "brier": 0.219604, "delta": -0.002745, "day_ci95": [-0.003889, -0.00162]},
+          "impact_vs_counts": {"n": 7025, "ref": 0.219604, "brier": 0.218679, "delta": -0.000925, "day_ci95": [-0.001671, -0.00019]},
+          "blend_vs_market": {"n": 7005, "ref": 0.208864, "brier": 0.219595, "delta": 0.010731, "day_ci95": [0.008437, 0.012982]},
+          "stats": {
+            "expanding": {"n": 7025, "brier": 0.222349, "log_loss": 0.636271, "accuracy": 0.640854, "mean": 0.565249, "sd": 0.17043, "auc": 0.682226},
+            "outcome_only": {"n": 7025, "ref": 0.222349, "brier": 0.222889, "delta": 0.00054, "day_ci95": [0.000321, 0.000763]},
+            "shuffled_relative_to_expanding": {
+              "230": {"n": 7025, "ref": 0.222349, "brier": 0.221581, "delta": -0.000768},
+              "231": {"n": 7025, "ref": 0.222349, "brier": 0.221596, "delta": -0.000752},
+              "232": {"n": 7025, "ref": 0.222349, "brier": 0.222244, "delta": -0.000104}
+            }
+          },
+          "counts": {
+            "expanding": {"n": 7025, "brier": 0.219604, "log_loss": 0.629065, "accuracy": 0.645836, "mean": 0.564378, "sd": 0.16008, "auc": 0.690166},
+            "outcome_only": {"n": 7025, "ref": 0.219604, "brier": 0.219777, "delta": 0.000173, "day_ci95": [6.6e-05, 0.000281]},
+            "shuffled_relative_to_expanding": {
+              "230": {"n": 7025, "ref": 0.219604, "brier": 0.219106, "delta": -0.000498},
+              "231": {"n": 7025, "ref": 0.219604, "brier": 0.219114, "delta": -0.00049},
+              "232": {"n": 7025, "ref": 0.219604, "brier": 0.21949, "delta": -0.000114}
+            }
+          },
+          "impact": {
+            "expanding": {"n": 7025, "brier": 0.218679, "log_loss": 0.627673, "accuracy": 0.646121, "mean": 0.565312, "sd": 0.164387, "auc": 0.69313},
+            "outcome_only": {"n": 7025, "ref": 0.218679, "brier": 0.218869, "delta": 0.000189, "day_ci95": [8.3e-05, 0.000296]},
+            "shuffled_relative_to_expanding": {
+              "230": {"n": 7025, "ref": 0.218679, "brier": 0.217776, "delta": -0.000904},
+              "231": {"n": 7025, "ref": 0.218679, "brier": 0.217833, "delta": -0.000846},
+              "232": {"n": 7025, "ref": 0.218679, "brier": 0.218166, "delta": -0.000513}
+            }
+          }
+        },
+        "post_2020": {
+          "blend_vs_stats": {"n": 4736, "ref": 0.224561, "brier": 0.221278, "delta": -0.003284, "day_ci95": [-0.004774, -0.001799]},
+          "impact_vs_counts": {"n": 4736, "ref": 0.221278, "brier": 0.219906, "delta": -0.001371, "day_ci95": [-0.002451, -0.000284]},
+          "blend_vs_market": {"n": 4720, "ref": 0.209799, "brier": 0.22134, "delta": 0.011541, "day_ci95": [0.008793, 0.014357]},
+          "stats": {
+            "expanding": {"n": 4736, "brier": 0.224561, "log_loss": 0.641653, "accuracy": 0.633235, "mean": 0.559527, "sd": 0.171219, "auc": 0.677228},
+            "outcome_only": {"n": 4736, "ref": 0.224561, "brier": 0.225098, "delta": 0.000536, "day_ci95": [0.000276, 0.000803]},
+            "shuffled_relative_to_expanding": {
+              "230": {"n": 4736, "ref": 0.224561, "brier": 0.223852, "delta": -0.00071},
+              "231": {"n": 4736, "ref": 0.224561, "brier": 0.22384, "delta": -0.000721},
+              "232": {"n": 4736, "ref": 0.224561, "brier": 0.224802, "delta": 0.00024}
+            }
+          },
+          "counts": {
+            "expanding": {"n": 4736, "brier": 0.221278, "log_loss": 0.632753, "accuracy": 0.64147, "mean": 0.561808, "sd": 0.163159, "auc": 0.686461},
+            "outcome_only": {"n": 4736, "ref": 0.221278, "brier": 0.221451, "delta": 0.000174, "day_ci95": [4.4e-05, 0.000306]},
+            "shuffled_relative_to_expanding": {
+              "230": {"n": 4736, "ref": 0.221278, "brier": 0.220548, "delta": -0.00073},
+              "231": {"n": 4736, "ref": 0.221278, "brier": 0.220548, "delta": -0.00073},
+              "232": {"n": 4736, "ref": 0.221278, "brier": 0.221082, "delta": -0.000196}
+            }
+          },
+          "impact": {
+            "expanding": {"n": 4736, "brier": 0.219906, "log_loss": 0.630688, "accuracy": 0.641892, "mean": 0.563193, "sd": 0.16941, "auc": 0.691},
+            "outcome_only": {"n": 4736, "ref": 0.219906, "brier": 0.220104, "delta": 0.000198, "day_ci95": [7e-05, 0.000329]},
+            "shuffled_relative_to_expanding": {
+              "230": {"n": 4736, "ref": 0.219906, "brier": 0.218575, "delta": -0.001331},
+              "231": {"n": 4736, "ref": 0.219906, "brier": 0.218649, "delta": -0.001258},
+              "232": {"n": 4736, "ref": 0.219906, "brier": 0.219119, "delta": -0.000788}
+            }
+          }
+        }
+      }
+    },
+    "sampling": {
+      "method": "Refit no models across draws. Compare one fixed 646-game numeric adjustment and its alternatives on the remaining games, on 100 random-cost balanced selections with 9 home and 9 away appearances per club and on 100 random samples matched by season and size. Draws overlap. Quantiles describe sensitivity to which games are chosen. They are not confidence limits.",
+      "draws_digest": "792b2b75b6d72a63646b2ba66dcd168768dd6309b5b19f75b196c71291b30eb1",
+      "outcomes": {
+        "same_numeric": {
+          "draws": {
+            "balanced": {"fraction_better": 0.64, "quantiles": [-0.005159, -0.000994, 0.004471], "first_panel_percentile": 0.02},
+            "simple": {"fraction_better": 0.58, "quantiles": [-0.004992, -0.000582, 0.004263], "first_panel_percentile": 0.01}
+          },
+          "all": {"n": 1794, "ref": 0.211547, "brier": 0.211518, "delta": -3e-05, "day_ci95": [-0.002059, 0.002036]},
+          "outside_516": {"n": 1278, "ref": 0.215591, "brier": 0.217225, "delta": 0.001634, "day_ci95": [-0.00052, 0.003807]},
+          "balanced_270": {"n": 270, "ref": 0.206368, "brier": 0.199903, "delta": -0.006465, "day_ci95": [-0.012007, -0.000592]}
+        },
+        "role_over_counts": {
+          "draws": {
+            "balanced": {"fraction_better": 0.51, "quantiles": [-0.003746, -0.000167, 0.00357], "first_panel_percentile": 0.27},
+            "simple": {"fraction_better": 0.44, "quantiles": [-0.002999, 0.000379, 0.003277], "first_panel_percentile": 0.2}
+          },
+          "all": {"n": 1794, "ref": 0.212125, "brier": 0.211547, "delta": -0.000577, "day_ci95": [-0.002643, 0.001523]},
+          "outside_516": {"n": 1278, "ref": 0.215438, "brier": 0.215591, "delta": 0.000153, "day_ci95": [-0.002205, 0.002482]},
+          "balanced_270": {"n": 270, "ref": 0.207687, "brier": 0.206368, "delta": -0.001319, "day_ci95": [-0.006223, 0.003731]}
+        },
+        "net_counts_over_stats": {
+          "draws": {
+            "balanced": {"fraction_better": 1.0, "quantiles": [-0.008928, -0.005214, -0.001329], "first_panel_percentile": 0.14},
+            "simple": {"fraction_better": 1.0, "quantiles": [-0.009442, -0.005598, -0.001868], "first_panel_percentile": 0.16}
+          },
+          "all": {"n": 1794, "ref": 0.216364, "brier": 0.212125, "delta": -0.004239, "day_ci95": [-0.006796, -0.001747]},
+          "outside_516": {"n": 1278, "ref": 0.220217, "brier": 0.215438, "delta": -0.004779, "day_ci95": [-0.007513, -0.002013]},
+          "balanced_270": {"n": 270, "ref": 0.215892, "brier": 0.207687, "delta": -0.008205, "day_ci95": [-0.013543, -0.002537]}
+        },
+        "role_over_stats": {
+          "draws": {
+            "balanced": {"fraction_better": 0.97, "quantiles": [-0.01078, -0.005347, -0.001052], "first_panel_percentile": 0.08},
+            "simple": {"fraction_better": 0.97, "quantiles": [-0.009862, -0.005479, -0.001537], "first_panel_percentile": 0.06}
+          },
+          "all": {"n": 1794, "ref": 0.216364, "brier": 0.211547, "delta": -0.004816, "day_ci95": [-0.007844, -0.001846]},
+          "outside_516": {"n": 1278, "ref": 0.220217, "brier": 0.215591, "delta": -0.004626, "day_ci95": [-0.008098, -0.001103]},
+          "balanced_270": {"n": 270, "ref": 0.215892, "brier": 0.206368, "delta": -0.009524, "day_ci95": [-0.015993, -0.002678]}
+        },
+        "role_over_market": {
+          "draws": {
+            "balanced": {"fraction_better": 0.0, "quantiles": [0.005401, 0.010361, 0.014868], "first_panel_percentile": 0.61},
+            "simple": {"fraction_better": 0.01, "quantiles": [0.004237, 0.010514, 0.016724], "first_panel_percentile": 0.54}
+          },
+          "all": {"n": 1789, "ref": 0.201416, "brier": 0.211586, "delta": 0.01017, "day_ci95": [0.006145, 0.014209]},
+          "outside_516": {"n": 1273, "ref": 0.20465, "brier": 0.21566, "delta": 0.011011, "day_ci95": [0.006063, 0.015981]},
+          "balanced_270": {"n": 270, "ref": 0.195382, "brier": 0.206368, "delta": 0.010987, "day_ci95": [0.001802, 0.020043]}
+        }
+      }
+    },
+    "impact_vs_market": {"n": 1789, "ref": 0.201416, "brier": 0.211586, "delta": 0.01017, "day_ci95": [0.006145, 0.014209]},
+    "no_price_targets_vs_impact": {"n": 1794, "ref": 0.211547, "brier": 0.211669, "delta": 0.000122, "day_ci95": [-0.000109, 0.000351]},
+    "impact_team_sensitivity": {
+      "method": "Drop each team from the injury correction fit and evaluation only. Keep base network fixed.",
+      "drops": 30,
+      "improved": 30,
+      "delta_range": [-0.001289, -5.1e-05]
+    }
+  },
+  "identity": {
+    "team_only_fit": "Ridge penalty 10 on the 248 paired TRAIN games. Fit errors of out-of-season stats on home and away club indicators. Add the correction to published stats.",
+    "team_only": {
+      "original": {"n": 68, "ref": 0.162819, "brier": 0.153675, "delta": -0.009144, "day_ci95": [-0.023984, 0.004643]},
+      "remainder": {"n": 1726, "ref": 0.218474, "brier": 0.221288, "delta": 0.002814, "day_ci95": [-0.001516, 0.007163]},
+      "all": {"n": 1794, "ref": 0.216364, "brier": 0.218725, "delta": 0.002361, "day_ci95": [-0.001826, 0.006557]},
+      "vs_reports": {"n": 68, "ref": 0.15715, "brier": 0.153675, "delta": -0.003475, "day_ci95": [-0.018662, 0.009434]},
+      "vs_market": {"n": 68, "ref": 0.15417, "brier": 0.153675, "delta": -0.000495, "day_ci95": [-0.021513, 0.024006]}
+    },
+    "exclude_CLE_DET": {"n": 30, "ref": 0.186846, "brier": 0.183197, "delta": -0.003649, "day_ci95": [-0.014192, 0.011094]},
+    "exclude_both_in_fit": {"n": 68, "ref": 0.162819, "brier": 0.158443, "delta": -0.004376, "day_ci95": [-0.010597, 0.003015]},
+    "procedure": "Linear team classifiers fit only on TRAIN. Accuracy arrays are home, away. Remove the span of centered TRAIN team means, refit PCA and report conditioning. Compare with 32 equally sized subspaces from shuffled TRAIN identities. This can remove strength as well as names.",
+    "projection": {
+      "vs_stats": {"n": 68, "ref": 0.162819, "brier": 0.16476, "delta": 0.001941, "day_ci95": [-0.007034, 0.00951]},
+      "aligned_minus_control": {"n": 68, "ref": 0.16476, "brier": 0.15715, "delta": -0.007611, "day_ci95": [-0.016075, 0.002434]},
+      "dimensions": 55,
+      "before": {"linear_accuracy": [0.808824, 0.573529], "majority_accuracy": [0.117647, 0.058824]},
+      "at_conditioner": {"linear_accuracy": [0.838235, 0.705882], "majority_accuracy": [0.117647, 0.058824]},
+      "after": {"linear_accuracy": [0.161765, 0.117647], "majority_accuracy": [0.117647, 0.058824]}
+    },
+    "random_control": {
+      "vs_stats": {"n": 68, "ref": 0.162819, "brier": 0.159662, "delta": -0.003157, "day_ci95": [-0.008024, 0.002014]},
+      "aligned_minus_control": {"n": 68, "ref": 0.159662, "brier": 0.15715, "delta": -0.002512, "day_ci95": [-0.006899, 0.002614]},
+      "controls": 32,
+      "brier_mean": 0.160621,
+      "brier_range": [0.153721, 0.160934, 0.165091],
+      "identity_minus_random": {"delta": 0.004139, "day_ci95": [-0.002454, 0.009585]}
+    },
+    "earlier_unrelated_reports": {
+      "vs_stats": {"n": 67, "ref": 0.163567, "brier": 0.16671, "delta": 0.003143, "day_ci95": [3.4e-05, 0.006285]},
+      "aligned_minus_control": {"n": 67, "ref": 0.16671, "brier": 0.158187, "delta": -0.008523, "day_ci95": [-0.015444, -0.000141]},
+      "eligible_combinations": 1561,
+      "aligned_minus_random_single": {"n": 67, "delta": -0.010074, "day_ci95": [-0.016937, -0.001721]}
+    },
+    "earlier_similar_strength": {
+      "vs_stats": {"n": 65, "ref": 0.16631, "brier": 0.163336, "delta": -0.002975, "day_ci95": [-0.007088, 0.000439]},
+      "aligned_minus_control": {"n": 65, "ref": 0.163336, "brier": 0.160535, "delta": -0.0028, "day_ci95": [-0.010281, 0.005928]},
+      "eligible_combinations": 835,
+      "aligned_minus_random_single": {"n": 65, "delta": -0.004147, "day_ci95": [-0.011589, 0.004525]}
+    },
+    "literal_masking": {
+      "screen": {"masked_terms": 23177, "changed_docs": 316, "price_lines": 380},
+      "fit": 248,
+      "evaluation": 68,
+      "named": {
+        "vocabulary": 28291,
+        "accuracy": [0.823529, 0.573529],
+        "vs_stats": {"n": 68, "ref": 0.162819, "brier": 0.161816, "delta": -0.001003, "day_ci95": [-0.004456, 0.002365]}
+      },
+      "masked": {
+        "vocabulary": 25829,
+        "accuracy": [0.720588, 0.441176],
+        "vs_stats": {"n": 68, "ref": 0.162819, "brier": 0.162175, "delta": -0.000645, "day_ci95": [-0.003423, 0.002149]}
+      },
+      "capitalized_removed": {
+        "vocabulary": 21787,
+        "accuracy": [0.455882, 0.294118],
+        "vs_stats": {"n": 68, "ref": 0.162819, "brier": 0.162795, "delta": -2.4e-05, "day_ci95": [-0.002248, 0.002369]}
+      },
+      "allowlist": {
+        "vocabulary": 3361,
+        "accuracy": [0.235294, 0.147059],
+        "vs_stats": {"n": 68, "ref": 0.162819, "brier": 0.161356, "delta": -0.001463, "day_ci95": [-0.005685, 0.002862]}
+      },
+      "masked_minus_named": {"n": 68, "ref": 0.161816, "brier": 0.162175, "delta": 0.000359, "day_ci95": [-0.000509, 0.00133]}
+    },
+    "masking_method": "Separate CPU control on 248 archived training and 68 development reports using word and word-pair TF-IDF. Remove citation tags, dates, digits and price lines. Replace known team names, cities and aliases. Further controls replace capitalized words and restrict terms to a basketball vocabulary. Classify home and away clubs independently with ridge, and fit a second ridge correction to season-held-out TRAIN forecast errors. These are lexical controls. The original Qwen reader was not re-encoded.",
+    "anonymous_probes": {
+      "claude": {
+        "train": 45,
+        "dev": 48,
+        "most_common": [0, 2],
+        "words": {"correct": [3, 2], "scrambled_median": [2.0, 1.0], "scrambled_95pct": [4.0, 3.0]},
+        "numeric": {"correct": [3, 0], "scrambled_median": [1.0, 1.0], "scrambled_95pct": [4.0, 5.0]},
+        "q4_last": {"correct": [2, 1], "scrambled_median": [1.0, 1.0], "scrambled_95pct": [4.0, 3.0]},
+        "q4_mean": {"correct": [7, 0], "scrambled_median": [1.0, 1.0], "scrambled_95pct": [4.0, 4.0]},
+        "q25_last": {"correct": [1, 0], "scrambled_median": [1.0, 1.0], "scrambled_95pct": [4.0, 4.0]},
+        "q25_mean": {"correct": [5, 2], "scrambled_median": [2.0, 1.0], "scrambled_95pct": [4.0, 4.0]}
+      },
+      "large": {
+        "train": 646,
+        "dev": 246,
+        "most_common": [11, 13],
+        "words": {"correct": [11, 13], "scrambled_median": [11.0, 13.0], "scrambled_95pct": [11.0, 13.0]},
+        "numeric": {"correct": [36, 24], "scrambled_median": [10.0, 11.5], "scrambled_95pct": [17.0, 20.0]}
+      },
+      "transfer": {
+        "train": 646,
+        "dev": 270,
+        "most_common": [9, 9],
+        "words": {"correct": [9, 9], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [9.0, 9.0]},
+        "numeric": {"correct": [21, 20], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [14.0, 15.0]}
+      }
+    },
+    "anonymous_method": "The same two linear club classifiers fit on each panel’s TRAIN rows. Correct counts are home then away. Compare with 250 random permutations of training club pairs. This measures recoverability in the tested representation only."
+  },
+  "research": {
+    "probe": {
+      "claude": {
+        "count": 60,
+        "score_hits": 5,
+        "winners": 40,
+        "market_favorites": 40,
+        "split_decisions": 12,
+        "favorite_losses_on_split": 6,
+        "home_picks": 35,
+        "ties": 0,
+        "exact_individual_points": 14,
+        "within_3_both": 9
+      },
+      "qwen": {
+        "count": 60,
+        "score_hits": 0,
+        "winners": 38,
+        "market_favorites": 40,
+        "split_decisions": 16,
+        "favorite_losses_on_split": 7,
+        "home_picks": 39,
+        "ties": 0,
+        "exact_individual_points": 4,
+        "within_3_both": 1
+      },
+      "q4": {
+        "count": 60,
+        "score_hits": 0,
+        "winners": 27,
+        "market_favorites": 40,
+        "split_decisions": 23,
+        "favorite_losses_on_split": 5,
+        "home_picks": 41,
+        "ties": 2,
+        "exact_individual_points": 1,
+        "within_3_both": 0
+      }
+    },
+    "probe_method": "60 TRAIN games, 10 per season from 2017 through 2022. Teams and date only. Exact score matches are warnings. Zero matches cannot exclude recall.",
+    "archive_references": {"games": 68, "sections": 204, "citations": 1557, "linked_to_passage": 1557, "numeric_mentions": 746, "record_checks": 44},
+    "archive_flags": {
+      "literal_number_absent_from_prompt": {"reports": 24, "occurrences": 30},
+      "section_without_page": {"reports": 30, "occurrences": 37},
+      "postgame_screen": {"reports": 1, "occurrences": 1},
+      "record_mismatch_to_review": {"reports": 1, "occurrences": 1}
+    },
+    "source_language": {"n": 129, "ref": 0.184428, "brier": 0.191338, "delta": 0.00691, "day_ci95": [-0.00202, 0.015594]},
+    "source_limit": "The word-count comparison uses 129 games with sufficient screened vocabulary. Tag and phrase checks do not establish semantic grounding.",
+    "teacher": "Claude Sonnet 4.6, one anonymous fixture per prompt. Each writer sees only the rounded pregame statistics, status counts and noisy surname match counts. No teams, players, dates, prices or results. Check input statements against the card and the separate target summary against the three sections. Review used anonymous facts without displaying outcomes. Corrections are editorial and cannot guarantee grounding. No assistant is asked to read the articles.",
+    "screen": {
+      "train": {
+        "attempted": 48,
+        "prompt_fixtures": 3,
+        "reviewed": 45,
+        "cases_with_issues": 30,
+        "report_input_issues": 19,
+        "teacher_summary_issues": 21,
+        "accepted": 45,
+        "teams": 30,
+        "by_reason": {"TRAIN prompt fixture": 3}
+      },
+      "dev": {
+        "attempted": 48,
+        "prompt_fixtures": 0,
+        "reviewed": 48,
+        "cases_with_issues": 40,
+        "report_input_issues": 25,
+        "teacher_summary_issues": 33,
+        "accepted": 48,
+        "teams": 29,
+        "by_reason": {}
+      }
+    },
+    "checkpoints": {
+      "Qwen2.5": {
+        "checkpoint": "mlx-community/Qwen2.5-14B-Instruct-4bit",
+        "revision": "dad510143ae5cdb1466778bde3161460f9e9f604",
+        "examples": 45,
+        "trainable_parameters": 2097152,
+        "fit_seconds": 205.807,
+        "peak_mlx_gb": 9.531
+      },
+      "Qwen4": {
+        "checkpoint": "mlx-community/Qwen4-35B-A3B-3bit-text",
+        "revision": "4516e87f30a760cf71d80a71b3f36fbdd866242a",
+        "examples": 45,
+        "trainable_parameters": 172032,
+        "fit_seconds": 564.785,
+        "peak_mlx_gb": 16.191
+      }
+    },
+    "mlx_runtime": "MLX LM PR 2140 at 27402086c3bb87b3cdcf0a1a88ea14c33b017854 for Qwen4 with frozen n-gram rows mapped on demand. Experimental local inference.",
+    "decimal_recipe": "Rank 8 LoRA, scale 2, dropout 0.05 on query, key, value and output projections of the last 8 attention layers for Qwen2.5 and the last full-attention layer for Qwen4. One epoch, AdamW at 0.0001, outcome weight 0.7 and TRAIN price weight 0.3 if available. Only the summary and decimal target enter the loss. Five samples at temperature 0.2.",
+    "validation": {
+      "q25-base": {"valid_games": 48, "valid_draws": 240, "draws": 240, "strict_games": 48, "strict_fields": 240},
+      "q25-tuned": {"valid_games": 48, "valid_draws": 240, "draws": 240, "strict_games": 48, "strict_fields": 240},
+      "q4-base": {"valid_games": 45, "valid_draws": 216, "draws": 240, "strict_games": 40, "strict_fields": 179},
+      "q4-tuned": {"valid_games": 48, "valid_draws": 239, "draws": 240, "strict_games": 48, "strict_fields": 239}
+    },
+    "matched_tuning": {
+      "q25-tuned minus q25-base": {"n": 48, "ref": 0.2402, "brier": 0.380744, "delta": 0.140544, "day_ci95": [0.032947, 0.256779]},
+      "q4-tuned minus q4-base": {"n": 48, "ref": 0.258648, "brier": 0.287171, "delta": 0.028523, "day_ci95": [-0.046456, 0.101506]}
+    },
+    "sampling": {
+      "q25-base": {
+        "spans_more_than_half": 0,
+        "medians_at_most_point_two_or_at_least_point_eight": 3,
+        "wrong_extreme": 0,
+        "mean_confidence_after_median": 0.659583,
+        "accuracy": 0.583333,
+        "brier_by_sample_position_fallback_half": [0.23645, 0.241033, 0.23895, 0.242983, 0.237648],
+        "mean_brier": 0.239067
+      },
+      "q4-base": {
+        "spans_more_than_half": 1,
+        "medians_at_most_point_two_or_at_least_point_eight": 5,
+        "wrong_extreme": 2,
+        "mean_confidence_after_median": 0.664792,
+        "accuracy": 0.583333,
+        "brier_by_sample_position_fallback_half": [0.236415, 0.254148, 0.263304, 0.250796, 0.237204],
+        "mean_brier": 0.253966
+      },
+      "q25-tuned": {
+        "spans_more_than_half": 14,
+        "medians_at_most_point_two_or_at_least_point_eight": 48,
+        "wrong_extreme": 22,
+        "mean_confidence_after_median": 0.912708,
+        "accuracy": 0.541667,
+        "brier_by_sample_position_fallback_half": [0.371981, 0.414219, 0.377887, 0.359644, 0.370523],
+        "mean_brier": 0.343473
+      },
+      "q4-tuned": {
+        "spans_more_than_half": 21,
+        "medians_at_most_point_two_or_at_least_point_eight": 48,
+        "wrong_extreme": 16,
+        "mean_confidence_after_median": 0.917917,
+        "accuracy": 0.666667,
+        "brier_by_sample_position_fallback_half": [0.219077, 0.342283, 0.364202, 0.39015, 0.328079],
+        "mean_brier": 0.266542
+      }
+    },
+    "target_distribution": {"examples": 45, "quoted": 45, "below_or_equal_03": 19, "above_or_equal_07": 26, "range": [0.0303606703877449, 0.969702535867691]},
+    "q4_vs_q25": {"n": 48, "ref": 0.2402, "brier": 0.258648, "delta": 0.018448, "day_ci95": [-0.00382, 0.040479]},
+    "summary_screen": {
+      "method": "Screen the generated summary nearest the median valid prediction. Require one sentence, 1 to 26 words, no digits, unsupported role phrases, group references, price words or postgame flags. A passing sentence can still be factually wrong. Keep every forecast in the probability comparison.",
+      "passes": {
+        "q25-base-median-dev": [41, 48],
+        "q25-tuned-median-dev": [41, 48],
+        "q4-base-median-dev": [23, 48],
+        "q4-tuned-median-dev": [41, 48],
+        "q25-claude-joint-summaries": [5, 6],
+        "q4-claude-joint-summaries": [3, 6]
+      },
+      "new_cases": {
+        "method": "Compare the first summary instruction with the stricter instruction that asks for both sides and a caution. Exclude the first six examples because they informed the revision. Both sides must be named in addition to meeting the mechanical screen. A pass does not establish factual support.",
+        "both_and_pass": {}
+      }
+    },
+    "choice_recipe": "Read conditional H versus A token probabilities from the three pregame sections. Fit calibration on TRAIN only. Joint adapters alternate summary cross-entropy and binary log loss, using AdamW at 0.00003 with the same LoRA settings. The tasks use separate prompts. Generating the summary cannot change the forecast at inference. The token loss variant also penalizes probability on unrelated tokens. Calibrated joint scores fit logistic regression on predictions for each TRAIN season from adapters trained on the remaining TRAIN seasons. Each vector correction is a ridge fit with penalty 10 on mean hidden states or the final prompt token, centered on TRAIN and normalized, and season-held-out TRAIN errors.",
+    "structured_fit": "646 games from 2020–21 through 2022–23 with both pregame note sources, stats and injury history. Give the model only a rounded numeric description for each side and the shooting matchup. Also supervise 45 short summaries from the reviewed TRAIN pilot. The separate direct forecast control uses no summaries.",
+    "coverage_check": {
+      "checked": 1732,
+      "paired_source_games": 892,
+      "same_input_digest": "70d31b94d2249ca5267c2d7f87b8b8f9b8c17996a6d7b533959dc973902b3a86",
+      "status_discrepancies": [],
+      "injury_snapshot": "8e203bdfaec9de443898a39549eb56870b4884092293a6678d685bfd032b76c1"
+    },
+    "manual_review": {
+      "method": "One assistant review per summary. Read the three supplied sections next to the model response nearest its median valid prediction, using the earliest sample to break ties. Suppress the final probability field, outcomes, IDs and dates. The reviewer knew the model and had seen preliminary examples. Assign one main concern. Include direct contradictions and unsupported details in factual flags. This is a subjective screen. It does not measure game recall or the quality of the source articles.",
+      "rubric": {
+        "R": "Direct contradiction or reversal",
+        "U": "Introduces a specific detail or comparison unsupported by the supplied sections",
+        "A": "Interpretation could overstate the evidence",
+        "P": "Adds a prediction to otherwise supported facts",
+        "F": "No clear factual problem in this reading",
+        "M": "No median response was available to judge"
+      },
+      "models": {
+        "q4-tuned": {
+          "total": 48,
+          "reviewable": 48,
+          "factual_flags": 26,
+          "counts": {"F": 10, "U": 20, "R": 6, "A": 9, "P": 3},
+          "review_sha256": "8bb9b97a3af98ffdfb7a3f6fcad1e0079fe2399319d1d6d65bebdc3556359b90",
+          "overlap_with_rules": {"flagged": 26, "passed": 41, "passed_and_flagged": 23, "both_sides_and_pass": 30, "both_sides_and_pass_but_flagged": 20}
+        },
+        "q4-base": {
+          "total": 48,
+          "reviewable": 45,
+          "factual_flags": 35,
+          "counts": {"M": 3, "A": 5, "U": 32, "P": 3, "R": 3, "F": 2},
+          "review_sha256": "60c58a1b165585cd8fc62188aa6663b2a8170897ee51ce3b71fde7fdb4d467ac",
+          "overlap_with_rules": {"flagged": 35, "passed": 23, "passed_and_flagged": 14, "both_sides_and_pass": 17, "both_sides_and_pass_but_flagged": 12}
+        },
+        "q25-tuned": {
+          "total": 48,
+          "reviewable": 48,
+          "factual_flags": 13,
+          "counts": {"F": 25, "R": 5, "A": 10, "U": 8},
+          "review_sha256": "78a0e031c905788860f5c4e49ed806ce11b0b1807a52dbdc226f3b14dc4f8cf9",
+          "overlap_with_rules": {"flagged": 13, "passed": 41, "passed_and_flagged": 11, "both_sides_and_pass": 23, "both_sides_and_pass_but_flagged": 5}
+        },
+        "q25-base": {
+          "total": 48,
+          "reviewable": 48,
+          "factual_flags": 13,
+          "counts": {"U": 12, "A": 13, "F": 22, "R": 1},
+          "review_sha256": "616ba6588e2b5f49c5630ebe8efc16a57872f736c912ee9c68c8c998c1b18ee8",
+          "overlap_with_rules": {"flagged": 13, "passed": 41, "passed_and_flagged": 7, "both_sides_and_pass": 38, "both_sides_and_pass_but_flagged": 5}
+        }
+      },
+      "paired": {
+        "q4": {"both_reviewable": 45, "base_flagged": 35, "tuned_flagged": 25, "only_base_flagged": 12, "only_tuned_flagged": 2},
+        "q25": {"both_reviewable": 48, "base_flagged": 13, "tuned_flagged": 13, "only_base_flagged": 9, "only_tuned_flagged": 9}
+      }
+    },
+    "parse_sensitivity": {
+      "method": "Compare all 48 games with a 50% home win forecast when fewer than three samples parse. As secondary checks, require an exact final answer field or allow a unique explicit percentage in failed responses. The common subset requires a valid median for both models under the primary parser.",
+      "scores": {
+        "q4-base": {"primary": 0.258648, "exact_end": 0.258459, "allow_percent": 0.268959},
+        "q4-tuned": {"primary": 0.287171, "exact_end": 0.287171, "allow_percent": 0.287171},
+        "q25-base": {"primary": 0.2402, "exact_end": 0.2402, "allow_percent": 0.2402},
+        "q25-tuned": {"primary": 0.380744, "exact_end": 0.380744, "allow_percent": 0.380744}
+      },
+      "paired": {
+        "q4-tuned": {
+          "all_games": {"n": 48, "ref": 0.258648, "brier": 0.287171, "delta": 0.028523, "day_ci95": [-0.046456, 0.101506]},
+          "both_valid": {"n": 45, "ref": 0.259224, "brier": 0.306309, "delta": 0.047084, "day_ci95": [-0.030457, 0.1275]}
+        },
+        "q25-tuned": {
+          "all_games": {"n": 48, "ref": 0.2402, "brier": 0.380744, "delta": 0.140544, "day_ci95": [0.032947, 0.256779]},
+          "both_valid": {"n": 48, "ref": 0.2402, "brier": 0.380744, "delta": 0.140544, "day_ci95": [0.032947, 0.256779]}
+        }
+      }
+    },
+    "wording": {
+      "method": "Use the statistical blend, prior impact and the short numeric fields from the 646 training games. Include three further fields per side on the 45 pilot training games. Fit the additional wording terms on those same 45 examples using ridge with penalty 10 against season-held-out residuals. Center on TRAIN and normalize the word features and frozen vectors. With numbers stripped, the template wording is constant and makes no adjustment. Report paired differences over a baseline given all available fields on the same sample.",
+      "comparisons": {
+        "claude_words": {"n": 48, "ref": 0.214284, "brier": 0.214316, "delta": 3.3e-05, "day_ci95": [-0.005553, 0.004991]},
+        "claude_q4_mean": {"n": 48, "ref": 0.214284, "brier": 0.214978, "delta": 0.000695, "day_ci95": [-0.009376, 0.011039]},
+        "claude_q4_last": {"n": 48, "ref": 0.214284, "brier": 0.214176, "delta": -0.000107, "day_ci95": [-0.007894, 0.007612]},
+        "claude_q25_mean": {"n": 48, "ref": 0.214284, "brier": 0.217493, "delta": 0.003209, "day_ci95": [-0.008044, 0.014394]},
+        "claude_q25_last": {"n": 48, "ref": 0.214284, "brier": 0.213166, "delta": -0.001117, "day_ci95": [-0.01025, 0.007933]}
+      }
+    },
+    "runtime_checks": "Train and score with separate caches of the frozen layers. Fixture checks reproduced the hidden states and losses. Relative differences in Qwen4 gradients were under 0.006, similar to direct repeats. MLX memory excludes mapped rows and other processes. Elapsed fit times include local power throttling.",
+    "learning_curve": {
+      "method": "Fix the disjoint 246 and 270 DEV groups. Draw 100 nested random TRAIN samples without replacement, evenly from seasons 2020 to 2022, through 540 games. The final fit uses all 646 eligible TRAIN games. Percentiles describe sensitivity to training membership on a fixed DEV sample. The combined scores weight games equally. Hyperparameters remain fixed. All centering and calibration fit only on each TRAIN sample.",
+      "seed": 230,
+      "counts": {"notes": 246, "balanced": 270, "combined": 516},
+      "references": {
+        "published": {"notes": 0.196866, "balanced": 0.215892, "combined": 0.206822},
+        "blend": {"notes": 0.199783, "balanced": 0.207687, "combined": 0.203919},
+        "moneyline": {"notes": 0.191307, "balanced": 0.195382, "combined": 0.193439}
+      },
+      "mean_combined_curves": {"card": {"45": 0.230605, "90": 0.218784, "180": 0.211243, "360": 0.206388, "540": 0.203994, "646": 0.203059}},
+      "training_sample_digest": "701ed39ffde7c5735d5f53d288de860c575bae3ddfa6b61f1d3bf143890a42ea"
+    },
+    "editorial": {
+      "method": "Use an existing editorial preview published or archived by tipoff minus 60 minutes. Exclude statistical and commercial fallbacks, all DEV games seen by the original writer, price or result flags and previews lacking a sentence for each side. Keep sentences that identify only one of the two teams. Represent each side by a fixed vocabulary of lowercase basketball words and adjacent pairs, with TF-IDF fitted on TRAIN and at least five TRAIN occurrences. No names, dates or numbers enter the word features. Fit one additional ridge block on season-held-out errors alongside injury counts with penalty 10 on the difference between the sides. Outside coverage, leave the baseline unchanged. In the expanding check, fit a separate correction to earlier rolling errors starting in 2018 and score one season at a time from 2020 through 2023. Length and identity are separate controls. Team mentions need not identify the subject of a sentence.",
+      "snapshot": "1265d18c36d4cfc34fd5ade6725057a9945e8354cd8fe3024b00f615b2551e99",
+      "screen": {
+        "TRAIN": {"eligible": 7287, "accepted": 6924, "one_sided_or_missing": 109, "market_language": 254},
+        "DEV": {"eligible": 1730, "accepted": 1677, "market_language": 47, "one_sided_or_missing": 6}
+      },
+      "input_digest": "349c62cfd0cbee00358e48a4d233071d83120ac80258da912501c72510077430",
+      "teams": 30,
+      "minimum": 99,
+      "maximum": 118,
+      "CLE": 103,
+      "DET": 110,
+      "NYK": 114,
+      "quoted": 1673,
+      "results": {
+        "wording": {
+          "terms": 859,
+          "DEV": {"n": 1677, "ref": 0.212329, "brier": 0.217859, "delta": 0.00553, "day_ci95": [0.002223, 0.008786]},
+          "DEV_all": {"n": 1794, "ref": 0.212125, "brier": 0.217294, "delta": 0.005169, "day_ci95": [0.002034, 0.008203]},
+          "DEV_quoted": {"n": 1673, "ref": 0.201844, "brier": 0.21791, "delta": 0.016066, "day_ci95": [0.010629, 0.021621]},
+          "seasons": {
+            "2023": {"n": 1111, "ref": 0.209818, "brier": 0.214002, "delta": 0.004184},
+            "2024": {"n": 566, "ref": 0.217258, "brier": 0.225428, "delta": 0.008171}
+          },
+          "expanding": {"n": 2959, "ref": 0.219132, "brier": 0.223372, "delta": 0.00424, "day_ci95": [0.001617, 0.006883]},
+          "selection": {
+            "criterion": "Minimize rolling Brier in TRAIN seasons 2020 through 2022. Off means no adjustment. Resolve ties in favor of more shrinkage.",
+            "n": 1848,
+            "brier": {"10": 0.227947, "100": 0.224619, "1000": 0.224702, "off": 0.224732},
+            "penalty": 100
+          },
+          "selected_on_train": {"n": 1677, "ref": 0.212329, "brier": 0.212459, "delta": 0.00013, "day_ci95": [-0.000916, 0.001156]}
+        },
+        "availability": {
+          "terms": 48,
+          "DEV": {"n": 1677, "ref": 0.212329, "brier": 0.21417, "delta": 0.001841, "day_ci95": [0.000438, 0.003273]},
+          "DEV_all": {"n": 1794, "ref": 0.212125, "brier": 0.213846, "delta": 0.001721, "day_ci95": [0.000416, 0.003016]},
+          "DEV_quoted": {"n": 1673, "ref": 0.201844, "brier": 0.214244, "delta": 0.0124, "day_ci95": [0.007596, 0.017197]},
+          "seasons": {
+            "2023": {"n": 1111, "ref": 0.209818, "brier": 0.210874, "delta": 0.001056},
+            "2024": {"n": 566, "ref": 0.217258, "brier": 0.220639, "delta": 0.003381}
+          },
+          "expanding": {"n": 2959, "ref": 0.219132, "brier": 0.222002, "delta": 0.00287, "day_ci95": [0.000929, 0.004797]},
+          "selection": {
+            "criterion": "Minimize rolling Brier in TRAIN seasons 2020 through 2022. Off means no adjustment. Resolve ties in favor of more shrinkage.",
+            "n": 1848,
+            "brier": {"10": 0.227268, "100": 0.225395, "1000": 0.224851, "off": 0.224732},
+            "penalty": "off"
+          },
+          "selected_on_train": {"n": 1677, "ref": 0.212329, "brier": 0.212329, "delta": 0.0, "day_ci95": [0.0, 0.0]}
+        },
+        "length": {
+          "terms": 1,
+          "DEV": {"n": 1677, "ref": 0.212329, "brier": 0.212495, "delta": 0.000166, "day_ci95": [-0.000172, 0.000504]},
+          "DEV_all": {"n": 1794, "ref": 0.212125, "brier": 0.21228, "delta": 0.000155, "day_ci95": [-0.000151, 0.000464]},
+          "DEV_quoted": {"n": 1673, "ref": 0.201844, "brier": 0.212571, "delta": 0.010727, "day_ci95": [0.00615, 0.015233]},
+          "seasons": {
+            "2023": {"n": 1111, "ref": 0.209818, "brier": 0.210025, "delta": 0.000207},
+            "2024": {"n": 566, "ref": 0.217258, "brier": 0.217343, "delta": 8.5e-05}
+          },
+          "expanding": {"n": 2959, "ref": 0.219132, "brier": 0.219276, "delta": 0.000143, "day_ci95": [-0.000328, 0.000618]},
+          "selection": {
+            "criterion": "Minimize rolling Brier in TRAIN seasons 2020 through 2022. Off means no adjustment. Resolve ties in favor of more shrinkage.",
+            "n": 1848,
+            "brier": {"10": 0.224774, "100": 0.224739, "1000": 0.224712, "off": 0.224732},
+            "penalty": 1000
+          },
+          "selected_on_train": {"n": 1677, "ref": 0.212329, "brier": 0.212425, "delta": 9.6e-05, "day_ci95": [-0.000123, 0.000316]}
+        },
+        "teams": {
+          "terms": 30,
+          "DEV": {"n": 1677, "ref": 0.212329, "brier": 0.212348, "delta": 1.9e-05, "day_ci95": [-0.001989, 0.002002]},
+          "DEV_all": {"n": 1794, "ref": 0.212125, "brier": 0.212143, "delta": 1.8e-05, "day_ci95": [-0.001909, 0.001897]},
+          "DEV_quoted": {"n": 1673, "ref": 0.201844, "brier": 0.212426, "delta": 0.010582, "day_ci95": [0.005896, 0.015236]},
+          "seasons": {
+            "2023": {"n": 1111, "ref": 0.209818, "brier": 0.210013, "delta": 0.000195},
+            "2024": {"n": 566, "ref": 0.217258, "brier": 0.216931, "delta": -0.000327}
+          },
+          "expanding": {"n": 2959, "ref": 0.219132, "brier": 0.221951, "delta": 0.002818, "day_ci95": [0.000778, 0.004902]},
+          "selection": {
+            "criterion": "Minimize rolling Brier in TRAIN seasons 2020 through 2022. Off means no adjustment. Resolve ties in favor of more shrinkage.",
+            "n": 1848,
+            "brier": {"10": 0.229275, "100": 0.22608, "1000": 0.224803, "off": 0.224732},
+            "penalty": "off"
+          },
+          "selected_on_train": {"n": 1677, "ref": 0.212329, "brier": 0.212329, "delta": 0.0, "day_ci95": [0.0, 0.0]}
+        }
+      }
+    },
+    "choice_scores": {
+      "claude": {
+        "q25-claude-raw": 0.375,
+        "q25-claude-raw_platt": 0.236544,
+        "q25-claude-raw_last_logit": 0.238768,
+        "q25-claude-raw_last_residual": 0.222034,
+        "q25-claude-raw_mean_logit": 0.261514,
+        "q25-claude-raw_mean_residual": 0.228824,
+        "q25-claude-joint": 0.246987,
+        "q25-claude-joint_platt": 0.248297,
+        "q25-claude-joint_unscaled_oof": 0.246987,
+        "q25-claude-classonly": 0.267039,
+        "q25-claude-nosmooth": 0.259733,
+        "q25-claude-tokens": 0.249844,
+        "q4-claude-raw": 0.381975,
+        "q4-claude-raw_platt": 0.242447,
+        "q4-claude-raw_last_logit": 0.241495,
+        "q4-claude-raw_last_residual": 0.223747,
+        "q4-claude-raw_mean_logit": 0.254705,
+        "q4-claude-raw_mean_residual": 0.225427,
+        "q4-claude-joint": 0.280239,
+        "q4-claude-joint_platt": 0.247461,
+        "q4-claude-joint_unscaled_oof": 0.280239,
+        "q4-claude-classonly": 0.336207,
+        "q4-claude-nosmooth": 0.373444,
+        "q4-claude-tokens": 0.318448
+      },
+      "large": {},
+      "transfer": {}
+    },
+    "q4_minus_q25": {
+      "claude": {
+        "raw_platt": {"n": 48, "ref": 0.236544, "brier": 0.242447, "delta": 0.005902, "day_ci95": [-0.009404, 0.021082]},
+        "raw_mean_residual": {"n": 48, "ref": 0.228824, "brier": 0.225427, "delta": -0.003397, "day_ci95": [-0.010842, 0.004111]},
+        "raw_last_residual": {"n": 48, "ref": 0.222034, "brier": 0.223747, "delta": 0.001713, "day_ci95": [-0.009116, 0.012765]},
+        "joint": {"n": 48, "ref": 0.246987, "brier": 0.280239, "delta": 0.033252, "day_ci95": [-0.023947, 0.088435]},
+        "joint_platt": {"n": 48, "ref": 0.248297, "brier": 0.247461, "delta": -0.000836, "day_ci95": [-0.017854, 0.01609]},
+        "classonly": {"n": 48, "ref": 0.267039, "brier": 0.336207, "delta": 0.069168, "day_ci95": [-0.000592, 0.138261]},
+        "nosmooth": {"n": 48, "ref": 0.259733, "brier": 0.373444, "delta": 0.113712, "day_ci95": [0.030427, 0.196379]},
+        "tokens": {"n": 48, "ref": 0.249844, "brier": 0.318448, "delta": 0.068604, "day_ci95": [-0.000889, 0.133994]}
+      }
+    },
+    "discarded_batches": {
+      "method": "Earlier requests grouped games in one prompt. The counts below show how many development prompts exposed pregame facts from a later game. All batched writer and reader results and trained adapters were excluded.",
+      "dev": {"later_writer": 66, "later_forecaster": 74, "later_linked": 88, "cross_reference": 24, "writer_same_season": 11},
+      "games": 89
+    },
+    "choice_diagnostics": {
+      "claude": {
+        "q25-claude-raw": {"mass_median": 1.0, "coverage": 93, "platt_slope": 0.02596823947058832},
+        "q25-claude-joint": {"mass_median": 0.950447, "coverage": 48, "platt_slope": 0.12100546684216777, "crossfit_counts": [15, 15, 15]},
+        "q25-claude-classonly": {"mass_median": 0.993389, "coverage": 48},
+        "q25-claude-nosmooth": {"mass_median": 0.991457, "coverage": 48},
+        "q25-claude-tokens": {"mass_median": 0.982641, "coverage": 48},
+        "q4-claude-raw": {"mass_median": 0.979585, "coverage": 93, "platt_slope": 0.06297256143260797},
+        "q4-claude-joint": {"mass_median": 0.085983, "coverage": 48, "platt_slope": 0.09749800777058193, "crossfit_counts": [15, 15, 15]},
+        "q4-claude-classonly": {"mass_median": 0.450688, "coverage": 48},
+        "q4-claude-nosmooth": {"mass_median": 0.819472, "coverage": 48},
+        "q4-claude-tokens": {"mass_median": 0.966893, "coverage": 48}
+      },
+      "large": {},
+      "transfer": {}
+    },
+    "incremental_value": {
+      "net_role_card": {
+        "notes": {"n": 246, "ref": 0.196228, "brier": 0.194616, "delta": -0.001612, "day_ci95": [-0.008436, 0.005459]},
+        "balanced": {"n": 270, "ref": 0.206368, "brier": 0.199903, "delta": -0.006465, "day_ci95": [-0.012007, -0.000592]},
+        "combined": {"n": 516, "ref": 0.201534, "brier": 0.197383, "delta": -0.004151, "day_ci95": [-0.008688, 0.000567]}
+      }
+    },
+    "structured_models": "One training set of 646 for all structured comparisons. Reuse fitted models directly on the disjoint 270-game team-balanced panel. Numerical corrections and vector corrections jointly fit a ridge residual using season-held-out statistics, with penalty 100 on injury terms and 10 on centered, unit-normalized extra features.",
+    "sensitivity_text": {
+      "method": "Each change subtracts the reference Brier from the alternative on the same development games. Negative values favor the alternative. As-is uses approved single-game prompts before editorial review, subject to the automated screen. Editing affects both training and development. Faithful uses the original labeled card, including all availability fields. Typed uses a shorter card without surname counts or status removals. Large uses the same short card with more supervised forecasts. No article text enters this comparison.",
+      "claude_minus_asis": {
+        "reference": "asis",
+        "alternative": "claude",
+        "common_dev": 47,
+        "train": [45, 45],
+        "differences": {
+          "tfidf": {"n": 47, "ref": 0.26508, "brier": 0.259399, "delta": -0.00568, "day_ci95": [-0.016918, 0.004696], "mean_abs_change": 0.033008},
+          "logistic_numeric": {"n": 47, "ref": 0.236448, "brier": 0.236448, "delta": 0.0, "day_ci95": [0.0, 0.0], "mean_abs_change": 0.0}
+        }
+      },
+      "claude_minus_faithful": {
+        "reference": "faithful",
+        "alternative": "claude",
+        "common_dev": 48,
+        "train": [45, 45],
+        "differences": {"logistic_numeric": {"n": 48, "ref": 0.240497, "brier": 0.240497, "delta": 0.0, "day_ci95": [0.0, 0.0], "mean_abs_change": 0.0}}
+      },
+      "claude_minus_typed": {
+        "reference": "typed",
+        "alternative": "claude",
+        "common_dev": 48,
+        "train": [45, 45],
+        "differences": {
+          "logistic_numeric": {"n": 48, "ref": 0.239696, "brier": 0.240497, "delta": 0.0008, "day_ci95": [-0.001521, 0.003281], "mean_abs_change": 0.006944}
+        }
+      },
+      "large_minus_typed": {
+        "reference": "typed",
+        "alternative": "large",
+        "common_dev": 48,
+        "train": [45, 646],
+        "differences": {
+          "logistic_numeric": {"n": 48, "ref": 0.239696, "brier": 0.21634, "delta": -0.023356, "day_ci95": [-0.054826, 0.007176], "mean_abs_change": 0.094536}
+        }
+      }
+    }
+  },
+  "precision_planning": {
+    "method": "Illustrative two-sided normal approximation, 5% significance and 80% power. Cluster the 68 observed differences by date and assume the same date mix and variance as the sample grows. These estimates depend on the two forecasts compared.",
+    "report_vs_stats": {
+      "dates": 54,
+      "n": 68,
+      "delta": -0.005669,
+      "cluster_se": 0.003471,
+      "mde": {"68": 0.009724, "246": 0.005113, "270": 0.00488, "516": 0.00353, "800": 0.002835, "1200": 0.002315},
+      "required": {"0.005": 258, "0.003": 715, "0.002": 1608}
+    },
+    "report_vs_market": {
+      "dates": 54,
+      "n": 68,
+      "delta": 0.00298,
+      "cluster_se": 0.013355,
+      "mde": {"68": 0.037414, "246": 0.019671, "270": 0.018776, "516": 0.013582, "800": 0.010908, "1200": 0.008906},
+      "required": {"0.005": 3808, "0.003": 10577, "0.002": 23797}
+    },
+    "stats_vs_market": {
+      "dates": 237,
+      "n": 1789,
+      "delta": 0.01504,
+      "cluster_se": 0.00261,
+      "mde": {"68": 0.037501, "246": 0.019716, "270": 0.01882, "516": 0.013613, "800": 0.010933, "1200": 0.008927},
+      "required": {"0.005": 3826, "0.003": 10626, "0.002": 23907}
+    }
+  }
+}

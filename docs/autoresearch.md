@@ -4,7 +4,7 @@ Run experiments on demand. Nightly scheduling remains off. Keep a fixed evaluati
 
 ## Roles
 
-- **Maintainers** edit this file (goals, rules, queue), comment on the dashboard and approve every GPU or API job.
+- **Maintainers** edit this file (goals, rules, queue), comment on the dashboard and approve paid jobs.
 - **Agent** tests a queued idea on a feature branch, runs the harness and records the result. Require explicit approval before starting paid work.
 
 ## Fixed harness
@@ -30,11 +30,56 @@ Use `--net-rating` for the statistics baseline that gives the network and a simp
 
 An experiment is kept when it lowers the DEV Brier of the arm it targets by at least 0.0005 on the published split **and** does not raise the pooled season-shuffled CV Brier (seed 230). Report-arm changes are judged on DEV with reports and must not worsen DEV. Ties keep the simpler code. A discarded commit is reverted; its ledger row stays. A commit still on the branch is a kept experiment.
 
+## Reading the local pilot
+
+Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Compare forecasts within each panel. Choose the statistics model, the blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
+
+```sh
+.venv/bin/python scripts/experiment_dashboard.py --pilot results/local_forecasting.json runs/experiments/dashboard.html
+```
+
+**Which split to trust.** Keep the chronological comparison. As a check, train on all earlier seasons and score one season at a time from 2018–19 through 2023–24. On these 7,025 games the net-rating blend with observed injury counts scores 0.21960 versus 0.22235 for the published statistics model. Scoring the same games with three whole-season shuffles changes the blend by at most 0.00050. Training history length changes too. Refit every learned stage, including the writer, before interpreting shuffled report scores. For a new model, freeze the recipe and timestamp forecasts for future games. The published holdout stays separate.
+
+**Which baseline to scale.** On 1,794 DEV games, the statistics model with net rating, rest and injury counts scores 0.21212 versus 0.21636 for the original. Counting absences by prior player impact brings it to 0.21155. On 1,789 games with prices the latter scores 0.21159 versus 0.20142 for the moneyline. The impact measure uses earlier box scores and incomplete name links. Keep it as a challenger until the links are validated.
+
+The three shuffled evaluations cover the same 14,404 games. The blend with counts scores 0.21485, 0.21485 and 0.21510 versus 0.21654, 0.21652 and 0.21699 for published stats. Adding reasons for absences plus probable and available status counts improves chronological DEV by 0.00065, but misses the shuffle criterion. Keep the three status counts.
+
+**How the team mix changes the answer.** Cleveland appears in 22 of the original 68 DEV report games. A correction using only home and away identities on top of stats scores 0.1537 there, versus 0.1572 with reports and 0.1628 for stats. On the other 1,726 games the identity correction makes stats worse (0.2213 versus 0.2185). The report change on 68 games is −0.00567 with a 95% interval of −0.01177 to +0.00139. This selected sample cannot support a league-wide claim.
+
+As a sensitivity check, draw 100 sets of 270 games from 890 eligible DEV games without paired articles. Give each team nine home and nine road appearances. The blend with counts beats published stats in all 100 sets. Weighting absences by prior player impact improves the blend in 51. The sets overlap and measure how much the choice of games matters.
+
+**A broader source for the next report experiment.** The editorial matchup previews in [PR #17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) provide one article per game. The screened snapshot covers 6,924 TRAIN and 1,677 DEV games. All 30 teams appear 99 to 118 times in DEV, including Cleveland 103 and New York 114. The scorecard compares 1,673 quoted games. These are different from the original paired team notes.
+
+Keep only editorial sources available by the cutoff. Reject price and result flags, DEV games the original writer saw and articles lacking text attributable to both sides. Counting basketball words in sentences mentioning one team at a time hurts the blend. Raising the ridge penalty from 10 to 100 based on rolling TRAIN results narrows the difference to +0.00013 on 1,677 DEV games (95% interval −0.00092 to +0.00116). A team mention does not always identify the subject. Test specific claims against the source before scaling prose generation.
+
+**What the reports contain.** Claude Sonnet 4.6 wrote home, away and matchup sections from one anonymous pregame card per prompt. It saw rounded statistics, availability and counts of surname matches in screened team notes. This is a small test of synthesis, with neither independent research agents nor full articles. Discard all outputs and adapters from the earlier batched attempt. In 66 of its 89 DEV games a writing prompt included pregame facts for a later game.
+
+The replacement sample has 45 TRAIN games and 48 DEV games after three TRAIN prompt checks. Before fitting, check the sections against their cards and the summary targets against their sections. The review changed at least one input section for 44 games and 54 summary targets or references. Corrections include removing unsupported winning streaks, fixing reversed shooting comparisons and removing injury claims that only appeared on the card. Editorial review is a separate intervention. Keep the unedited controls distinct.
+
+**How to read the language-model comparison.** Neither base model has a demonstrated clean cutoff for all the seasons used here. In a separate closed-book check on 60 TRAIN games, Claude supplied five exact scores from dates and team names alone. The two Qwen models supplied none. The 48 anonymous DEV games include 29 clubs, at most five appearances per club and no Knicks games. Every forecast reads only the home, away and matchup sections. There is no independent Claude forecaster in the clean comparison.
+
+The local adapters use different memory budgets. Qwen4-35B-A3B at three bits updates 172,032 parameters in its last full-attention layer. Qwen2.5-14B at four bits updates 2,097,152 parameters across eight layers. These trials compare two feasible recipes on one Mac. They cannot isolate the effect of model generation, size or quantization.
+
+- **Decimal targets.** Train the adapter to write one sentence followed by the target rounded to two decimal places. Sample five times at temperature 0.2. Use the median of at least three valid forecasts, otherwise 0.50. The target formula gives no examples inside (0.30, 0.70). Both fine-tunes put all 48 medians at 0.20 or lower or 0.80 or higher. Qwen2.5 picked Home in 44 games and Qwen4 in 28. Home won 24.
+- **Separate probability loss.** Alternate summary generation and binary cross-entropy on the relative probabilities of the Home and Away tokens. Fit a calibrator using predictions on each of the three TRAIN seasons from adapters fitted to the other two seasons. Qwen4 scores 0.24746 and Qwen2.5 scores 0.24830. Neither beats published stats at 0.22424 or the moneyline at 0.21935.
+- **Factual support.** One assistant reviewed the summary nearest each median against the three inputs, without the outcomes or final probability field. The reviewer knew the model. Flags count contradictions and unsupported details such as calling an absent player a starter. Both fine-tunes passed the format and phrase screen 41 times. Among those passes the reviewer still flagged 11 Qwen2.5 and 23 Qwen4 summaries. Three untuned Qwen4 cases had no valid median. On the 45 comparable cases, fine-tuning reduced Qwen4 flags from 35 to 25.
+
+| Decimal forecaster | DEV Brier on 48 | Change from base (95% interval) | Valid draws | Flagged summaries |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen2.5 base | 0.24020 | | 240/240 | 13/48 |
+| Qwen2.5 fine-tuned | 0.38074 | +0.14054 (+0.03295 to +0.25678) | 240/240 | 13/48 |
+| Qwen4 base | 0.25865 | | 216/240 | 35/45 |
+| Qwen4 fine-tuned | 0.28717 | +0.02852 (−0.04646 to +0.10151) | 239/240 | 26/48 |
+
+**How to measure the value of text.** A second experiment supplies three summaries of statistics and availability, one game per context. It uses 646 TRAIN games and 246 DEV games with notes for both sides, including the 48 above. The same models also face a disjoint team-balanced group of 270 DEV games. No article text enters this experiment. Compare with the exact same numbers in a simple logistic model, and ask whether adding Qwen vectors improves a model that already has the numbers.
+
+On these 516 games, a logistic model with the same numeric features averages 0.23061 across 100 training samples of 45 games, 0.21124 with 180 and 0.20399 with 540. The single fit on all 646 scores 0.20306. The moneyline scores 0.19344. These comparisons measure sensitivity to training size on fixed DEV games. They do not predict what a larger language-model fit would achieve.
+
 ## Rules the agent must not break
 
 - Pregame inputs only: every source at or before tipoff minus 60 minutes. Never feed raw ESPN responses, recaps or results to a model.
-- **Market prices are the benchmark, never a model input** (maintainer decision, December 17, 2026). The question is whether the model beats the market. Training targets may still blend in the cutoff moneyline (0.3 weight); the smoothing sweep tests that choice.
-- **Language-model knowledge cutoff.** A model trained on text from after a game may recall its result. Qwen2.5 (September 2024) predates the published TEST period; Qwen3 and later, and current frontier models, do not. Such a model may write reports for historical games only if every report passes the leakage screen and the recall probe shows no game-level recall; any report-arm claim must also hold on games after the model's release (the 2026–27 season, scored prospectively). Report every text-arm result with the model and the evaluated dates.
+- **Market prices are the benchmark, never a model input** (maintainer decision, December 17, 2026). Training targets may still blend in the cutoff moneyline at 0.3 weight. Include an outcome-only comparison.
+- **Language-model knowledge cutoff.** A model trained on later text may recall game outcomes. For historical results, record the model, evaluation dates and evidence about its cutoff. A later model or a model with observed recall can support only exploratory, anonymized diagnostics. Never treat zero exact matches as proof that a model has no memory. Confirm report claims prospectively on games played after model release, with prompts, model revisions and forecasts recorded before each game cutoff.
 - Writer leakage: a game the writer trained on (its teacher saw the postmortem) cannot count as an evaluated game with reports.
 - Keep frozen datasets frozen. The published paper results are reproducible from commit `5cb0122` (main after PR #15); later model edits do not need to preserve them.
 - Rewrite, don't accumulate: experiments edit the implementing file; no `_v2` copies.
@@ -43,9 +88,9 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 The game arrays are cached in `runs/experiments/` by the hashes of their inputs. Use the CPU for architecture, regularization, availability, ensembling, target smoothing, calibration and report-vector tests. Record wall time for each run. Nested season checks take multiple fits.
 
-## Language-model work: local first, then paid GPU
+## Language-model work
 
-Run language-model work where it costs nothing first: on the M5 Pro with MLX (48 GB unified memory; Qwen2.5-14B is cached and `mlx_lm` includes LoRA training) or through the Stanford Claude seat (`scouting.py direct-teacher --stanford` already uses it). Move a job to AWS only when a measured local run would take more than a night, or the model needs CUDA (Qwen4's mixture-of-experts layers are not in the installed `mlx_lm`).
+Use the M5 Pro with MLX (48 GB unified memory) or the authorized Claude subscription for pilots. The local Qwen4 pilot used a temporary build of [MLX LM PR 2140](https://github.com/ml-explore/mlx-lm/pull/2140) with frozen embedding rows loaded on demand. The standard environment still uses its original packages. Start each recipe with a small TRAIN fixture. Check memory pressure and charging before scaling.
 
 Paid GPU work generates new text or new adapters. Before each launch the agent writes a launch plan, checks the cost ledger (`config/writer_budget.json`; $84.29 available on December 17, 2026, with $17.25 still reserved for the unreconciled `cs230-season-notes-59` job) and waits for maintainer approval. The `cs230` AWS sign-in is bound to Codex only, so Codex or a maintainer launches the job with the scoped worker roles in `infra/aws/`. Validate a small TRAIN-only fixture before any full run.
 
@@ -65,20 +110,23 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | --- | --- | --- |
 | done | CPU | Season-shuffled CV for the statistics arms versus the chronological split |
 | done | CPU | Pregame injury counts as an optional correction for both neural models |
+| done | CPU | Blend the statistics network with season net rating and rest. Compare with and without the injury correction |
+| done | CPU | Test the original report vectors against team identities, earlier unrelated reports and a refit excluding each matchup's two teams |
 | dropped | CPU | Cutoff moneyline as an input feature: the market is the benchmark, never an input |
 | needs-decision | CPU | All-season nested shuffle: draw TRAIN, DEV and TEST seasons from the fourteen complete seasons 2012–13 to 2025–26 so every season is tested once; this consumes the published TEST period |
-| next | Local | Closed-book recall probe: from only the date and teams, can Qwen2.5-14B, Qwen4-35B-A3B or Claude name a historical game's winner and score, or a team's final record? Compare winner accuracy with the moneyline favourite's |
+| done | Local | Closed-book game recall on 60 TRAIN games using dates and teams only. Claude matched five exact scores. Both Qwen models matched none |
 | queued | Local | Report leakage screen: run `postgame_screen.py` rules and a citation-grounding check on every generated report; flag final records, playoff results, awards, later trades and claims the cited packet does not support |
-| queued | Data | Screen game notes for betting lines and spreads, which would bring the market back into the inputs |
-| queued | Local | MLX fixture: measure Qwen2.5-14B LoRA training and report generation speed on the M5 Pro to decide what leaves AWS |
+| queued | Data | Extend the pilot's price-language and postgame checks to full source packets before unrestricted text generation |
+| done | Local | Measure Qwen2.5-14B and Qwen4-35B-A3B LoRA training and inference on the M5 Pro |
 | queued | Local | Season-fold cross-fitted writer adapters, required before any report-arm claim on shuffled seasons |
 | queued | Local | Research agents in the Jajal et al. pattern (prompted, not fine-tuned): game card, availability, home team, away team, matchup, gap analysis |
-| queued | Local | Frontier forecasters on identical research context (Claude through the Stanford seat), raw and with Platt or isotonic calibration fitted on TRAIN |
-| queued | Local | Fine-tuned forecaster baseline (Jajal et al.): the matchup target ends with a home-win probability, 0.7 × outcome + 0.3 × cutoff moneyline (`scouting.py forecast-examples --out <run>` builds the corpus); sample five times at temperature 0.2, parse the probability and take the median |
+| queued | Local | Compare a frontier forecaster on the same isolated sections with calibration fitted on TRAIN. Discard the earlier batched forecasts |
+| done | Local | Train a Qwen adapter to condense three reviewed Claude sections and forecast a probability. Compare five-sample medians with a separate binary loss |
+| queued | Local | Compare the separate 277 matchup forecast targets built by `scouting.py forecast-examples` only after the small experiments identify a viable probability objective |
 | needs-approval | GPU | Qwen4-35B-A3B: TRAIN-only fixture (transformers 5.26 or later, PEFT and bitsandbytes support for its mixture-of-experts and Gated DeltaNet layers) |
-| queued | CPU | Market smoothing weight sweep (0, 0.15, 0.3, 0.5) on season-shuffled CV |
-| queued | CPU | Wider ensembles and seed bagging for the statistics network |
-| queued | CPU | Post-hoc calibration (Platt, isotonic) fitted on TRAIN out-of-fold forecasts |
+| done | CPU | Sweep training-target smoothing weights 0, 0.15, 0.3 and 0.5 in season-shuffled CV |
+| done | CPU | Compare five and twenty seeds for the statistics network |
+| done | CPU | Fit Platt and isotonic calibration on out-of-season TRAIN forecasts |
 | queued | Data | Prospective 2026–27 evaluation against Polymarket and the moneyline, scored as games finish |
 
 ## Morning review
