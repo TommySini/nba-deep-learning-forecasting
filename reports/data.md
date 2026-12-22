@@ -23,12 +23,12 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 | Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 20 (425 games) |
 |---|---:|---:|
 | Full team PDFs | 3,062 / 315 | 205 / 131 |
-| Add team game notes and labeled notes sections | 5,296 / 866 | 267 / 141 |
-| Add labeled scouting sections | 6,299 / 1,116 | 267 / 141 |
-| Add reviewed reprints and excerpts | 6,399 / 1,190 | 267 / 141 |
-| Add team-site previews and pregame features | 10,320 / 2,620 | 296 / 156 |
+| Add team game notes and labeled notes sections | 5,312 / 866 | 267 / 141 |
+| Add labeled scouting sections | 6,315 / 1,116 | 267 / 141 |
+| Add reviewed reprints and excerpts | 6,433 / 1,201 | 267 / 141 |
+| Add team-site previews and pregame features | 10,352 / 2,631 | 296 / 156 |
 
-League and wire previews cover 6,956 historical games and 418 current games through Dec 20. Counting each game once across team, league and wire sources gives 13,326 historical games and all 425 current games. Independent local previews cover 780 more historical games, bringing the total to 14,106. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 7,050 historical games and 418 current games through Dec 20. Counting each game once across team, league and wire sources gives 13,436 historical games and all 425 current games. Independent local previews cover 755 more historical games, bringing the total to 14,191. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 8,926 historical games and all 425 current games through Dec 20. Each current report is dated within 15 minutes of the cutoff. In 404 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 

@@ -13,7 +13,10 @@ import re
 from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qsl, urlsplit
 
-from collect_notes_v2 import DATA, CONFIG_PATH, REPLAY, ROOT, blocks_text, load_history, post_game, read_rows, records_before, strip_html, team_for_slug, utc, note_text, note_texts
+from collect_notes_v2 import (
+    DATA, CONFIG_PATH, REPLAY, ROOT, archived_cover_text, blocks_text, load_history, note_text,
+    note_texts, post_game, read_rows, records_before, strip_html, team_for_slug, utc,
+)
 from collect_pilot import stamp
 from postgame_screen import postgame_flags
 
@@ -430,8 +433,17 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
             if "cdx_digest" in source:
                 assert base64.b32encode(hashlib.sha1(body).digest()).decode() == source["cdx_digest"]
             if source.get("raw_format") == "pdf_prefix":
-                assert source["warc_truncated"] == "length" and source["scope"] == "first_page_excerpt"
-                assert len(body) == source["captured_bytes"] < source["original_bytes"]
+                assert source["scope"] == "first_page_excerpt" and d["pages"] == 1
+                assert len(body) == source["captured_bytes"] and body.startswith(b"%PDF")
+                if source.get("extraction") == "utf16be_cover":
+                    assert text == archived_cover_text(body)
+                if d["tier"] == "archive_proven":
+                    assert source["cdx_digest"] and b"%%EOF" not in body[-2048:]
+                    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+                    assert source["header_checks"]["page"] == 1
+                    assert re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) == ["1"]
+                else:
+                    assert source["warc_truncated"] == "length" and len(body) < source["original_bytes"]
                 preview = (ROOT / source["preview_path"]).read_bytes()
                 assert hashlib.sha256(preview).hexdigest() == source["preview_sha256"]
             if d["tier"] == "archive_proven":

@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 from datetime import date
 import tempfile
+import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import collect_notes_v2 as notes
@@ -36,6 +37,23 @@ def capture(ts, original, digest, status="200"):
 
 
 class NotesV2Tests(unittest.TestCase):
+    def test_archived_cover_requires_complete_first_stream_and_page_marker(self):
+        def prefix(title="PAGE 1"):
+            def operand(value):
+                return b"<" + value.encode("utf-16-be").hex().encode() + b">"
+            stream = zlib.compress(b"BT " + operand(title) + b" Tj ET\nBT [" + operand("Cavs")
+                                   + b" -240 " + operand("at Boston") + b"] TJ ET\n")
+            return (b"%PDF-1.4\n3 0 obj\n<</Type /Page\n/Parent 1 0 R\n/Contents 4 0 R>>\nendobj\n"
+                    b"4 0 obj\n<</Filter /FlateDecode /Length " + str(len(stream)).encode() + b">>\nstream\n"
+                    + stream + b"\nendstream\nendobj\n5 0 obj\n")
+
+        raw = prefix()
+        self.assertEqual(notes.archived_cover_text(raw), "=== PDF PAGE 1 ===\nPAGE 1\nCavs at Boston")
+        for malformed in (prefix("PAGE 2"), prefix("PAGE 1\x00"), raw.split(b"endstream")[0],
+                          raw.replace(b"Contents 4", b"Contents 5"), raw.replace(b"3 0 obj", b"6 0 obj")):
+            with self.assertRaises(ValueError):
+                notes.archived_cover_text(malformed)
+
     def test_program_notes_keep_only_reviewed_pages_and_original_numbers(self):
         text = pregame.page_text({1: "Sponsor", 2: "Team notes", 3: "Other game", 4: "Head to head", 5: ""})
         source = {"scope": "program_notes", "program_pages": [2, 4]}

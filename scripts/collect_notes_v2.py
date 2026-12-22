@@ -31,6 +31,7 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+import zlib
 
 from collect_pilot import Cache, ROOT, iso, stamp, write_json
 from postgame_screen import postgame_flags
@@ -461,6 +462,50 @@ def header_checks(front, game, publisher, before, config):
         if int(number[1]) != expected:
             reasons.append("game_number_contradicts_history")
     return reasons, checks
+
+
+def archived_cover_text(body):
+    """Read a complete first-page stream in team PDFs archived before their font tables.
+
+    Only the reviewed layout with one UTF-16BE text run per text object qualifies.
+    This deliberately makes no attempt to repair a stream that is itself cut off.
+    """
+    from pypdf.generic import ContentStream, DecodedStreamObject
+    header = re.match(
+        rb"%PDF-1\.4\n(?:%[^\n]*\n)*3 0 obj\n<</Type /Page\n/Parent 1 0 R\n"
+        rb"(?:(?!endobj|/Contents).){0,2048}/Contents 4 0 R>>\nendobj\n4 0 obj\n"
+        rb"<</Filter /FlateDecode /Length (\d+)>>\nstream\n", body, re.S)
+    if not header:
+        raise ValueError("Unrecognized first page")
+    end = header.end() + int(header[1])
+    if not body.startswith(b"\nendstream\nendobj", end):
+        raise ValueError("Incomplete cover stream")
+    decoder = zlib.decompressobj()
+    page = decoder.decompress(body[header.end():end], 2**21)
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError("Invalid compressed cover")
+    stream = DecodedStreamObject()
+    stream.set_data(page)
+    lines = []
+    for args, op in ContentStream(stream, None).operations:
+        if op not in (b"Tj", b"TJ"):
+            continue
+        parts = []
+        for token in args if op == b"Tj" else args[0]:
+            if isinstance(token, (bytes, str)):
+                value = token.original_bytes.decode("utf-16-be")
+                if not value.isprintable():
+                    raise ValueError("Invalid text in cover")
+                parts.append(value)
+            elif token < -150:
+                parts.append(" ")
+        line = " ".join("".join(parts).split())
+        if line:
+            lines.append(line)
+    text = "\n".join(lines)
+    if "PAGE 1" not in " ".join(text.upper().split())[:256]:
+        raise ValueError("Missing page number")
+    return "=== PDF PAGE 1 ===\n" + text
 
 
 def pdf_pages(raw_path):
