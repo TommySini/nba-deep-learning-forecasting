@@ -108,7 +108,24 @@ Fit a rank-eight adapter to the final attention output projection of Qwen2.5-0.5
 
 The largest gain came from the pregame measurements. The adapter with measurements trailed logistic regression by 0.00167 (95% date interval −0.00105 to +0.00447). Switching the loss to Brier gave 0.20987. One separate TRAIN-target control mixed in 30% market probability where a quote existed and scored 0.20972. All model inputs exclude quotes.
 
-Two checks on the sources made little difference. Replacing 209 other TRAIN readings and filling two missing ones with 211 additional shared articles moved the directional DEV score from 0.24210 to 0.24209 at a fixed penalty. Separately, count how often each listed player appeared by name outside injury lists in the last 25 team previews. Require strictly earlier game dates, require the current injury report by the cutoff, and give the fit only anonymous differences. Weighting absences by earlier mentions changed lineup Brier by −0.00002 (−0.00010 to +0.00006) on DEV and +0.00340 on the preceding 2,460 games. Keep both as diagnostics.
+Count how often each listed player appeared by name outside injury lists over the previous 25 team games. Require strictly earlier game dates, require the current injury report by the cutoff, and give the fit only anonymous differences. Weighting absences by earlier mentions changed lineup Brier by −0.00002 (−0.00010 to +0.00006) on DEV and +0.00340 on the preceding 2,460 games.
+
+### Can the article predict what matters?
+
+A separate snapshot adds 345 shared TRAIN previews. They replace 303 readings and fill 42 gaps. It has 13,013 TRAIN games with text and 1,794 on DEV. Keep every game in the fit, including 195 without text. At a fixed penalty the directional article score moves from 0.24210 to 0.24202. For the next comparisons keep this expanded snapshot fixed.
+
+Use the same directional MPNet inputs to predict a win directly or to predict shooting efficiency, turnovers, offensive rebounding and free throw rate. For the latter, 13,197 TRAIN boxes supply four signed gaps. Assign neutral factor targets where a box is incomplete. Normalize against errors from earlier seasons. Give each game the same total weight across factors. One version emphasizes large realized gaps. Another emphasizes a gap when a pregame estimate, fitted on previous seasons, pointed the same way. These are training targets. Evaluation sees only pregame text. Use 9,519 earlier-season predictions to fit the conversion to a win probability or an adjustment to the lineup forecast.
+
+| Model | TRAIN out of fold (5,829) | TRAIN scout inputs (646) | DEV (1,794) | DEV scout inputs (246) |
+| --- | ---: | ---: | ---: | ---: |
+| Text predicts winner | 0.24348 | 0.24173 | 0.24164 | 0.23978 |
+| Text predicts factors with pregame support | 0.24352 | 0.24230 | 0.23953 | 0.23615 |
+| Lineups with realized-gap training | 0.21820 | 0.21978 | 0.20391 | 0.19058 |
+| Gate mixing independent forecasts | 0.21942 | 0.21872 | 0.20649 | 0.19307 |
+
+Resample dates together across 44 comparisons in this factor study and use the 95th percentile of the largest standardized absolute deviation. For the text reading, the DEV difference from predicting wins directly is −0.00211 (simultaneous interval −0.00391 to −0.00031). It changes to +0.00004 on earlier seasons. Field Level Media supplies 1,760 DEV previews but only 1,130 in TRAIN, including 1,020 from 2022–23. A [publisher-specific feature expansion](https://aclanthology.org/P07-1033/) at calibration raised the DEV score to 0.24094. Removing each team in turn left the DEV improvement between 0.00176 and 0.00248. Season and publisher effects are difficult to separate.
+
+Against lineups alone, the small adjustment changes DEV Brier by −0.00020 (simultaneous interval −0.00041 to +0.00002) and earlier loss by +0.00012. On the 1,789 quoted DEV games, it scores 0.20399 against 0.20142. On the 246 eligible games it leads the market by 0.00073, with a paired interval spanning zero. The gate learns on 5,829 earlier forecasts and gives the standalone reading 24.8% mean weight. It loses to the constant blend on DEV. These tests use the previews before any Claude reports. The simultaneous intervals only cover this comparison family. DEV remains exploratory.
 
 ## Reading the local pilot
 
