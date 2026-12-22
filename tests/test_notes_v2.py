@@ -1150,6 +1150,26 @@ class MatchupPreviewTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertIsNone(previews.local_story(*self.local_page(**changes), self.fixtures))
 
+    def test_unlabeled_column_requires_a_reviewed_fixture_in_a_dated_article(self):
+        title = "Knicks vs. Celtics: The battle in the paint"
+        raw, meta = self.local_page(headline=title)
+        quote = "The New York Knicks will host the Boston Celtics at the Garden."
+        raw = raw.replace(self.lead.encode(), quote.encode())
+        self.assertIsNone(previews.local_story(raw, meta, self.fixtures))
+        review = dict(game_id="first", passage=quote)
+        saved = dict(meta, review=review)
+        self.assertEqual(previews.local_story(raw, saved, self.fixtures)[0], self.game)
+        self.assertIsNone(previews.local_story(raw.replace(b" vs. Celtics", b" vs. Bulls"), saved, self.fixtures))
+        self.assertIsNone(previews.local_story(raw.replace(b"paint", b"paint on Dec. 18"), saved, self.fixtures))
+        self.assertIsNone(previews.local_story(raw.replace(b"2024-12-17T16:", b"2024-12-17T23:"), saved, self.fixtures))
+        url = meta["url"].replace("2024/12/17/", "")
+        self.assertIsNone(previews.local_story(raw.replace(meta["url"].encode(), url.encode()),
+                                               dict(saved, url=url, resolved_url=url), self.fixtures))
+        for bad in (dict(review, game_id="other"), dict(review, passage=quote.replace("host", "meet")),
+                    dict(review, passage="Both teams will rely on scoring in the paint.")):
+            with self.assertRaisesRegex(ValueError, "review disagrees"):
+                previews.local_story(raw, dict(meta, review=bad), self.fixtures)
+
     def test_independent_column_requires_game_day_or_printed_team_records(self):
         def read(title):
             raw, meta = self.local_page(headline=title)

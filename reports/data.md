@@ -22,13 +22,13 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 
 | Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 21 (435 games) |
 |---|---:|---:|
-| Full team PDFs | 3,074 / 319 | 215 / 140 |
-| Add team game notes and labeled notes sections | 5,446 / 874 | 277 / 150 |
-| Add labeled scouting sections | 6,451 / 1,127 | 277 / 150 |
-| Add reviewed reprints and excerpts | 6,568 / 1,212 | 277 / 150 |
-| Add team-site previews and pregame features | 10,712 / 2,783 | 306 / 165 |
+| Full team PDFs | 3,076 / 319 | 215 / 140 |
+| Add team game notes and labeled notes sections | 5,448 / 874 | 277 / 150 |
+| Add labeled scouting sections | 6,453 / 1,127 | 277 / 150 |
+| Add reviewed reprints and excerpts | 6,570 / 1,212 | 277 / 150 |
+| Add team-site previews and pregame features | 10,733 / 2,799 | 306 / 165 |
 
-League and wire previews cover 7,600 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 13,793 historical games and all 435 current games. Independent previews cover 776 more historical games, bringing the total to 14,569. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 7,705 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 13,819 historical games and all 435 current games. Independent previews cover 919 more historical games, bringing the total to 14,738. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 8,926 historical games and all 435 current games through Dec 21. Each current report is dated within 15 minutes of the cutoff. In 414 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 

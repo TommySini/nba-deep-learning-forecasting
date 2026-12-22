@@ -405,6 +405,9 @@ def local_story(raw, meta, fixtures, before=None):
                                                 page, re.S))
     wordpress = site in ("raptorsrepublic", "213hoops", "cavaliersnation") or site in THUNDER_COLUMNS
     thunder = site == "dailythunder"
+    review = meta.get("review")
+    if review and (wordpress or thunder or not match[2]):
+        return
     if wordpress and site != "213hoops" and not match[2]:
         return
     if wordpress or thunder:
@@ -419,11 +422,13 @@ def local_story(raw, meta, fixtures, before=None):
         item = news[0]
         publisher = html.unescape(item["publisher"]["name"])
         body, end, _ = page.partition('id="article-body"')[2].partition("</article>")
-        if (not end or not item["author"].get("name") or item["mainEntityOfPage"]["@id"] != url
-                or not re.search(r"\b(?:preview(?:ing)?|game[ -]?day|pre[ -]?game|game outlook|keys (?:to|vs)|"
-                                 r"(?:things|players|matchups|storylines|what) to watch|scouting report|"
-                                 r"matchup breakdown|injury report|hosts?|faces?|takes? on|travels? to|"
-                                 r"(?:looks?|hopes?|aims?|seeks?) (?:to|for))\b", item["headline"], re.I)):
+        if not end or not item["author"].get("name") or item["mainEntityOfPage"]["@id"] != url:
+            return
+        if not review and not re.search(
+                r"\b(?:preview(?:ing)?|game[ -]?day|pre[ -]?game|game outlook|keys (?:to|vs)|"
+                r"(?:things|players|matchups|storylines|what) to watch|scouting report|"
+                r"matchup breakdown|injury report|hosts?|faces?|takes? on|travels? to|"
+                r"(?:looks?|hopes?|aims?|seeks?) (?:to|for))\b", item["headline"], re.I):
             return
     for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
         times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
@@ -480,7 +485,7 @@ def local_story(raw, meta, fixtures, before=None):
         paragraphs.append(line)
     text = "\n".join(paragraphs)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
-                            publisher, url, url, title, text, market=MARKETS[site], before=before)
+                            publisher, url, url, title, text, review, market=MARKETS[site], before=before)
     if not story:
         return
     if not (wordpress or thunder) and (not match[2] or "injury report" in title.lower()):
@@ -552,7 +557,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     """A later revision cannot move an article forward to a different game."""
     if not published <= modified <= received:
         return
-    lead = text[:1700 if review else 1100]
+    lead = text[:1700 if review and not market else 1100]
     # In syndicated capsule previews, the two teams and venue precede the analysis.
     listing = lead.partition("BOTTOM LINE:")[0] if "BOTTOM LINE:" in lead[:350] else ""
     if not listing and not FORWARD.search(lead if market else title + " " + lead):
@@ -569,7 +574,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
             continue
         if (listing or market or publisher == "FOX Sports") and strength != 2:
             continue
-        if review and team_mentions(game, review["passage"]) == 2:
+        if review and not market and team_mentions(game, review["passage"]) == 2:
             strength = 2
         if strength and team_mentions(game, lead) == 2:
             options.append((strength, cutoff, game))
@@ -583,13 +588,15 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     day = date.fromisoformat(game["game_date_et"])
     if modified > cutoff or ("home_score" not in game and received > cutoff):
         return
-    # Misclassified wire items need a reviewed, verbatim fixture passage in the lead.
+    # A reviewed passage can establish the fixture for an unlabeled column.
+    # A local story still needs a dated permalink and an unambiguous two-team headline.
     if review:
         quote = review["passage"]
         if (game["game_id"] != review["game_id"] or len(quote.split()) < 8
+                or (market and team_mentions(game, quote) != 2)
                 or quote not in " ".join(lead.split()) or not FORWARD.search(quote)):
             raise ValueError(f"Preview review disagrees with article {article_id}")
-    elif market:
+    if market:
         if not title_date_matches(title, game["game_date_et"]):
             return
         reference = re.search(rf"\b(?:{day:%A}|{day:%B} {day.day}|tonight|today|this (?:evening|afternoon))\b",
@@ -597,11 +604,12 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         clock = printed_tip_matches(game, lead)
         if clock is False:
             return
-        if not (reference or clock or re.search(r"\bgame[ -]?day\b", title, re.I)
+        if not (review or reference or clock or re.search(r"\bgame[ -]?day\b", title, re.I)
                 or explicit_fixture_date(game, title, lead[:520])
                 or before and fixture_records(game, title + "\n" + lead, before)):
             return
-    elif day.strftime("%A") not in (listing or lead) and not (day.month == 12 and day.day == 25 and "Christmas" in lead):
+    elif not review and day.strftime("%A") not in (listing or lead) and not (
+            day.month == 12 and day.day == 25 and "Christmas" in lead):
         return
     return game, dict(publisher=publisher, evidence="publisher_revision", available_utc=modified,
                       published_utc=published, url=url, article_id=article_id, title=title, text=text)
