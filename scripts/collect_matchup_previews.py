@@ -46,6 +46,10 @@ FUBO = "https://www.fubo.tv/news/"
 IHEART = "https://sports.iheart.com/content/"
 DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
+PACIFIC_FEEDS = {
+    "https://www.forumblueandgold.com/wp-json/wp/v2/posts?": ("LAL", "Forum Blue & Gold"),
+    "https://www.warriorsworld.net/wp-json/wp/v2/posts?": ("GSW", "Warriors World"),
+}
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(
@@ -804,6 +808,95 @@ def heat_story(raw, meta, fixtures, before):
         return preview_entry(game, "Heat Nation", meta["url"], title, text, published, modified)
 
 
+def pacific_articles(raw, meta, fixtures, before):
+    """Replay selected public WordPress posts without adjacent stories or comments."""
+    feed = next(base for base in PACIFIC_FEEDS if meta["url"].startswith(base))
+    team, name = PACIFIC_FEEDS[feed]
+    site = feed.partition("/wp-json/")[0]
+    items = json.loads(raw)
+    ids = sorted({str(x["id"]) for x in items}, key=int)
+    params = dict(include=",".join(ids), per_page=20, _embed="author")
+    if (meta["url"] != meta["resolved_url"] or meta["url"] != feed + urlencode(params)
+            or not 0 < len(ids) == len(items) <= 20):
+        raise ValueError("Mismatched WordPress preview batch")
+    for item in items:
+        title = html.unescape(item["title"]["rendered"])
+        if (item["status"] != "publish" or item["type"] != "post" or item["content"]["protected"]
+                or not item["author"] or not re.search(r"\bpreview\b", title, re.I) or PICKS.search(title)):
+            continue
+        # Use the API's local and GMT pairs. The old Warriors page template
+        # labels UTC wall times as local time in its social metadata.
+        published, modified = (stamp(item[k + "_gmt"] + "Z") for k in ("date", "modified"))
+        if any(t.astimezone(TIP_ZONES["P"]).replace(tzinfo=None) != datetime.fromisoformat(item[k])
+               for t, k in ((published, "date"), (modified, "modified"))):
+            continue
+        day = published.astimezone(ET).date()
+        path = f"{day:%Y/%m/%d}/" if team == "LAL" else ""
+        url = item["link"]
+        if url != f'{site}/{path}{item["slug"]}/' or not published <= modified <= stamp(meta["retrieved_at_utc"]):
+            continue
+        if team == "LAL":
+            authors = item["_embedded"]["author"]
+            if len(authors) != 1 or authors[0].get("id") != item["author"] or not authors[0].get("name"):
+                continue
+        else:
+            # The older feed returns an author ID but no name. Recheck the
+            # byline on the saved article with that exact permalink and ID.
+            byline = meta["bylines"].get(str(item["id"]))
+            if (not byline or byline["url"] != url or byline["resolved_url"] != url
+                    or stamp(byline["retrieved_at_utc"]) < modified):
+                continue
+            checksum = byline["sha256"]
+            if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+                raise ValueError("Invalid byline checksum")
+            page = gzip.decompress((RAW / "bylines" / (checksum + ".gz")).read_bytes())
+            if digest(page) != checksum:
+                raise ValueError("Corrupt Warriors World byline")
+            if (f'<link rel="canonical" href="{url}"'.encode() not in page
+                    or not re.search(rb"\bpostid-" + str(item["id"]).encode() + rb"\b", page)
+                    or not re.search(rb'class="cb-author cb-byline-element">[^<]*<i [^>]*></i>\s*'
+                                     rb'<a href="https://www\.warriorsworld\.net/author/[^"]+">[^<]+</a>', page)):
+                continue
+        games = [g for cutoff, g in fixtures.get(published.date(), ())
+                 if modified <= cutoff and "home_score" in g and g["game_date_et"] == day.isoformat()
+                 and team in (g["away_abbr"], g["home_abbr"]) and mentions_opponent(g, team, title)]
+        if len(games) != 1 or not title_date_matches(title, day.isoformat()):
+            continue
+        game = games[0]
+        text = pacific_text(item["content"]["rendered"], game, before)
+        if text:
+            yield preview_entry(game, name, url, title, text, published, modified)
+
+
+def pacific_text(markup, game, before):
+    """Keep the scouting text, using the original Pacific broadcast listing only for identity."""
+    # Some posts contain unrelated off-screen advertisements. Exclude the
+    # entire edition when its body has been altered.
+    if re.search(r"position:\s*absolute|display:\s*none|visibility:\s*hidden|left:\s*-\d{4}|"
+                 r"pharmac|prescription|\d+\s*mg\b|casino", markup, re.I):
+        return
+    body = strip_html(markup)
+    clocks = re.findall(r"\b(\d{1,2}(?::\d\d)?\s*[ap]\.?m\.?)\s*(P[SD]?T)?\b", body, re.I)
+    if len(clocks) != 1 or not printed_tip_matches(game, "When: " + clocks[0][0] + " " + (clocks[0][1] or "PT")):
+        return
+    lines = []
+    for line in body.splitlines():
+        line = " ".join(line.split())
+        if re.search(r"^(?:Where you can watch|Game Info|Prediction:|\d{1,2}:\d\d\s*[AP]M\b)", line, re.I):
+            break
+        listing = re.sub(r"\b(\d{1,2}-\d{1,2})\b", r"(\1)", line) if line.startswith("Records:") else line
+        records = re.findall(r"\((\d{1,2})-(\d{1,2})\)", listing)
+        if len(records) >= 2 and not fixture_records(game, listing, before):
+            return
+        if len(records) == 1 and tuple(map(int, records[0])) not in (before[game["game_id"], s] for s in SIDES):
+            return
+        if line and not (PICKS.search(line) or PROMO.search(line) or "Need Tickets" in line):
+            lines.append(line)
+    text = "\n".join(lines)
+    if team_mentions(game, text[:1600]) == 2 and FORWARD.search(text[:1600]):
+        return text
+
+
 def radio_tables(body, game):
     """Retain only paired tables. Exclude schedules, ranks, prose and advertising."""
     blocks = re.findall(r"<h3>([^<>]+)' (Top Players \(Last 20 Games\)|20\d\d-\d\d Stats)</h3>"
@@ -1193,6 +1286,9 @@ def preview_rows(games, config, syndicated=()):
             kind = "statistical"
             extract = radio_story if meta["url"].startswith(IHEART) else statistical_story
             matches = [extract(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(tuple(PACIFIC_FEEDS)):
+            kind = "independent"
+            matches = pacific_articles(raw, meta, fixtures, before)
         elif meta["url"].startswith((DENVER, HEAT)):
             kind = "independent"
             extract = heat_story if meta["url"].startswith(HEAT) else denver_story

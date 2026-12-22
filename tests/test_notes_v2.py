@@ -1160,6 +1160,65 @@ class MatchupPreviewTests(unittest.TestCase):
                              ("Reporter", ""), ("Game News", "Recaps"), ("e-shared-sec", "unrelated")):
                 self.assertIsNone(parse(page.replace(old, new)))
 
+    def test_pacific_columns_bind_each_post_to_its_local_clock_author_and_matchup(self):
+        game_day = date(2024, 12, 17)
+        fixture = dict(self.game, home_abbr="LAL", home_team="Los Angeles Lakers")
+        fixtures = {game_day: [(self.cutoff, fixture)]}
+        before = {("first", "away"): (10, 5), ("first", "home"): (9, 6)}
+        url = "https://www.forumblueandgold.com/wp-json/wp/v2/posts?include=25&per_page=20&_embed=author"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        body = ("<p>Records: Lakers 9-6, Celtics 10-5</p>"
+                "<p>The Lakers will host Boston tonight and need to defend the paint.</p>"
+                "<p>Where you can watch: 4:00pm start time.</p>")
+        item = dict(id=25, date="2024-12-17T09:00:00", date_gmt="2024-12-17T17:00:00",
+                    modified="2024-12-17T09:10:00", modified_gmt="2024-12-17T17:10:00",
+                    status="publish", type="post", slug="preview-celtics", author=7,
+                    link="https://www.forumblueandgold.com/2024/12/17/preview-celtics/",
+                    title={"rendered": "Preview and Chat: The Celtics"},
+                    _embedded={"author": [{"id": 7, "name": "Writer"}]})
+
+        def parse(text=body, **changes):
+            post = dict(item, content=dict(rendered=text, protected=False)) | changes
+            return list(previews.pacific_articles(json.dumps([post]).encode(), meta, fixtures, before))
+
+        [(match, row)] = parse()
+        self.assertEqual(match, fixture)
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T17:10:00Z"))
+        self.assertIn("Lakers 9-6, Celtics 10-5", row["text"])
+        self.assertNotIn("Where you can watch", row["text"])
+        self.assertFalse(parse(body + '<div style="position:absolute;left:-4000px">promotion</div>'))
+        self.assertFalse(parse(body.replace("4:00pm", "4:30pm")))
+        self.assertFalse(parse(body.replace("9-6", "8-7")))
+        self.assertFalse(parse(modified_gmt="2024-12-17T18:10:00"))
+        self.assertFalse(parse(modified="2024-12-17T15:00:01", modified_gmt="2024-12-17T23:00:01"))
+        self.assertFalse(parse(author=8))
+        self.assertFalse(parse(link=item["link"].replace("12/17", "12/16")))
+        self.assertFalse(parse(title={"rendered": "Preview and Chat: The Knicks"}))
+        with self.assertRaises(ValueError):
+            parse(id=26)
+
+        base = "https://www.warriorsworld.net/"
+        url = base + "wp-json/wp/v2/posts?include=25&per_page=20&_embed=author"
+        fixture.update(home_abbr="GSW", home_team="Golden State Warriors")
+        item.update(link=base + "preview-celtics/", _embedded={})
+        page = (f'<link rel="canonical" href="{item["link"]}"><body class="postid-25">'
+                f'<div class="cb-author cb-byline-element"><i class="icon"></i> '
+                f'<a href="{base}author/writer/">Writer</a></div>').encode()
+        checksum = hashlib.sha256(page).hexdigest()
+        meta.update(url=url, resolved_url=url, bylines={})
+        body = body.replace("Lakers", "Warriors") + "<p>Prediction: Warriors 110 Boston 105</p>"
+        self.assertFalse(parse(body))
+        with tempfile.TemporaryDirectory() as directory, patch.object(previews, "RAW", Path(directory)):
+            source = Path(directory) / "bylines" / (checksum + ".gz")
+            source.parent.mkdir()
+            source.write_bytes(gzip.compress(page))
+            meta["bylines"]["25"] = dict(sha256=checksum, url=item["link"], resolved_url=item["link"],
+                                         retrieved_at_utc=self.received.isoformat())
+            self.assertNotIn("Prediction", parse(body)[0][1]["text"])
+            source.write_bytes(gzip.compress(b"unrelated"))
+            with self.assertRaises(ValueError):
+                parse(body)
+
     def test_radio_tables_bind_the_visible_matchup_and_precise_revision(self):
         url = previews.IHEART + "2024-12-17-knicks-vs-celtics-injury-report-december-17/"
         posted = int(stamp("2024-12-17T08:00:00Z").timestamp() * 1000)
