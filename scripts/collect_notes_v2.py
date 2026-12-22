@@ -130,12 +130,62 @@ def load_history(config, directory=None):
     return sorted(games.values(), key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
 
 
+def league_page(raw):
+    state = re.search(rb'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', raw, re.S)
+    return json.loads(state[1])["props"]["pageProps"] if state else {}
+
+
+def earlier_tipoffs(games, directory):
+    """Apply earlier NBA scheduled starts to the local collection only."""
+    base = Path(directory) / "tipoffs"
+    finals = defaultdict(list)
+    for path in sorted(base.glob("????-??-??.json")):
+        day = path.stem
+        meta = json.loads(path.read_bytes())
+        raw = gzip.decompress(path.with_suffix(".html.gz").read_bytes())
+        url = "https://www.nba.com/games?date=" + day
+        if meta["url"] != url or meta["resolved_url"] != url or hashlib.sha256(raw).hexdigest() != meta["sha256"]:
+            raise ValueError(f"Invalid NBA tipoff receipt for {day}")
+        page = league_page(raw)
+        if page.get("selectedDate") != day:
+            raise ValueError(f"Unexpected NBA schedule for {day}")
+        for module in page["gameCardFeed"]["modules"]:
+            for card in module["cards"]:
+                row = card.get("cardData", {})
+                if row.get("gameStatus") != 3 or not row.get("gameId", "").startswith(("002", "006")):
+                    continue
+                # Use the scheduled time, never the actual opening jump or the final whistle.
+                tip = stamp(row["gameTimeUtc"])
+                if tip.astimezone(ET).date().isoformat() != day or tip >= stamp(meta["retrieved_at_utc"]):
+                    raise ValueError(f"Invalid NBA game time for {day}")
+                away, home = row["awayTeam"], row["homeTeam"]
+                key = away["teamTricode"], home["teamTricode"]
+                finals[key].append((tip, day, int(away["score"]), int(home["score"])))
+
+    result = []
+    for game in games:
+        # ESPN sometimes shifts an evening game to the following morning.
+        # Scores corroborate identity only and never enter the selected text.
+        start = stamp(game["scheduled_start_utc"])
+        earlier = [row for row in finals[game["away_abbr"], game["home_abbr"]]
+                   if start - timedelta(hours=12) <= row[0] < start]
+        if len(earlier) > 1:
+            raise ValueError(f"Ambiguous NBA tipoff for {game['game_id']}")
+        if earlier:
+            tip, day, away, home = earlier[0]
+            if (away, home) != (game.get("away_score"), game.get("home_score")):
+                raise ValueError(f"NBA final disagrees for {game['game_id']}")
+            game = dict(game, scheduled_start_utc=iso(tip), game_date_et=day)
+        result.append(game)
+    return sorted(result, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+
+
 def working_history(config, supplement, directory=None):
-    """Join only corroborated season-end games to the local collection calendar."""
+    """Join corroborated season-end games and check the local collection calendar."""
     history = load_history(config, directory)
     base = Path(supplement) / "scoreboards"
     if not base.is_dir():
-        return history
+        return earlier_tipoffs(history, supplement)
     receipts = json.loads((base / "manifest.json").read_bytes())
 
     def read(key, url):
@@ -181,7 +231,7 @@ def working_history(config, supplement, directory=None):
             extra.append(dict(game, schedule_scope="season_end"))
     if expected or not extra:
         raise ValueError("Incomplete season-end schedule")
-    return sorted(history + extra, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+    return earlier_tipoffs(history + extra, supplement)
 
 
 # The ESPN schedules include the championship. Its result never enters the

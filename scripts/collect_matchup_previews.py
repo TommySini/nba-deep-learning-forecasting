@@ -16,10 +16,10 @@ from zoneinfo import ZoneInfo
 import pyarrow.parquet as pq
 
 from capture_pregame_notes import DEST, fetch, preserve, slate_lock
-from collect_notes_v2 import CONFIG_PATH, CUP_FINALS, cutoff_of, records_before, strip_html, utc
+from collect_notes_v2 import CONFIG_PATH, CUP_FINALS, cutoff_of, league_page, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
-from collect_recent_articles import (RESULT, SCOUTING, archive_time, fixture_records, fixture_sentence, mentions_opponent,
-                                     reports_final, title_date_matches)
+from collect_recent_articles import (RESULT, SCOUTING, SLUGS, archive_time, fixture_records, fixture_sentence,
+                                     mentions_opponent, reports_final, title_date_matches)
 from collect_rich_stats import NBA_ABBR
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
@@ -49,6 +49,7 @@ DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
 LAST_WORD = "https://lastwordonsports.com/basketball/"
 HEAVY = "https://heavy.com/sports/nba/"
+ON_SI = "https://www.si.com/nba/"
 MAVS_BLOG = "https://mavsmadness.blogspot.com/"
 GOTHAM = "https://gothamcitysportsnews.blogspot.com/"
 DOCS = "https://www.docsports.com/"
@@ -158,11 +159,6 @@ def collect_wire(after, before):
         time.sleep(4)
 
 
-def league_page(raw):
-    state = re.search(rb'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', raw, re.S)
-    return json.loads(state[1])["props"]["pageProps"] if state else {}
-
-
 def capture_upcoming(games, config):
     by_day = defaultdict(dict)
     now = datetime.now(UTC)
@@ -232,7 +228,8 @@ def ap_capsule(story, before):
     if not label or len(listing) >= 350 or "The Associated Press created this story" not in text:
         return
     day = date.fromisoformat(game["game_date_et"])
-    tip = re.search(rf"; {day:%A}, (\d{{1,2}}(?::\d\d)? p\.m\. E[DS]T)\b", listing)
+    # Neutral-site listings can put the weekday directly after the second record.
+    tip = re.search(rf"[;)] {day:%A}, (\d{{1,2}}(?::\d\d)? p\.m\. E[DS]T)\b", listing)
     if not tip or not printed_tip_matches(game, "When: " + tip[1]) or not fixture_records(game, listing, before):
         return
     # Some syndicators omit linked names from the automated production credit.
@@ -1081,6 +1078,57 @@ def analysis_paragraphs(markup):
     return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
 
 
+def on_si_story(raw, meta, fixtures, before):
+    """Replay the signed preview from the club's On SI quarterly sitemap."""
+    url, page, review = meta["url"], raw.decode(), meta.get("review")
+    path = re.fullmatch(re.escape(ON_SI) + r"([a-z0-9]+)/onsi/(?:[\w-]+/)?[\w-]+", url)
+    if (not path or not review or meta["resolved_url"] != url
+            or f'<link rel="canonical" href="{url}"' not in page):
+        return
+    slugs = SLUGS | {"CHA": "hornets"}
+    team = next((t for t, slug in slugs.items() if slug == path[1]), None)
+    site = ON_SI + path[1] + "/onsi/"
+    schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    # Sidebars also carry schemas for unrelated stories. Require a unique
+    # canonical news article and a single visible article container.
+    posts = [s for s in map(json.loads, schemas) if s.get("@type") == "NewsArticle"
+             and s.get("mainEntityOfPage") == {"@type": "WebPage", "@id": url}]
+    if not team or len(posts) != 1 or page.count('class="article-content"') != 1:
+        return
+    item = posts[0]
+    author = item["author"]
+    if (author["@type"] != "Person" or not author["name"].strip() or not author["url"].startswith(site + "author/")):
+        return
+    published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+    listed = sitemap_revision(meta, re.escape(site) + r"articles-sitemap\.xml\?quarter_year=q[1-4]y20\d\d")
+    if (modified != listed
+            or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page
+            or f'<meta property="article:modified_time" content="{item["dateModified"]}"' not in page):
+        return
+    # The markup repeats paragraphs inside comments. Keep the visible
+    # headings that identify each team's injury list and omit betting lines.
+    article = re.sub(r"<!--.*?-->", "", page, flags=re.S).partition('class="article-content"')[2]
+    lines = []
+    for _, block in re.findall(r"<(p|h[2-4])\b[^>]*>(.*?)</\1>", article.partition("</article>")[0], re.I | re.S):
+        block = re.split(r"<br\s*/?>\s*(?:<strong>)?(?:Spread|Odds|Line):", block, maxsplit=1, flags=re.I)[0]
+        if line := " ".join(strip_html(block).split()):
+            lines.append(line)
+    # The review numbers visible paragraphs and headings from one. A tweet
+    # or a promo can interrupt a preview between two useful paragraphs.
+    count, omit = review["paragraphs"], review.get("omit", [])
+    if (type(count) is not int or not 1 <= count <= len(lines) or not isinstance(omit, list)
+            or any(type(i) is not int or not 1 <= i < count for i in omit) or omit != sorted(set(omit))):
+        return
+    text = "\n".join(line for i, line in enumerate(lines[:count], 1) if i not in omit)
+    title = html.unescape(item["headline"])
+    if (digest(text.encode()) != review["text_sha256"]
+            or PICKS.search(title + "\n" + text) or PROMO.search(text) or re.search(r"\bSpread:", text, re.I)):
+        return
+    received = min(stamp(m["retrieved_at_utc"]) for m in (meta["sitemap"], meta))
+    return published_story(fixtures, received, published, modified, "On SI", url, url, title, text,
+                           review, market=team, before=before)
+
+
 def last_word_story(raw, meta, fixtures, before):
     """Start with the reviewed matchup sentence, omitting any general league roundup."""
     evidence = wordpress_revision(raw, meta, LAST_WORD)
@@ -1599,6 +1647,16 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         if market and (market not in ("NBA", game["home_abbr"], game["away_abbr"])
                        or game["game_date_et"] != market_day.isoformat()):
             continue
+        # A signed team column can name just one club in the headline.
+        # Require both in the reviewed passage and a dated fixture, or a
+        # same-day "Game Preview: <opponent>" on the team's own channel.
+        if (publisher == "On SI" and review and strength == 1 and not listing
+                and not re.search(r"\b(?:vs|versus|against|at|hosts?|visits?|faces?|plays?)\b| @ ", title, re.I)):
+            passage = review["passage"]
+            if team_mentions(game, passage) == 2 and (
+                    fixture_sentence(game, market, passage, not advance)
+                    or not advance and title.startswith("Game Preview: ") and mentions_opponent(game, market, title)):
+                strength = 2
         if (listing or market or publisher == "FOX Sports") and strength != 2:
             continue
         if review and not market and team_mentions(game, review["passage"]) == 2:
@@ -1616,7 +1674,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     if modified > cutoff or ("home_score" not in game and received > cutoff):
         return
     # A reviewed passage can establish the fixture for an unlabeled column.
-    # A local story still needs independent date evidence and an unambiguous two-team headline.
+    # A local story still needs independent date evidence and an unambiguous fixture.
     if review:
         quote = review["passage"]
         if (game["game_id"] != review["game_id"] or len(quote.split()) < 8
@@ -1802,7 +1860,7 @@ def league_story(raw, meta, codes):
 
 def preview_rows(games, config, syndicated=()):
     columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
-               HEAVY: heavy_story}
+               HEAVY: heavy_story, ON_SI: on_si_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)
     for g in games:
@@ -1856,7 +1914,13 @@ def preview_rows(games, config, syndicated=()):
             game, row = match
             gid, text = game["game_id"], row["text"]
             cutoff = cutoff_of(game, config)
-            if row["available_utc"] > cutoff or not SCOUTING.search(text) or RESULT.search(text):
+            if row["available_utc"] > cutoff or RESULT.search(text):
+                continue
+            # An injury roundup can list availability and absences without box-score vocabulary.
+            if not SCOUTING.search(text) and not (
+                    row["publisher"] == "On SI" and re.search(r"\b(?:rule out|injury report)\b", row["title"], re.I)
+                    and re.search(r"\b(?:questionable|doubtful|probable)\b", text, re.I)
+                    and len(re.findall(r"\b(?:injury|injuries|sprain|strain)\b", text, re.I)) >= 3):
                 continue
             if not prior_totals_match(game, text, games):
                 continue

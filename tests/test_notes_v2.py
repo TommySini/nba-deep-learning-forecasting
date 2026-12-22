@@ -716,6 +716,34 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record(modified="2024-11-01T22:01Z"))
         self.assertIsNone(record(date="2024-10-31T23:00Z"))
         self.assertIsNone(record(taxonomy={"games": {"7": "20241101/PHICLE"}}))
+        early = dict(date="2024-10-31T23:00Z", modified="2024-10-31T23:00Z")
+        self.assertEqual(record(title="76ers at Celtics", **early)["text"], row["text"])
+        self.assertEqual(record(**early, taxonomy={"games": {"7": "20241101/PHIBOS"}})["text"], row["text"])
+        self.assertIsNone(record(title="76ers at Celtics", opening=lead.replace("Friday", "tonight"), **early))
+        self.assertIsNone(record(title="76ers at Celtics", date="2024-10-30T23:00Z"))
+
+    def test_reviewed_notes_end_at_the_confirmed_section_boundary(self):
+        fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"), away_abbr="NOP",
+                       away_team="New Orleans Pelicans")
+        title = "Pelicans shootaround update"
+        detail = "The Boston Celtics lead in rebounds, points, assists and steals. " * 8
+        text = "Other notes from shootaround\n" + detail
+        end = "FanDuel Keys to the Game"
+        def section(selected=text, following=end, tagged=True):
+            return articles.reviewed_heading(fixture, "NOP", title, selected, following, tagged, True)
+        self.assertEqual(section(), "notes_section")
+        self.assertIsNone(section(tagged=False))
+        self.assertIsNone(section(following="Highlights"))
+        self.assertIsNone(section(text + "\n" + end, ""))
+        self.assertIsNone(section(text.replace("Boston Celtics", "visitors")))
+        self.assertIsNone(section(text + "Buy tickets."))
+
+    def test_story_removes_market_lines_but_keeps_basketball_numbers(self):
+        lead = "Boston scores 114.5 points per game."
+        text = [lead, "LINE: Boston -7.5", "The Celtics are favored by three points.",
+                "The Halftime FanCash Drop", "The bench adds 34 points."]
+        self.assertEqual(articles.story_text([dict(type="paragraph", text=t) for t in text]),
+                         lead + "\n" + text[-1])
 
     def test_series_notes_omit_a_last_win_dated_on_or_after_the_game(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"),
@@ -1140,6 +1168,44 @@ class NotesV2Tests(unittest.TestCase):
         current = front.replace("TUESDAY , DECEMBER 1", "FRIDAY , DECEMBER 4")
         self.assertNotIn("masthead_date_mismatch", prospective.slate_header_flags(current, g, "CLE", before, CONFIG))
 
+    def test_nba_final_only_tightens_collection_cutoff_and_can_correct_the_day(self):
+        fixture = game("game", "2025-03-01T12:30Z", "BOS", "NYK")
+        tip = "2025-03-01T02:00:00Z"
+        row = dict(gameId="0022400811", gameStatus=3, gameTimeUtc=tip, actualStartTimeUTC="2025-03-01T02:11Z",
+                   awayTeam=dict(teamTricode="NYK", score="100"), homeTeam=dict(teamTricode="BOS", score="110"))
+        day = "2025-02-28"
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "tipoffs"
+            base.mkdir()
+            def save(*rows):
+                cards = [{"cardData": r} for r in rows]
+                page = dict(selectedDate=day, gameCardFeed=dict(modules=[dict(cards=cards)]))
+                raw = (b'<script id="__NEXT_DATA__">' + json.dumps({"props": {"pageProps": page}}).encode()
+                       + b'</script>')
+                url = "https://www.nba.com/games?date=" + day
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc="2025-03-03T00:00Z",
+                            sha256=hashlib.sha256(raw).hexdigest())
+                (base / (day + ".json")).write_text(json.dumps(meta))
+                (base / (day + ".html.gz")).write_bytes(gzip.compress(raw))
+            save(row)
+            result, = notes.earlier_tipoffs([fixture], directory)
+            self.assertEqual(result, dict(fixture, scheduled_start_utc=tip, game_date_et=day))
+            self.assertEqual(fixture["game_date_et"], "2025-03-01")
+            early = dict(result, scheduled_start_utc="2025-03-01T01:30Z")
+            self.assertEqual(notes.earlier_tipoffs([early], directory), [early])
+            self.assertEqual(notes.earlier_tipoffs([dict(fixture, away_abbr="CLE")], directory)[0]["game_date_et"],
+                             "2025-03-01")
+            with self.assertRaisesRegex(ValueError, "disagrees"):
+                notes.earlier_tipoffs([dict(fixture, away_score=101)], directory)
+            save(dict(row, gameStatus=1))
+            self.assertEqual(notes.earlier_tipoffs([fixture], directory), [fixture])
+            save(row, row)
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                notes.earlier_tipoffs([fixture], directory)
+            (base / (day + ".html.gz")).write_bytes(gzip.compress(b"wrong"))
+            with self.assertRaisesRegex(ValueError, "receipt"):
+                notes.earlier_tipoffs([fixture], directory)
+
     def test_season_end_games_need_exact_league_schedule_and_final_scoreboards(self):
         previous = game("espn:5", "2025-04-10T22:00Z", "BOS", "NYK")
         row = dict(gid="0022401230", gdte="2025-04-11", gcode="20250411/PORPHI",
@@ -1433,6 +1499,48 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(parse(listing.replace("7 pm", "noon")))
             self.assertIsNone(parse(dateModified="2024-12-17T23:05:00Z"))
             self.assertIsNone(parse(mainEntityOfPage={"@id": url}))
+
+    def test_on_si_verifies_the_visible_preview_with_its_team_sitemap(self):
+        site = previews.ON_SI + "knicks/onsi/"
+        url = site + "news/knicks-host-boston"
+        link = site + "articles-sitemap.xml?quarter_year=q4y2024"
+        posted = "2024-12-17T20:04:00Z"
+        text = self.lead + "\nKnicks injury report\nNone"
+        review = dict(game_id="first", paragraphs=3, passage=self.lead, text_sha256=previews.digest(text.encode()))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            def parse(clock=posted, updated=posted, injury="None", insert="", **changes):
+                item = {"@type": "NewsArticle", "mainEntityOfPage": {"@type": "WebPage", "@id": url},
+                        "author": {"@type": "Person", "name": "Writer", "url": site + "author/writer"},
+                        "headline": "Knicks host Celtics", "datePublished": posted, "dateModified": updated}
+                page = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                        f'<meta property="article:modified_time" content="{updated}">'
+                        f'<script type="application/ld+json">{json.dumps(item | changes)}</script>'
+                        '<script type="application/ld+json">{"@type":"NewsArticle","headline":"Later news"}</script>'
+                        f'<article class="article-content"><!--<p>{self.lead}</p>-->'
+                        f'<p>{self.lead}<br/>Spread: Knicks -3</p>{insert}<h2>Knicks injury report</h2><p>{injury}</p>'
+                        '<p>Other news</p></article>')
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), review=review,
+                            sitemap=self.sitemap_receipt(url, link, clock))
+                return previews.on_si_story(page.encode(), meta, self.fixtures, {})
+
+            match, row = parse()
+            self.assertEqual((match, row["text"], row["available_utc"]), (self.game, text, stamp(posted)))
+            self.assertIsNone(parse(clock="2024-12-17T20:14:00Z"))
+            self.assertIsNone(parse(clock="2024-12-17T23:04:00Z", updated="2024-12-17T23:04:00Z"))
+            self.assertIsNone(parse(mainEntityOfPage={"@id": url + "-elsewhere"}))
+            self.assertIsNone(parse(injury="Questionable"))
+            self.assertIsNone(parse(headline="Knicks host Celtics, betting tips"))
+            self.assertEqual(parse(headline="Knicks injury update")[0], self.game)
+            self.assertEqual(parse(headline="Game Preview: Boston Celtics")[0], self.game)
+            self.assertIsNone(parse(headline="Knicks vs. Nets"))
+            self.assertIsNone(parse(headline="Nets visit Celtics"))
+            self.assertIsNone(parse(headline="League injury update"))
+            insert = "<p>Follow us</p><p>Embedded tweet</p>"
+            review.update(paragraphs=5, omit=[2, 3])
+            self.assertEqual(parse(insert=insert)[1]["text"], text)
+            for bad in ([2], [2, 3, 3], [3, 2], [0, 2, 3], [2, 3, 6], [2.0, 3], "23"):
+                review["omit"] = bad
+                self.assertIsNone(parse(insert=insert))
 
     def test_heavy_requires_signed_selection_and_resolves_sitemap_clock_in_eastern(self):
         url = previews.HEAVY + "new-york-knicks/celtics-preview/"
@@ -2528,6 +2636,11 @@ class MatchupPreviewTests(unittest.TestCase):
         capsule = {**payload, "@id": url + "#article", "mainEntityOfPage": {"@id": page["@id"]},
                    "articleBody": body, "articleSection": "NBA"}
         self.assertIn("7 p.m. EST BOTTOM LINE:", parse(capsule)[1]["text"])
+        neutral = body.replace(" New York;", "")
+        self.assertEqual(parse(dict(capsule, articleBody=neutral))[0], self.game)
+        self.assertIsNone(parse(dict(capsule, articleBody=neutral.replace("Tuesday", "Monday"))))
+        self.assertIsNone(parse(dict(capsule, articleBody=neutral.replace("7 p.m.", "8 p.m."))))
+        self.assertIsNone(parse(dict(capsule, articleBody=neutral.replace("Knicks (0-0)", "Knicks (1-0)"))))
         self.assertIsNone(parse(dict(capsule, articleBody=body.replace("7 p.m.", "8 p.m."))))
         self.assertIsNone(parse(dict(capsule, articleBody=body.replace("Associated Press", "Panel"))))
         self.assertIsNone(parse(dict(capsule, articleSection="fs/nba")))

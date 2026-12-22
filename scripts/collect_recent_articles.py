@@ -17,7 +17,8 @@ from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 from capture_pregame_notes import DEST, atomic_save, fetch, preserve, slate_lock
-from collect_notes_v2 import CONFIG_PATH, MONTHS, REPLAY, blocks_text, records_before, strip_html, utc, working_history
+from collect_notes_v2 import (CONFIG_PATH, MONTHS, REPLAY, blocks_text, earlier_tipoffs, records_before,
+                              strip_html, utc, working_history)
 from collect_pilot import ET, iso, normalize_game, stamp
 from postgame_screen import DASH, postgame_flags
 from validate_notes_v2 import article_state, inline_text
@@ -116,7 +117,13 @@ def story_text(blocks):
     """Strip migrated page scripts and standalone promotions before counting scouting words."""
     text = blocks_text(blocks)
     text = re.sub(r"(?im)^[ \t]*(?:Not in Betway|Find season-long[^\n]*?Betway|In the US\?[^\n]*?Betway|"
-                  r"Check out the Betway Insider|Come join us at the game!|Great Games coming up in )[^\n]*\n?", "", text)
+                  r"Check out the Betway Insider|Come join us at the game!|Great Games coming up in |"
+                  r"LINE: [\w ]{1,30}[+-]\d|The Halftime FanCash Drop|VegasINSIDER\.com|"
+                  r"[^\n]{0,160}(?:are favored by [^\n]{0,36}points|[- ]point favorites|Vegas oddsmakers))[^\n]*\n?",
+                  "", text)
+    # Dallas sometimes appends the line to the last scouting bullet.
+    text = re.sub(r"(?im) \. \. \. [^.\n]{1,40} are favored [^\n]*?vegasinsider\.com\.[ \t]*$", "", text)
+    text = re.sub(r" Even Vegas recognizes it\. [^.]+according to PointsBet\.", "", text)
     text = re.sub(r"\bPREDICTION: [^\n]*\d{2,3}, [^\n]*\d{2,3}\s*$", "", text)
     text = re.sub(r'(?m)^\s*add(?:Byline|Photo)\([^\n]*?\);[ \t]*', '', text)
     text = re.sub(r"(?m)^var switchTo5x=true;stLight\.options\([^\n]*\);\s*", "", text)
@@ -264,7 +271,7 @@ def scouting_section(team, blocks):
             if re.match(r"About the [\w .’\-]{2,29}(?: \(\d{1,2}[-–]\d{1,2}\))?:", line, re.I):
                 snippets = re.split(r"\s+(?:\.\s*\.\s*\.|…)\s+", line)
                 parts.append(" . . . ".join(s for s in snippets if not re.search(
-                    r"\b(?:bovada|odds(?:makers?)?|las vegas|sportsbook|over/under|favored by|"
+                    r"\b(?:bovada|odds(?:makers?)?|las vegas|vegasinsider\.com|sportsbook|over/under|favored by|"
                     r"point (?:underdogs?|favorites?|spread))\b", s, re.I)))
         if (len(parts) == 2 and all(len(s.split()) >= 40 and s.lower().startswith("about the ") for s in parts)
                 and sum(bool(re.match(r"About the (?:Mavs|Mavericks)\b", s, re.I)) for s in parts) == 1):
@@ -390,7 +397,7 @@ def season_games(directory, *, include_scheduled=False):
         for game in scheduled.values():
             day = datetime.fromisoformat(game["game_date_et"])
             games.append(dict(game, scheduled_start_utc=game["tipoff_utc"], season=day.year - (day.month < 7)))
-    return sorted(games, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+    return earlier_tipoffs(games, directory)
 
 
 def game_index(games):
@@ -658,7 +665,7 @@ def fixture_sentence(game, team, opening, same_day):
     for line in re.split(r"(?<=[.!?])\s+|\n", opening):
         if (re.search(rf"\b(?:{weekday}|{relative})\b", line, re.I)
                 and re.search(r"\b(?:faces?|hosts?|hosting|visits?|meet|against|play|playing|takes? on|"
-                              r"showdown|battle|tilt|rematch|matchup|game|invade)\b", line, re.I)
+                              r"showdown|battle|tilt|rematch|matchup|game|contest|invade)\b", line, re.I)
                 and mentions_opponent(game, team, line)):
             return True
     return False
@@ -795,7 +802,33 @@ def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved,
                    sha256=digest, path=f"articles/{digest}.html.gz", text=body, lines=lines)
 
 
-def reviewed_selection(game, team, kind, title, opening, body, lines, tags, before):
+def reviewed_heading(game, team, title, selected, following, tagged, same_day):
+    """Check both ends of a labeled section printed as ordinary paragraphs."""
+    heading, _, detail = selected.partition("\n")
+    if (len(detail.split()) < 60 or not mentions_opponent(game, team, detail)
+            or len(SCOUTING.findall(detail)) < 3 or re.search(r"\btickets?\b|https?://", detail, re.I)):
+        return
+    if team == "LAC" and heading == "NOTES" and "\n" not in detail:
+        return "notes_section"
+    if (team == "POR" and heading == "SERIES NOTES" and following == "LAST THREE GAMES"
+            and all(s.startswith("•") for s in detail.splitlines())):
+        return "notes_section"
+    if (team == "NOP" and same_day and tagged and following in ("", "FanDuel Keys to the Game")
+            and PELICANS_COLUMN.search(title) and "FanDuel Keys to the Game" not in detail
+            and re.match(r"Other notes (?:prior to|from shootaround|from pregame|as the Pelicans)\b", heading, re.I)):
+        return "notes_section"
+    if (team == "BKN" and re.fullmatch(r"[A-Za-z ]+ Notes:", heading, re.I)
+            and mentions_opponent(game, team, heading) and following in ("", "Injury Report:")):
+        return "notes_section"
+    if (team == "WAS" and heading.upper().startswith("SCOUTING THE ")
+            and mentions_opponent(game, team, heading) and following.upper() in ("", "TICKETS")):
+        return "scouting_section"
+    if (team == "PHI" and heading.upper().startswith("OPPONENT OUTLOOK")
+            and (not following or re.search(r"FOLLOW ALONG|KEY PERFORMANCES", following, re.I))):
+        return "scouting_section"
+
+
+def reviewed_selection(game, team, kind, title, opening, body, lines, tags, before, same_day):
     """Replay a manually selected passage when a feature headline omits the matchup."""
     parts = [s.strip() for s in body.splitlines() if s.strip()]
     first, last = lines
@@ -809,38 +842,49 @@ def reviewed_selection(game, team, kind, title, opening, body, lines, tags, befo
         return
     # A game tag includes the date and both teams. Without one, require a
     # dated matchup sentence, both entering records or a printed matchup.
-    stated = fixture_sentence(game, team, opening, True)
+    named = mentions_opponent(game, team, title)
+    stated = fixture_sentence(game, team, opening, same_day)
     listing = re.match(r"^Game Info:\s*New York Knicks vs\.? (.+)", opening, re.I) if team == "NYK" else None
     records = fixture_records(game, opening, before)
-    if not (tagged or stated or records or listing and mentions_opponent(game, team, listing[1])):
+    opponent = game["away_abbr"] if team == game["home_abbr"] else game["home_abbr"]
+    tonight = (same_day and named and mentions_opponent(game, opponent, title) and FIXTURE.search(title)
+               and re.search(r"\btonight['’]s (?:game|contest)\b", selected[:2100], re.I))
+    if not same_day and not (tagged or records or named and stated):
         return
-    if not mentions_opponent(game, team, title) and re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
+    if not (tagged or stated or records or tonight or listing and mentions_opponent(game, team, listing[1])):
+        return
+    if not named and re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
         # Some headlines pair two individual players instead of naming the teams.
         duel = re.search(r"\b(\w+) vs\.? (\w+)\b.*\bmatchup\b", title, re.I)
         if not (duel and all(re.search(rf"\b{p}\b", opening, re.I) for p in duel.groups())
                 or re.search(r"\b(?:Rivals|(?:League|West)['’]s Best)$", title, re.I)):
             return
     if kind == "matchup_preview":
+        following = parts[last] if last < len(parts) else ""
+        heading = reviewed_heading(game, team, title, selected, following, tagged, same_day)
+    else:
+        heading = kind
+    if not heading:
         # Reviews can omit bylines and unrelated roundups. The selected
         # analysis must independently identify the upcoming game.
         headline = re.sub(r"[‘’']50-50[’']", "", title)
         lead = selected[:2100]
         weekday = datetime.fromisoformat(game["game_date_et"]).strftime("%A")
-        prospect = LOOKAHEAD.search(lead) or re.search(rf"\b{weekday}\b", lead) or (
-            mentions_opponent(game, team, title) and FIXTURE.search(lead[:350]))
+        prospect = re.search(rf"\b{weekday}\b", lead) or (same_day and (
+            LOOKAHEAD.search(lead) or named and FIXTURE.search(lead[:350])))
         if (EXCLUDE.search(headline) or len(selected.split()) < 230 or len(SCOUTING.findall(selected)) < 4
                 or not mentions_opponent(game, team, lead) or not (
-                    fixture_sentence(game, team, lead, True) or fixture_records(game, lead, before)
-                    or tagged and prospect)):
+                    fixture_sentence(game, team, lead, same_day) or fixture_records(game, lead, before)
+                    or tonight or tagged and prospect)):
             return
-    elif kind not in {"notes_section", "scouting_section"} or not re.match(
+    elif kind != "matchup_preview" and (kind not in {"notes_section", "scouting_section"} or not re.match(
             r"^(?:What to know about the |(?:Series|Game|Trail Blazers|News and) Notes\b|"
-            r"Opponent Outlook\b|[A-Z .]+ \(\d{1,2}-\d{1,2},)", selected, re.I):
+            r"Opponent Outlook\b|[A-Z .]+ \(\d{1,2}-\d{1,2},)", selected, re.I)):
         return
     if re.search(r"\b(?:sportsbook|betting|buy tickets|enter to win|game recap|post[- ]?game updates|"
                  r"power rankings roundup|related content)\b", title + "\n" + selected, re.I):
         return
-    return selected
+    return heading or kind, selected
 
 
 def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None,
@@ -977,11 +1021,16 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     # same day's named opponent in a dedicated section or tagged opening.
     same_day = reference.astimezone(ET).date().isoformat() == day
     if reviewed_lines is not None:
-        if (not same_day or archive or not retrieved or basis
+        if (not published or not modified or not retrieved or basis
+                or captured and captured > stamp(retrieved)
+                or (datetime.fromisoformat(day).date() - reference.astimezone(ET).date()).days not in (0, 1)
                 or not published <= modified <= stamp(retrieved)):
             return None
-        body = reviewed_selection(game, team, kind, title, opening, body, reviewed_lines, tags, before)
-        if not body:
+        selection = reviewed_selection(game, team, kind, title, opening, body, reviewed_lines, tags, before, same_day)
+        if not selection:
+            return None
+        kind, body = selection
+        if captured and kind == "matchup_preview":
             return None
         basis = "reviewed_selection"
     section = section_names_opponent(game, team, kind, body)
