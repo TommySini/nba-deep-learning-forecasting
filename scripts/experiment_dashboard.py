@@ -49,23 +49,37 @@ def pilot_panel(panel, expanded=False):
     """Keep each report cohort separate and show uncertainty on the same DEV games."""
     counts = panel["games"]
     columns = "".join(f"<th>{group} ({counts[group]:,})</th>" for group in GROUPS)
+    models = panel["models"]
+    references = {"paired_delta": "Published stats", "blend_delta": "Net rating blend + counts",
+                  "market_delta": "Cutoff moneyline"}
+    references = {key: label for key, label in references.items() if any(key in row for row in models.values())}
+    options = []
+    for key, label in references.items():
+        if label not in models or any(key not in row for name, row in models.items() if name != label):
+            raise ValueError(f"Incomplete paired comparisons against {label}")
+        options.append(f'<option value="{key}">{label}</option>')
+    selector = ('<label>Compare paired DEV scores with <select>' + "".join(options) + '</select></label>'
+                if options else "")
     body = []
-    for name, row in panel["models"].items():
+    for name, row in models.items():
         values = "".join(f"<td>{number(row.get(group))}</td>" for group in GROUPS)
-        delta = row.get("paired_delta")
-        interval = "–"
-        if delta:
-            if delta["n"] != counts["DEV with reports"]:
-                raise ValueError(f"{name} uses different DEV games from the panel")
-            lo, hi = delta["day_ci95"]
-            interval = f"{delta['delta']:+.5f} [{lo:+.5f}, {hi:+.5f}]"
-        body.append(f"<tr><td>{escape(name)}</td>{values}<td>{interval}</td></tr>")
+        intervals = []
+        for key, label in references.items():
+            interval = "–"
+            if name != label:
+                delta = row[key]
+                if delta["n"] != counts["DEV with reports"]:
+                    raise ValueError(f"{name} uses different DEV games from the panel")
+                lo, hi = delta["day_ci95"]
+                interval = f"{delta['delta']:+.5f} [{lo:+.5f}, {hi:+.5f}]"
+            intervals.append(f'<span data-ref="{key}"{"" if not intervals else " hidden"}>{interval}</span>')
+        body.append(f'<tr><td>{escape(name)}</td>{values}<td>{"".join(intervals)}</td></tr>')
     dates = panel.get("dates", {}).get("DEV with reports")
     period = f'<span>{escape(" to ".join(dates))}</span>' if dates else ""
     return (f'<details class="pilot"{" open" if expanded else ""}>'
             f'<summary>{escape(panel["title"])}{period}</summary><p class="lede">{escape(panel["note"])}</p>'
-            f'<div class="wide"><table class="stack"><thead><tr><th>Model</th>{columns}'
-            '<th>Paired DEV change vs stats (95% interval)</th></tr></thead>'
+            f'{selector}<div class="wide"><table class="stack"><thead><tr><th>Model</th>{columns}'
+            '<th>Paired DEV change (95% interval)</th></tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div></details>')
 
 
@@ -172,6 +186,9 @@ h2 {{ font-size: 21px; margin: 44px 0 6px; }}
 .pilot summary {{ cursor: pointer; font-size: 17px; font-weight: 600; }}
 .pilot summary span {{ font-size: 13px; margin-left: 14px; font-weight: 400; color: var(--sp-muted); }}
 .pilot .lede {{ margin: 8px 0 16px; }}
+.pilot label {{ font-size: 14px; display: block; margin-bottom: 10px; }}
+.pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
+  border: 1px solid var(--sp-border); border-radius: var(--sp-radius); max-width: 100%; }}
 .pilot tbody tr:hover {{ background: var(--sp-surface); }}
 .pilot td:nth-child(5) {{ background: var(--sp-surface); font-weight: 600; }}
 @media (min-width: 641px) {{
@@ -248,6 +265,12 @@ ul {{ padding-left: 20px; }}
 <script type="application/json" id="data">{data}</script>
 <script>
 {{
+  for (const select of document.querySelectorAll(".pilot select")) {{
+    const intervals = select.closest(".pilot").querySelectorAll("[data-ref]");
+    const compare = () => intervals.forEach(el => {{ el.hidden = el.dataset.ref !== select.value; }});
+    select.addEventListener("change", compare);
+    compare();
+  }}
   for (const t of document.querySelectorAll("table.stack")) {{
     const names = [...t.tHead.rows[0].cells].map(c => c.textContent);
     for (const r of t.tBodies[0].rows) [...r.cells].forEach((c, i) => c.dataset.l = names[i] || "");

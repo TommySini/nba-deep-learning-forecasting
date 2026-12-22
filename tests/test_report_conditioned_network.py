@@ -101,7 +101,8 @@ class AvailabilityTest(unittest.TestCase):
     def test_pilot_panel_limits_display_to_matched_train_dev_cohorts(self):
         comparison = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}
         row = {"DEV with reports": .2, "TEST": .12345, "paired_delta": comparison}
-        panel = {"title": "Sample", "note": "Matched games", "models": {"A & B": row},
+        panel = {"title": "Sample", "note": "Matched games",
+                 "models": {"Published stats": {"DEV with reports": .21}, "A & B": row},
                  "games": dict(zip(GROUPS, (12, 3, 8, 2)))}
         html = pilot_panel(panel)
         self.assertIn('<details class="pilot"><summary>Sample</summary>', html)
@@ -113,8 +114,25 @@ class AvailabilityTest(unittest.TestCase):
         self.assertIn("A &amp; B", html)
         self.assertIn("<td>–</td><td>–</td><td>–</td><td>0.20000</td>", html)
         self.assertIn("-0.01000 [-0.02000, +0.01000]", html)
+        self.assertNotIn("Cutoff moneyline", html)
         comparison["n"] = 1
         with self.assertRaises(ValueError):
+            pilot_panel(panel)
+
+    def test_pilot_reference_requires_the_same_set_of_games(self):
+        change = {"n": 2, "delta": .01, "day_ci95": [-.02, .03]}
+        panel = {"title": "Sample", "note": "", "games": dict(zip(GROUPS, (12, 3, 8, 2))),
+                 "models": {"Published stats": {"DEV with reports": .21, "market_delta": change},
+                            "Cutoff moneyline": {"DEV with reports": .20,
+                                                 "paired_delta": {**change, "delta": -.01}}}}
+        html = pilot_panel(panel)
+        self.assertIn('<option value="market_delta">Cutoff moneyline</option>', html)
+        self.assertIn('<span data-ref="market_delta" hidden>+0.01000', html)
+        change["n"] = 1
+        with self.assertRaisesRegex(ValueError, "different DEV games"):
+            pilot_panel(panel)
+        del panel["models"]["Cutoff moneyline"]
+        with self.assertRaisesRegex(ValueError, "Incomplete paired"):
             pilot_panel(panel)
 
 
