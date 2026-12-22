@@ -34,6 +34,7 @@ CACHE = ROOT / "runs/experiments"
 WRITER = ROOT / "runs/writer"
 ODDS = ROOT / "data/supplements/historical_moneylines/game_odds.csv.gz"
 INJURIES = ROOT / "data/supplements/injury_reports.parquet"
+SCHEDULE = ROOT / "data/processed/games.parquet"
 SEASONS = tuple(range(2012, 2024))  # complete seasons that never overlap the TEST period
 CACHE_INPUTS = ("config/gradient_boosting.json", "scripts/prepare_forecast_inputs.py",
                 "scripts/run_gradient_boosting.py", "scripts/box_score_features.py")
@@ -63,19 +64,57 @@ def load_games():
         return games, json.loads(str(archive["boosting"]))
 
 
-def net_rating_prior(x):
+def net_rating_prior(x, previous=None):
     """Approximate a margin distribution from pregame season strength and rest."""
     def feature(name):
         values = x[:, FEATURE_NAMES.index(name)].astype(float)
         return np.where(np.isfinite(values), values, 0)
 
     def strength(side):
-        # Shrink early-season ratings toward a league-average team.
         n = feature(side + "_previous_games")
-        return feature(side + "_season_estimated_net_rating") * n / (n + 10)
+        start = 0 if previous is None else previous[side]
+        return (feature(side + "_season_estimated_net_rating") * n + 10 * start) / (n + 10)
 
     margin = strength("home") - strength("away") + 2.3 - 1.6 * feature("difference_back_to_back")
     return ndtr(margin / 13.5)
+
+
+def fixtures_for(ids):
+    import pyarrow.parquet as pq
+
+    columns = ["game_id", "game_date_et", "season", "scheduled_start_utc", "home_team", "away_team",
+               "home_abbr", "away_abbr"]
+    rows = pq.read_table(SCHEDULE, columns=columns, filters=[("game_id", "in", list(ids))])
+    fixtures = {r["game_id"]: r for r in rows.to_pylist()}
+    if len(fixtures) != len(rows) or set(fixtures) != set(ids):
+        raise ValueError("Schedule and selected games do not match")
+    return fixtures
+
+
+def previous_season_adjustment(games, eligible):
+    """Adjust the fixed half-weighted prior using each team's last pregame rating a season ago."""
+    selected = np.flatnonzero(eligible)
+    fixtures = fixtures_for(games["ids"][selected])
+    previous = {side: np.zeros(len(selected)) for side in ("home", "away")}
+    last = {}
+    for j in np.argsort(games["dates"][selected]):
+        i = selected[j]
+        game = fixtures[games["ids"][i]]
+        year, day = game["season"], game["game_date_et"].isoformat()
+        if year != games["seasons"][i] or day != games["dates"][i]:
+            raise ValueError(f"Wrong season or date for {game['game_id']}")
+        for side in previous:
+            team = game[side + "_abbr"]
+            if year > SEASONS[0]:
+                source = last.get((year - 1, team))
+                if source is None or source[0] >= day or not np.isfinite(source[1]):
+                    raise ValueError(f"Missing prior-season rating for {team} before {day}")
+                previous[side][j] = source[1]
+            last[year, team] = day, games["x"][i, FEATURE_NAMES.index(side + "_season_estimated_net_rating")]
+    adjustment = np.zeros(len(eligible))
+    x = games["x"][selected]
+    adjustment[selected] = (net_rating_prior(x, previous) - net_rating_prior(x)) / 2
+    return adjustment
 
 
 def injury_difference(game, report):
@@ -118,10 +157,7 @@ def injury_features(games, eligible):
     if not indices:
         return differences
     filters = [("game_id", "in", list(indices))]
-    columns = ["game_id", "game_date_et", "scheduled_start_utc", "home_team", "away_team",
-               "home_abbr", "away_abbr"]
-    schedule = pq.read_table(ROOT / "data/processed/games.parquet", columns=columns, filters=filters)
-    fixtures = {r["game_id"]: r for r in schedule.to_pylist()}
+    fixtures = fixtures_for(indices)
     seen = set()
     for row in pq.read_table(INJURIES, filters=filters).to_pylist():
         key = row["game_id"]
@@ -177,8 +213,10 @@ def run(games, boosting, args):
     forecasts = {model: np.full(n, np.nan) for model in MODELS}
     folds = []
     splits = partitions(games, args)
+    eligible = np.logical_or.reduce([fit | evaluate for _, fit, evaluate in splits])
+    if args.previous_season:
+        adjustment = previous_season_adjustment(games, eligible)
     if args.injuries:
-        eligible = np.logical_or.reduce([fit | evaluate for _, fit, evaluate in splits])
         injuries = injury_features(games, eligible)
     for name, fit, evaluate in splits:
         inputs = bundle(games, fit, evaluate, visible)
@@ -189,6 +227,12 @@ def run(games, boosting, args):
             inputs.update(train_seasons=games["seasons"][fit], train_injuries=injuries[fit],
                           test_injuries=injuries[evaluate])
         predictions = fit_forecasts(inputs, boosting)
+        if args.previous_season:
+            # Never pass previous-season information into the fit. In shuffled folds a
+            # later training season could otherwise depend on the held-out season.
+            for split, group in (("train", fit), ("test", evaluate)):
+                for arm in ("off", "on"):
+                    predictions[split][arm] = np.clip(predictions[split][arm] + adjustment[group], 0, 1)
         for model in MODELS:
             forecasts[model][evaluate] = predictions["test"][model]
         dev |= evaluate
@@ -225,12 +269,17 @@ def main():
     parser.add_argument("--seed", type=int, default=230, help="Season shuffle seed for --season-folds")
     parser.add_argument("--injuries", action="store_true", help="Adjust both neural arms using pregame NBA status counts")
     parser.add_argument("--net-rating", action="store_true", help="Average both neural arms with pregame net rating and rest")
+    parser.add_argument("--previous-season", action="store_true",
+                        help="Start the net rating prior from the prior season's last pregame rating (implies --net-rating)")
     parser.add_argument("--no-record", action="store_true", help="Print the result without appending to the ledger")
     args = parser.parse_args()
+    if args.previous_season:
+        args.net_rating = True
     started = time.monotonic()
     commit, uncommitted = git("rev-parse", "--short", "HEAD"), bool(git("status", "--porcelain", *RUN_CODE))
     games, boosting = load_games()
     injury_hash = sha256(INJURIES) if args.injuries else None
+    schedule_hash = sha256(SCHEDULE) if args.previous_season or args.injuries else None
     scores, folds, by_season, hidden = run(games, boosting, args)
     row = {
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -248,6 +297,12 @@ def main():
     }
     if args.net_rating:
         row["net_rating"] = True
+    if args.previous_season:
+        row["previous_season"] = True
+    if schedule_hash:
+        if sha256(SCHEDULE) != schedule_hash:
+            raise ValueError("Schedule changed during the experiment")
+        row["schedule_sha256"] = schedule_hash
     if args.injuries:
         if sha256(INJURIES) != injury_hash:
             raise ValueError("Injury supplement changed during the experiment")

@@ -18,6 +18,7 @@ Run experiments on demand. Nightly scheduling remains off. Keep a fixed evaluati
 .venv/bin/python scripts/run_experiment.py "Injury counts" --injuries
 .venv/bin/python scripts/run_experiment.py "Injury counts, shuffled" --injuries --season-folds 6 --seed 230
 .venv/bin/python scripts/run_experiment.py "Net rating, rest and injuries" --net-rating --injuries
+.venv/bin/python scripts/run_experiment.py "Start with the previous season's rating" --previous-season --injuries
 ```
 
 Scores cover TRAIN, TRAIN with reports, DEV and DEV with reports, for the statistics network (`off`), the report-conditioned network (`on`), gradient boosting (`gb`) and the cutoff moneyline on its quoted games. DEV with reports counts only games the writer never trained on; the harness hides reports for the others. The harness never fits on or scores the frozen TEST period (after January 15, 2025). TEST is scored once, by the maintainers, for a frozen final model.
@@ -25,6 +26,8 @@ Scores cover TRAIN, TRAIN with reports, DEV and DEV with reports, for the statis
 The optional `--injuries` experiment needs the pregame supplement `data/supplements/injury_reports.parquet` from [PR #17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17). The ledger records its SHA-256. The default replay has no dependency on it. Use the single-status layout from 2020–21 onward, verify each report against its fixture, cutoff, edition time and text hash, and count home minus away players listed out, doubtful and questionable. Exclude G League and two-way assignments. Within each outer fit, train a ridge correction on statistics residuals from inner held-out seasons. Add it to both neural predictions. Missing usable reports and tied counts give zero adjustment. Compare each neural model against the market on the same quoted games (`off_market_games` and `on_market_games`).
 
 Use `--net-rating` for the statistics baseline that gives the network and a simple margin model equal weight. For each team, multiply its season net rating by previous games divided by (previous games + 10). Start missing values at zero. Subtract away strength from home strength, add 2.3 points at home and subtract 1.6 points per extra back-to-back for the home side. Use a normal margin with a fixed 13.5-point standard deviation. These are heuristic constants. When both options are enabled, estimate the injury adjustment on the blended forecasts inside TRAIN. Evaluate both arms on identical games and check report subsets separately before adopting the blend for text models.
+
+Use `--previous-season` to replace the ten league-average games in that prior with ten games at the franchise's previous rating. This option enables `--net-rating`. Read the latest **pregame** rating from the preceding season, so its last game is absent from that rating. Start at zero in 2012–13. Franchise codes link the two observations and never enter a fitted model. Apply half the difference in prior probabilities to both neural predictions after fitting, clipping to [0, 1]. This keeps the injury coefficients fixed even when a later training season follows an evaluation season in a shuffled split. The ledger records the schedule hash.
 
 ## Keep rule
 
@@ -111,6 +114,7 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | done | CPU | Season-shuffled CV for the statistics arms versus the chronological split |
 | done | CPU | Pregame injury counts as an optional correction for both neural models |
 | done | CPU | Blend the statistics network with season net rating and rest. Compare with and without the injury correction |
+| done | CPU | Use the previous season's last pregame rating as the starting strength, checking early and late games separately |
 | done | CPU | Test the original report vectors against team identities, earlier unrelated reports and a refit excluding each matchup's two teams |
 | dropped | CPU | Cutoff moneyline as an input feature: the market is the benchmark, never an input |
 | needs-decision | CPU | All-season nested shuffle: draw TRAIN, DEV and TEST seasons from the fourteen complete seasons 2012–13 to 2025–26 so every season is tested once; this consumes the published TEST period |

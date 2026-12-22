@@ -12,7 +12,8 @@ from scipy.special import ndtr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from experiment_dashboard import GROUPS, pilot_panel, scorecard
-from run_experiment import injury_difference, injury_features, net_rating_prior, score
+from run_experiment import (injury_difference, injury_features, net_rating_prior,
+                            previous_season_adjustment, score)
 from run_gradient_boosting import FEATURE_NAMES
 from train_report_conditioned_network import Forecaster, fine_tune_reports, injury_coefficients
 
@@ -68,6 +69,35 @@ class AvailabilityTest(unittest.TestCase):
         x[:, FEATURE_NAMES.index("away_season_estimated_net_rating")] = [99, 4, 4, 6]
         x[:, FEATURE_NAMES.index("difference_back_to_back")] = [np.nan, 0, 1, -1]
         np.testing.assert_allclose(net_rating_prior(x), ndtr(np.array([2.3, 2.3, -2.3, 3.9]) / 13.5))
+
+    def test_previous_season_uses_only_last_earlier_pregame_values_by_franchise(self):
+        x = np.zeros((5, len(FEATURE_NAMES)))
+        x[:, FEATURE_NAMES.index("home_season_estimated_net_rating")] = [0, 6, 100, 2, 100]
+        x[:, FEATURE_NAMES.index("away_season_estimated_net_rating")] = [0, -4, 100, 4, -100]
+        x[3, FEATURE_NAMES.index("home_previous_games")] = 10
+        x[3, FEATURE_NAMES.index("away_previous_games")] = 30
+        days = ["2013-11-02", "2013-04-16", "2012-11-02", "2014-01-02", "2013-04-18"]
+        games = dict(x=x, ids=np.array(list("abcde")), dates=np.array(days),
+                     seasons=np.array([2013, 2012, 2012, 2013, 2012]))
+        fixtures = {key: dict(game_id=key, game_date_et=datetime.fromisoformat(day).date(),
+                              season=int(year), home_abbr=home, away_abbr=away)
+                    for key, day, year, home, away in zip("abcd", days, games["seasons"], "BAAA", "ABBB")}
+        eligible = np.array([True, True, True, True, False])
+        with patch("run_experiment.fixtures_for", return_value=fixtures) as read:
+            delta = previous_season_adjustment(games, eligible)
+            np.testing.assert_array_equal(read.call_args.args[0], list("abcd"))
+            # The two franchises switch venues for the opener. Ten and thirty games
+            # into the next season, the prior contributes one half and one quarter.
+            prior = ndtr(np.array([-7.7, 4.3]) / 13.5)
+            baseline = ndtr(np.array([2.3, .3]) / 13.5)
+            np.testing.assert_allclose(delta[[0, 3]], (prior - baseline) / 2)
+            np.testing.assert_array_equal(delta[[1, 2, 4]], np.zeros(3))
+            fixtures["a"]["away_abbr"] = "C"
+            with self.assertRaisesRegex(ValueError, "Missing prior-season rating"):
+                previous_season_adjustment(games, eligible)
+            fixtures["a"]["season"] = 2014
+            with self.assertRaisesRegex(ValueError, "Wrong season or date"):
+                previous_season_adjustment(games, eligible)
 
     def test_inner_fit_never_uses_the_predicted_season(self):
         seasons = np.repeat([2020, 2021, 2022], 2)
