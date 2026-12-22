@@ -22,15 +22,15 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 
 | Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 20 (425 games) |
 |---|---:|---:|
-| Full team PDFs | 2,618 / 282 | 205 / 131 |
-| Add team game notes and labeled notes sections | 4,573 / 721 | 264 / 140 |
-| Add labeled scouting sections | 5,483 / 915 | 264 / 140 |
-| Add reviewed reprints and excerpts | 5,572 / 989 | 264 / 140 |
-| Add team-site matchup previews | 9,429 / 2,208 | 295 / 156 |
+| Full team PDFs | 2,699 / 298 | 205 / 131 |
+| Add team game notes and labeled notes sections | 4,681 / 755 | 264 / 140 |
+| Add labeled scouting sections | 5,645 / 971 | 264 / 140 |
+| Add reviewed reprints and excerpts | 5,746 / 1,045 | 264 / 140 |
+| Add team-site matchup previews | 9,576 / 2,260 | 296 / 156 |
 
-Separate neutral previews cover 4,770 historical games and 418 current games through Dec 20. Counting each game once across team and neutral sources gives 11,354 historical games and all 425 current games. Identified wire copies on team websites count as neutral. A neutral preview never counts toward a team pair.
+Separate neutral previews cover 5,453 historical games and 418 current games through Dec 20. Counting each game once across team and neutral sources gives 11,719 historical games and all 425 current games. Attributed wire copy and near-identical previews shared across sites count as neutral. A neutral preview never counts toward a team pair.
 
-The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 6,803 historical games and all 425 current games through Dec 20. In 404 of the latter, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
+The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 8,911 historical games and all 425 current games through Dec 20. Each current report is dated within 15 minutes of the cutoff. In 404 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 
 Cover review identified 19 historical links to packets for other games (11 Oklahoma City, six New York, two Milwaukee). The working index omits those links. Four affected games have paired reports in the published forecast file, all in TRAIN. The original data, generated reports and published scores remain frozen. These new counts measure available sources, independently of the 396 reports in the final experiment.
 

@@ -92,6 +92,52 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(extract(first)[0], "matchup_preview")
         self.assertEqual(extract(first + ["Other section"] + second)[0], "matchup_preview")
 
+    def test_team_feed_selects_only_one_exact_permalink_and_its_original_credit(self):
+        fixture = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
+        url = "https://www.nba.com/celtics/game_preview/preview-20241202-CLEBOS"
+        api = "https://www.nba.com/celtics/api/content/tag/game-preview?page=3"
+        item = dict(title="Game Preview: Cavaliers at Celtics", permalink=url, date="2024-12-02T15:00Z",
+                    modified="2024-12-02T16:00Z", status="publish", type="article", author={"name": "Posting editor"},
+                    contentExpanded=[dict(type="paragraph", text='addByline("Writer","STATS LLC");'),
+                                     dict(type="paragraph", text="Boston will host the Cavaliers tonight. " * 18)])
+        other = dict(item, permalink=url + "-recap", contentExpanded=[dict(type="paragraph", text="Final score")])
+
+        def parse(items, source=api):
+            raw = json.dumps(dict(entity={"slug": "game-preview"}, pages=4, pageNext=4, items=items)).encode()
+            return articles.article_record("BOS", url, raw, [fixture], notes.records_before([fixture]), 60, api_url=source)
+
+        row = parse([other, item])
+        self.assertEqual(articles.wire_credit(row), "STATS")
+        self.assertEqual(row["api_url"], api)
+        self.assertTrue(row["path"].endswith(".json.gz"))
+        self.assertNotRegex(row["text"], "Final score|addByline")
+        self.assertIsNone(parse([other]))
+        self.assertIsNone(parse([item, item]))
+        self.assertIsNone(parse([item], api.replace("celtics", "cavaliers")))
+        self.assertIsNone(parse([item], api.replace("page=3", "page=2")))
+        self.assertIsNone(parse([dict(item, timestamp=1000)]))
+        self.assertIsNone(parse([dict(item, modified="2024-12-02T22:01Z")]))
+        item["contentExpanded"][0]["text"] = 'addByline("FIELD LEVEL MEDIA");'
+        self.assertEqual(articles.wire_credit(parse([item])), "Field Level Media")
+
+    def test_scouting_column_must_look_ahead_to_the_correct_weekday(self):
+        fixture = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
+
+        def column(weekday):
+            url = "https://www.nba.com/celtics/news/rebounding-against-cleveland"
+            lead = f"Entering {weekday}'s home game against Cleveland, the Celtics lead the league in rebounds."
+            item = dict(title="Rebounding against Cleveland", permalink=url, date="2024-12-02T15:00Z",
+                        modified="2024-12-02T16:00Z", status="publish", type="article",
+                        contentExpanded=[dict(type="paragraph", text='addPhoto("shot chart");'),
+                                         dict(type="paragraph", text=lead + " The Celtics average ten rebounds. " * 22)])
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("BOS", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        accepted = column("Monday")
+        self.assertEqual(accepted["kind"], "matchup_preview")
+        self.assertNotIn("addPhoto", accepted["text"])
+        self.assertIsNone(column("Saturday"))
+
     def test_upcoming_story_requires_observation_before_cutoff_and_rechecks_after_final(self):
         final = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
         pending = {k: v for k, v in final.items() if not k.endswith("_score")}
@@ -173,6 +219,32 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(parse("Bulls", "2024-12-02"))
         self.assertIsNone(parse("Cavaliers", "2024-12-01"))
 
+    def test_recycled_series_notes_are_never_the_report_for_another_team(self):
+        def parse(team, lead, extra=False):
+            fixture = dict(game("preview", "2024-12-02T23:00Z", "BOS", "CLE"), home_abbr=team,
+                           home_team="Denver Nuggets" if team == "DEN" else "Phoenix Suns")
+            url = "https://www.nba.com/" + articles.SLUGS[team] + "/news/preview"
+            stale = "The Mavericks won their last four games in this series. " * 4
+            blocks = [dict(type="paragraph", text=lead * 12)]
+            if team == "DEN":
+                blocks.append(dict(type="paragraph", text="SERIES NOTES\n" + stale))
+            else:
+                blocks.extend([dict(type="heading", text="Series Notes"), dict(type="paragraph", text=stale)])
+            if extra:
+                blocks.extend([dict(type="heading", text="Notes"),
+                               dict(type="paragraph", text="The Suns have improved on defense. " * 5)])
+            item = dict(title="Game Preview vs Cavaliers", permalink=url, type="article", status="publish",
+                        date="2024-12-02T15:00Z", modified="2024-12-02T16:00Z", contentExpanded=blocks)
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record(team, url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        lead = "The Cavaliers will try to improve their defensive record tonight. "
+        self.assertIsNone(parse("DEN", "The Nuggets host Washington tonight. "))
+        self.assertIsNone(parse("PHX", lead))
+        for row, kind in [(parse("DEN", lead), "matchup_preview"), (parse("PHX", lead, True), "notes_section")]:
+            self.assertEqual(row["kind"], kind)
+            self.assertNotIn("Mavericks", row["text"])
+
     def test_live_game_blogs_can_keep_their_pregame_timestamp(self):
         self.assertTrue(articles.RESULT.search("End Q4: The Wolves fell at home."))
         self.assertTrue(articles.RESULT.search("[block:boxes=game_night_01112014]"))
@@ -222,6 +294,9 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record("GAME NIGHT FROM MIAMI: Heat at Bulls", "CCI PREVIEW: " + "Matchup " * 90))
 
     def test_title_dates_records_and_result_headlines(self):
+        title = "Wizards wrap homestand with Monday matinee against Bucks"
+        self.assertFalse(articles.title_date_matches(title, "2018-01-06"))
+        self.assertTrue(articles.title_date_matches(title, "2018-01-15"))
         for title in ["Things to Know: Cavs at Boston 11-29-26", "Game Preview | Sixers (12-10, 7-6 away) at Boston",
                       "Game Notes: Celtics vs Sixers, Nov. 29, 2026", "Game Preview | Sixers 31/82"]:
             self.assertTrue(articles.candidate_title(title), title)
@@ -396,6 +471,11 @@ class NotesV2Tests(unittest.TestCase):
         rows = pregame.indexed_rows(games, [preview, item], CONFIG)
         self.assertEqual([r.get("kind") for r in rows], [None, "pdf", None, None])
         self.assertFalse(any("home_score" in row or "away_score" in row for row in rows))
+        first = dict(preview, feed_url="team feed")
+        second = dict(first, game_id="h", url="two", text="second preview")
+        self.assertEqual(pregame.indexed_rows(games, [first, second], CONFIG)[-1]["url"], "two")
+        with self.assertRaises(ValueError):
+            pregame.indexed_rows(games, [first, dict(second, url=first["url"])], CONFIG)
         for change in [dict(publisher="PHI"), dict(available_utc=stamp("2024-11-01T22:00:01Z")),
                        dict(game_id="h"), dict(publisher="CLE")]:
             with self.assertRaises(ValueError):
@@ -675,6 +755,18 @@ class MatchupPreviewTests(unittest.TestCase):
             get.return_value = (markup, {})
             previews.capture_upcoming([dict(self.game, scheduled_start_utc="2024-12-18T01:00:00Z")], CONFIG)
             get.assert_called_once_with(previews.NBA + "/games?date=2024-12-17")
+
+    def test_near_identical_previews_cannot_manufacture_two_team_reports(self):
+        body = " ".join(f"word{i}" for i in range(200))
+        first = dict(publisher="BOS", kind="matchup_preview", text=body, byline="Staff")
+        second = dict(first, publisher="CLE", text="Game Preview\n" + body.upper() + "\nCavaliers")
+        shared = "Syndicated preview"
+        self.assertEqual(pregame.preview_credits([first, second]), [shared, shared])
+        self.assertEqual(pregame.preview_credits([first], second["text"]), [shared])
+        self.assertEqual(pregame.preview_credits([first, dict(second, kind="notes_section")]), [None, None])
+        different = body.replace("word", "other") + " " + " ".join(body.split()[:90])
+        self.assertEqual(pregame.preview_credits([first, dict(second, text=different)]), [None, None])
+        self.assertEqual(pregame.preview_credits([first, dict(second, byline="AP")]), [shared, "Associated Press"])
 
     def test_wire_copy_on_a_team_site_is_available_only_as_a_neutral_preview(self):
         with tempfile.TemporaryDirectory(dir=previews.ROOT) as tmp, patch.object(previews, "RAW", Path(tmp)), \

@@ -82,13 +82,14 @@ def wire_credit(row):
         return
     author = row.get("byline")
     text = " ".join(row["text"].split())
-    if author == "Field Level Media" or "by Field Level Media" in text[:200] or text.endswith("Field Level Media"):
+    if ((author or "").lower() == "field level media"
+            or "by Field Level Media" in text[:200] or text.endswith("Field Level Media")):
         return "Field Level Media"
     if "Data Skrive" in text[-80:]:
         return "Data Skrive"
     if re.search(r"(?:^(?:By )?|Copyright \d{4} by )STATS LLC and Associated Press", text, re.I):
         return "STATS / Associated Press"
-    if text.startswith("STATS LLC --"):
+    if author == "STATS LLC" or text.startswith("STATS LLC"):
         return "STATS"
     if author in ("AP", "Associated Press") or re.search(r"\bAssociated Press\b|\(AP\)", text[:200]):
         return "Associated Press"
@@ -103,7 +104,7 @@ def story_blocks(item):
 def story_text(blocks):
     """Some migrated story blocks contain old byline scripts or Drupal media metadata."""
     text = blocks_text(blocks)
-    text = re.sub(r'(?m)^\s*addByline\([^\n]*?\);[ \t]*', '', text)
+    text = re.sub(r'(?m)^\s*add(?:Byline|Photo)\([^\n]*?\);[ \t]*', '', text)
     text = re.sub(r"(?m)^var switchTo5x=true;stLight\.options\([^\n]*\);\s*", "", text)
     text = re.split(r'(?m)^jQuery\(document\)\.ready\([^\n]+\n\s*jQuery\("#buybtn"\)', text, maxsplit=1)[0]
     text = re.sub(r'\[\[\{"fid":.*?\}\]\]', '', text, flags=re.S)
@@ -355,6 +356,11 @@ def tagged_game(game, team, tags):
 def title_date_matches(title, day):
     """Titles may use slashes, dots, hyphens, or a month name. Avoid treating records as dates."""
     day = datetime.fromisoformat(day)
+    # A site may reuse an earlier meeting's URL and both timestamps for a rematch.
+    for weekday in re.findall(r"\b(" + "|".join(calendar.day_name) + r") (?:matin[eé]e|afternoon|night|evening)\b",
+                              title, re.I):
+        if weekday.lower() != day.strftime("%A").lower():
+            return False
     for value in re.finditer(r"\b(\d{1,2})([/.-])(\d{1,2})(?:\2(20\d{2}|\d{2}))?\b", title):
         # The 76ers often put the season game number, e.g. 31/82, in the headline.
         if not value[4] and (value[2] != "/" or value[3] == "82"):
@@ -434,6 +440,22 @@ def reports_final(game, team, text):
     score = rf"(?<!\d)(?:{home}{DASH}{away}|{away}{DASH}{home})(?!\d)"
     result = r"\s+(?:\w+ ){0,3}(?:win over|victory over|loss to|defeat (?:of|at|against))\s+([^\n.,;]{1,45})"
     return any(mentions_opponent(game, team, m[1]) for m in re.finditer(score + result, text, re.I))
+
+
+def section_names_opponent(game, team, kind, body):
+    """An explicit matchup heading can follow a long column about the posting team."""
+    if kind == "scouting_section":
+        if body.startswith("Opponent Outlook"):
+            return mentions_opponent(game, team, body[:240])
+        headings = re.findall(r"^About the ([^:\n]{1,40})(?::|$)", body, re.I | re.M)
+        return any(mentions_opponent(game, team, heading) for heading in headings)
+    if kind != "notes_section":
+        return False
+    if team == "NOP":
+        teams = re.findall(r"^([A-Z .]+) \(\d{1,2}[-–]\d{1,2}", body, re.M)
+        return (len(teams) == 2 and "NEW ORLEANS" in teams
+                and any(mentions_opponent(game, team, name) for name in teams if name != "NEW ORLEANS"))
+    return body.upper().startswith("SERIES NOTES") and mentions_opponent(game, team, body[:240])
 
 
 def legacy_article(markup, url, captured):
@@ -549,12 +571,40 @@ def match_article(games, team, reference, tags, path, title, opening, before):
     return None, None
 
 
-def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None):
+def feed_item(team, url, api_url, markup):
+    """Recover a single published article when a legacy permalink has disappeared."""
+    site = SITE.get(team, SLUGS[team])
+    base = f"https://www.nba.com/{site}/api/content/"
+    prefix, _, number = api_url.rpartition("?page=")
+    feed = prefix.removeprefix(base)
+    if (not prefix.startswith(base) or feed not in ("category/news", EXTRA_FEEDS.get(team))
+            or not re.fullmatch(r"[1-9]\d*", number)):
+        return None
+    page = json.loads(markup)
+    n = int(number)
+    if (page["entity"]["slug"] != feed.split("/")[-1] or n > page["pages"]
+            or page["pageNext"] != (n + 1 if n < page["pages"] else False)):
+        return None
+    matches = [i for i in page["items"] if i.get("permalink") == url]
+    if len(matches) != 1:
+        return None
+    item = matches[0]
+    if item.get("timestamp") and int(item["timestamp"]) != int(stamp(item["date"]).timestamp() * 1000):
+        return None
+    return item
+
+
+def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None):
     """Reproduce the game assignment, eligible revision and fixed article body from original bytes."""
     captured = archive_time(url, raw, archive) if archive else None
     markup = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode()
     legacy = captured and "__NEXT_DATA__" not in markup
-    item = legacy_article(markup, url, captured) if legacy else article_state(markup)
+    if api_url:
+        item = feed_item(team, url, api_url, markup)
+        if archive or not item:
+            return None
+    else:
+        item = legacy_article(markup, url, captured) if legacy else article_state(markup)
     title = html.unescape(item["title"]).strip()
     site = SITE.get(team, SLUGS[team])
     target = urlsplit(url)
@@ -602,6 +652,21 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
             return None
     kind, body = article_body(team, item)
+    # Some previews recycle a previous opponent's entire series history.
+    # Only retain a separate, correctly matched part of such a page.
+    if kind == "notes_section" and team in {"DEN", "PHX"} and body.upper().startswith("SERIES NOTES"):
+        series, *other = re.split(r"(?im)(?=^Notes:?[ \t]*$)", body, maxsplit=1)
+        if not mentions_opponent(game, team, series):
+            if team == "DEN" and mentions_opponent(game, team, opening[:500]):
+                kind = "matchup_preview"
+                intro = re.split(r"(?im)^SERIES NOTES\b", story_text(story_blocks(item)), maxsplit=1)
+                if len(intro) != 2:
+                    return None
+                body = intro[0].strip()
+            elif other and len(other[0].split()) >= 20:
+                body = other[0]
+            else:
+                return None
     if kind == "scouting_section" and not mentions_opponent(game, team, body.split("SCOUTING REPORT")[-1]):
         return None
     if kind == "matchup_preview" and (not preview_content(team, title, body)
@@ -623,20 +688,27 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not (re.match(r"GAME (?:NIGHT|DAY)\b", header, re.I) and re.search(r"\bBulls\b", header, re.I)
                 and mentions_opponent(game, team, header) and re.search(r"\bCCI PREVIEW\b", body, re.I)):
             return None
-    # Philadelphia's Game Preview series sometimes names only the theme
-    # in the title. Require the same day's opponent in the outlook itself.
-    outlook = (kind == "scouting_section" and body.startswith("Opponent Outlook")
-               and title.startswith("Game Preview") and reference.astimezone(ET).date().isoformat() == day
-               and mentions_opponent(game, team, body))
-    if not named and not column and not (PREVIEW.search(title) and (tags or legacy or outlook)
-                          and not re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I)
-                          and mentions_opponent(game, team, opening)):
-        return None
-    preview = PREVIEW.search(title) or column or item.get("category") in ("Game Preview", "WU Game Preview") or (
+    # A theme headline alone cannot establish the fixture. Require the
+    # same day's named opponent in a dedicated section or tagged opening.
+    same_day = reference.astimezone(ET).date().isoformat() == day
+    section = section_names_opponent(game, team, kind, body)
+    shootaround = team == "NOP" and title.startswith("Pelicans shootaround update") and same_day and section
+    if not named and not column:
+        if re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
+            return None
+        outlook = (same_day and kind == "scouting_section" and body.startswith("Opponent Outlook")
+                   and title.startswith("Game Preview"))
+        tagged = (tags or legacy or outlook) and mentions_opponent(game, team, opening)
+        if not shootaround and not (PREVIEW.search(title) and (tagged or same_day and section)):
+            return None
+    preview = PREVIEW.search(title) or column or shootaround or (section and named) or (
+        item.get("category") in ("Game Preview", "WU Game Preview")) or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))
     # Evaluate an unlabeled story using the complete article even if only a
     # short, separately headed notes section will be included in the index.
-    forward = LOOKAHEAD.search(title + "\n" + opening) or (
+    weekday = datetime.fromisoformat(day).strftime("%A")
+    forward = LOOKAHEAD.search(title + "\n" + opening) or re.search(
+        rf"\bentering {weekday}['’]s (?:home |road |away )?game against\b", opening, re.I) or (
         tagged_game(game, team, tags) and re.search(r"\b(?:shootaround update|NBA Cup group stage)\b", title, re.I)) or (
         team == "BKN" and "/nets/news/" in target.path and dated_path(target.path, day) and FIXTURE.search(title))
     if not preview and not (named and forward and mentions_opponent(game, team, opening)
@@ -655,10 +727,15 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
             body, dict(game, home_record_before=before[gid, "home"], away_record_before=before[gid, "away"])):
         return None
     digest = hashlib.sha256(raw).hexdigest()
+    # Legacy templates credit the wire in the body and the posting editor in the CMS.
+    credit = re.match(r'\s*addByline\((?:[^()\n]*?,\s*)?"(STATS LLC|FIELD LEVEL MEDIA)"', opening)
     row = dict(game_id=gid, game_date_et=day, publisher=team, title=title, url=url, kind=kind,
-               byline=(item.get("author") or {}).get("name"), published_utc=iso(published) if published else None,
+               byline=credit[1] if credit else (item.get("author") or {}).get("name"),
+               published_utc=iso(published) if published else None,
                modified_utc=iso(modified) if modified else None, cutoff_utc=iso(cutoff), sha256=digest,
                path=f"articles/{digest}.html.gz", text=body)
+    if api_url:
+        row.update(api_url=api_url, path=f"articles/{digest}.json.gz")
     if archive:
         row.update(archive=archive, captured_utc=iso(captured))
     if basis:
@@ -718,7 +795,7 @@ def discover(team, slug, start, end, index, *, upcoming=False):
     """Search the league's news sitemaps and paged team feeds, which can differ in coverage."""
     site = SITE.get(team, slug)
     sitemap = {"CHA": "hornets", "PHI": "76ers", "POR": "trail blazers"}.get(team, slug)
-    urls, failures = set(), {}
+    urls, failures, editions = set(), {}, {}
 
     def wanted(day, title):
         if not (start <= day[:10] <= end and candidate_title(title)):
@@ -751,18 +828,23 @@ def discover(team, slug, start, end, index, *, upcoming=False):
         while True:
             url = f"https://www.nba.com/{site}/api/content/{feed}?page={page}"
             try:
-                data = json.loads(fetch(url)[0])
+                raw, meta = fetch(url)
+                data = json.loads(raw)
             except (OSError, ValueError) as error:
                 failures[url] = str(error)
                 break
             items = data.get("items") or []
-            urls.update(i["permalink"] for i in items if i.get("type") in {"article", "post"}
-                        and wanted(i["date"], i["title"] or ""))
+            for item in items:
+                if item.get("type") in {"article", "post"} and wanted(item["date"], item["title"] or ""):
+                    urls.add(item["permalink"])
+                    if not upcoming and meta["resolved_url"] == url:
+                        editions[item["permalink"]] = (raw, meta)
             if not items or items[-1]["date"][:10] < start or data.get("pageNext") != page + 1:
                 break
             page += 1
             time.sleep(1)
-    return sorted(u for u in urls if urlsplit(u).netloc == "www.nba.com" and urlsplit(u).path.startswith(f"/{site}/")), failures
+    urls = sorted(u for u in urls if urlsplit(u).netloc == "www.nba.com" and urlsplit(u).path.startswith(f"/{site}/"))
+    return urls, failures, editions
 
 
 def validate_articles(directory, games, config):
@@ -783,7 +865,8 @@ def validate_articles(directory, games, config):
                 used.update(range(first, last + 1))
             else:
                 checked = article_record(row["publisher"], row["url"], raw, index, before, config["cutoff_minutes"],
-                                         archive=row.get("archive"), retrieved=row["retrieved_at_utc"])
+                                         archive=row.get("archive"), retrieved=row["retrieved_at_utc"],
+                                         api_url=row.get("api_url"))
             key = row["publisher"], row["url"]
             if checked != {k: v for k, v in row.items() if k != "retrieved_at_utc"} or key in seen:
                 raise ValueError(f"Article no longer verifies: {key}")
@@ -810,21 +893,22 @@ def collect(directory, games, config, *, upcoming=False):
 
     def scan(pair):
         team, slug = pair
-        urls, failures = discover(team, slug, start, end, index, upcoming=upcoming)
+        urls, failures, editions = discover(team, slug, start, end, index, upcoming=upcoming)
         found = []
         for url in urls:
             if (team, url) in records:
                 continue
             try:
-                raw, meta = fetch(url)
+                raw, meta = editions[url] if url in editions else fetch(url)
                 row = article_record(team, url, raw, index, before, config["cutoff_minutes"],
-                                     retrieved=meta["retrieved_at_utc"])
+                                     retrieved=meta["retrieved_at_utc"], api_url=meta["url"] if url in editions else None)
                 if row and (not upcoming or stamp(meta["retrieved_at_utc"]) <= stamp(row["cutoff_utc"])):
                     preserve(directory, row["path"], gzip.compress(raw, mtime=0))
                     found.append(dict(row, retrieved_at_utc=meta["retrieved_at_utc"]))
             except (OSError, ValueError, KeyError, AssertionError) as error:
                 failures[url] = str(error)
-            time.sleep(1)
+            if url not in editions:
+                time.sleep(1)
         print(f"{team}: {len(urls)} candidate URLs, {len(found)} new eligible articles", flush=True)
         return team, found, dict(candidate_urls=len(urls), failures=failures)
     audit_path = directory / "article_search.json"

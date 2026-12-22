@@ -68,7 +68,9 @@ pairs = [gid for gid, n in Counter(notes["game_id"].to_pylist()).items() if n ==
 
 The index prefers a full `pdf`, a dedicated team article (`game_notes`), then a labeled `notes_section`. The last category includes selected game notes pages inside team programs, with their original page numbers. Next come explicitly labeled `scouting_section` passages from team previews. Reviewed team sections from a secondary publisher (`reprinted_notes`) and partial documents (`pdf_excerpt`, `image_excerpt`) have their own labels. `matchup_preview` is a broader team-site preview. A null `kind` means that side has no accepted source. Only the selected text is in `text`. The index has no outcome fields. The frozen writer and forecast inputs do not consume this collection.
 
-Use `raw_path`, `url`, `archive_url`, `evidence`, `available_utc` and `cutoff_utc` to audit the selected version. The cutoff is one hour before tipoff. Where both pregame and final schedules exist, use the earlier tipoff. `source_sha256` covers the original bytes before local compression, or the canonical article object for a frozen API response. `text_sha256` covers the selected UTF-8 text. PDF markers retain physical page numbers. `source_lines` identifies the inclusive, one-based range in a normalized reprint. Shared documents require disjoint team sections.
+Use `raw_path`, `url`, `archive_url`, `evidence`, `available_utc` and `cutoff_utc` to audit the selected version. The cutoff is one hour before tipoff. Where both pregame and final schedules exist, use the earlier tipoff. `source_sha256` covers the original bytes before local compression, or the canonical article object for a frozen API response. `text_sha256` covers the selected UTF-8 text. PDF markers retain physical page numbers. Some archived PDF fragments have missing display fonts. Their first-page text can still be read from the embedded glyphs. `source_lines` identifies the inclusive, one-based range in a normalized reprint. Shared documents require disjoint team sections.
+
+Some legacy NBA permalinks are broken or redirect to newer matchups. When `feed_url` is present, the raw file is a saved team feed page. Use the exact article permalink in `url` to select one item. Several articles may share the page checksum. Each item must pass the same fixture, publication time, revision time and outcome checks as a standalone article. Use only the indexed `text` for analysis. Other items on the page can contain results.
 
 Rebuilding requires the processed data, raw sources and local `opponent_notes`, `historical_notes`, `recent_notes` and `prospective_notes` supplements. Keep the saved receipts, reviewed page text and `historical_notes/exclusions.jsonl` together. The latter suppresses only a specific wrong-game link by game ID, team and digest. The public release alone cannot reproduce these later captures or manual decisions. The following checks and rebuild work offline.
 
@@ -77,17 +79,21 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 .venv/bin/python scripts/collect_recent_articles.py --historical --validate
 .venv/bin/python scripts/collect_recent_articles.py --validate
 .venv/bin/python scripts/capture_pregame_notes.py --validate-recent
+.venv/bin/python scripts/collect_matchup_previews.py
+.venv/bin/python scripts/collect_matchup_previews.py --validate
 .venv/bin/python scripts/index_pregame_notes.py
 .venv/bin/python scripts/index_pregame_notes.py --validate
 ```
 
 ### Neutral previews
 
-Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one independent preview per game. A team can republish wire copy. Explicit credits in a byline, dateline or copyright notice move those stories to this table and neither team gets credit for a pair. Rebuild the team journals first.
+Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one neutral preview per game. A team can republish wire copy. A credit in a byline, dateline or copyright notice identifies some of these stories. To catch uncredited copies, compare previews of the same game across sites. Treat them as shared when at least 85% of the smaller set of distinct seven-word phrases appear in both texts, with at least 50 phrases in each set. A shared preview cannot supply a team side. This comparison excludes dedicated notes and scouting sections.
+
+Rebuild the neutral table after the team journals and before the team index. Without the neutral table the index can check copies across team sites only. The current-season coverage CSV uses the same rule. Refresh it with `.venv/bin/python scripts/capture_pregame_notes.py --write-coverage`.
 
 For Field Level Media and FOX Sports, check both publication and revision times against the cutoff. Match the scheduled opponents to the headline and opening text, or to the matchup above a syndicated capsule. A reviewed passage and game ID in a Field Level Media receipt can resolve a mislabeled category or omitted weekday. A reused URL is evidence only for the saved edition. NBA.com game pages require an unstarted game, the scheduled matchup and tipoff, and a pregame capture. The index extracts only the story.
 
-Rebuild offline with `.venv/bin/python scripts/collect_matchup_previews.py` and check with `--validate`. Both require the saved team journals and `data/raw/matchup_previews/`, including receipts. A source hash covers the entire saved response, which can include several articles. The article ID and text hash identify the selection. Use `--upcoming` after saving the daily schedules. To fetch a Field Level Media window, pass `--after` and `--before` with UTC offsets. Repeat the rebuild after importing finals.
+The offline rebuild requires the saved team journals and `data/raw/matchup_previews/`, including receipts. A source hash covers the entire saved response, which can include several articles. The article ID and text hash identify the selection. Use `--upcoming` after saving the daily schedules. To fetch a Field Level Media window, pass `--after` and `--before` with UTC offsets. Repeat the rebuild after importing finals.
 
 ### League injury reports
 

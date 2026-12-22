@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from datetime import date
 import gzip
+import html
 from itertools import chain
 import json
 import re
@@ -141,14 +142,52 @@ def current_pdfs():
                      path, sha, text, raw.get("replay_url"))
 
 
+def preview_credits(rows, neutral=None):
+    """Catch uncredited wire copies under different headlines or staff bylines."""
+    credits = [wire_credit(row) for row in rows]
+    texts = [(i, row["publisher"], row["text"]) for i, row in enumerate(rows) if row["kind"] == "matchup_preview"]
+    if len(texts) + bool(neutral) < 2:
+        return credits
+    if neutral:
+        texts.append((None, None, neutral))
+    phrases = []
+    for i, team, text in texts:
+        words = re.findall(r"\w+", html.unescape(text).casefold())
+        current = {tuple(words[j:j + 7]) for j in range(len(words) - 6)}
+        for j, publisher, other in phrases:
+            if team == publisher:
+                continue
+            size = min(len(current), len(other))
+            if size >= 50 and len(current & other) >= .85 * size:
+                credits[j] = credits[j] or "Syndicated preview"
+                if i is not None:
+                    credits[i] = credits[i] or "Syndicated preview"
+        phrases.append((i, team, current))
+    return credits
+
+
+def journal_articles(directory, *, syndicated=False):
+    journal = directory / "articles.jsonl"
+    if not journal.exists():
+        return
+    games = defaultdict(list)
+    for row in read_rows(journal):
+        games[row["game_id"]].append(row)
+    # Building the neutral table must never depend on its previous contents.
+    previews = directory.parent / "matchup_previews.parquet"
+    neutral = {}
+    if not syndicated and previews.exists():
+        for batch in pq.ParquetFile(previews).iter_batches(columns=["game_id", "text"], batch_size=512):
+            neutral.update((r["game_id"], r["text"]) for r in batch.to_pylist() if r["game_id"] in games)
+    for gid, rows in games.items():
+        for row, credit in zip(rows, preview_credits(rows, neutral.get(gid))):
+            if bool(credit) == syndicated:
+                yield row, credit
+
+
 def articles(*, syndicated=False):
     for directory in (HISTORICAL, DIRECTORY):
-        if not (directory / "articles.jsonl").exists():
-            continue
-        for row in read_rows(directory / "articles.jsonl"):
-            credit = wire_credit(row)
-            if bool(credit) != syndicated:
-                continue
+        for row, credit in journal_articles(directory, syndicated=syndicated):
             archive = row.get("archive")
             available = max(stamp(row[k]) for k in ("published_utc", "modified_utc", "captured_utc") if row.get(k))
             evidence = "archive_proven" if archive else "site_timestamped"
@@ -158,6 +197,8 @@ def articles(*, syndicated=False):
             result = source(row["game_id"], row["publisher"], row["kind"], directory.name, evidence, available,
                             row["url"], directory / row["path"], row["sha256"], row["text"],
                             archive and archive["replay_url"], lines=row.get("lines"))
+            if row.get("api_url") and row["kind"] != "reprinted_notes":
+                result["feed_url"] = row["api_url"]
             if credit:
                 result.update(publisher=credit, title=row["title"], retrieved_at_utc=received,
                               published_utc=stamp(row["published_utc"]) if row.get("published_utc") else None)
@@ -194,7 +235,10 @@ def indexed_rows(games, candidates, config):
         key = row["game_id"], row["publisher"]
         if key not in sides or row["available_utc"] > sides[key]["cutoff_utc"]:
             raise ValueError(f"Wrong team or late source for {key}")
-        prior = packets.setdefault(row["source_sha256"], row)
+        # A feed response holds separately validated articles for several games.
+        # Its checksum identifies the raw page, the permalink identifies the article.
+        document = ("feed", row["url"]) if row.get("feed_url") else row["source_sha256"]
+        prior = packets.setdefault(document, row)
         if prior is not row:
             check_shared(prior, row)
         if key not in found or report_rank(row) < report_rank(found[key]):

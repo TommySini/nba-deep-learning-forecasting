@@ -224,7 +224,9 @@ def parse_injury_pages(pages):
             raise ValueError("Conflicting injury-report timestamps")
         page = re.sub(REPORT_TIME, "", page)
         page = re.sub(r"Page\s+\d+\s+of\s+\d+", "", page)
-        page = re.sub(r"Game\s+Date\s+Game\s+Time\s+Matchup\s+Team\s+Player\s+Name\s+Current\s+Status\s+Reason", "", page)
+        page = re.sub(r"Game Date Game Time Matchup Team Player Name "
+                      r"(?:Current Status Reason|(?:Category )?Reason Current Status)(?: Previous Status)?",
+                      "", " ".join(page.split()))
         cleaned.append(page)
     text = " ".join(cleaned)
     headers = list(GAME_HEADER.finditer(text))

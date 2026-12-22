@@ -134,6 +134,16 @@ class LeakageTests(unittest.TestCase):
         self.assertNotIn("Los Angeles", blocks[0]["text"])
         self.assertEqual(blocks[2]["game_date_et"], "2024-11-04")
 
+    def test_legacy_injury_columns_are_not_player_rows_on_continuation_pages(self):
+        header = "Injury Report: 01/07/19 05:30 PM Game Date Game Time Matchup Team Player Name "
+        for columns in ("Category Reason Current Status Previous Status", "Reason Current Status Previous Status",
+                        "Current Status Reason Previous Status"):
+            _, blocks = parse_injury_pages([
+                header + columns + " 01/07/2019 07:00 (ET) NYK@BOS New York Knicks Player, One Out -",
+                header + columns + " Boston Celtics Player, Two Available Out",
+            ])
+            self.assertEqual(blocks[0]["text"], "New York Knicks Player, One Out - Boston Celtics Player, Two Available Out")
+
     def test_internal_timestamp_overrides_filename(self):
         class FakeCache:
             def get(self, url, kind, suffix):
