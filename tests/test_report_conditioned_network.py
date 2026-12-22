@@ -104,6 +104,11 @@ class AvailabilityTest(unittest.TestCase):
         panel = {"title": "Sample", "note": "Matched games", "models": {"A & B": row},
                  "games": dict(zip(GROUPS, (12, 3, 8, 2)))}
         html = pilot_panel(panel)
+        self.assertIn('<details class="pilot"><summary>Sample</summary>', html)
+        panel["dates"] = {"DEV with reports": ["2023-11-01", "2025-01-15"]}
+        expanded = pilot_panel(panel, expanded=True)
+        self.assertIn('<details class="pilot" open>', expanded)
+        self.assertIn("<span>2023-11-01 to 2025-01-15</span>", expanded)
         self.assertNotIn("0.12345", html)
         self.assertIn("A &amp; B", html)
         self.assertIn("<td>–</td><td>–</td><td>–</td><td>0.20000</td>", html)

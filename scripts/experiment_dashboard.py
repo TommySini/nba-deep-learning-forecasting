@@ -45,7 +45,7 @@ def scorecard(row):
     return f'<div class="wide"><table class="stack"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
 
 
-def pilot_panel(panel):
+def pilot_panel(panel, expanded=False):
     """Keep each report cohort separate and show uncertainty on the same DEV games."""
     counts = panel["games"]
     columns = "".join(f"<th>{group} ({counts[group]:,})</th>" for group in GROUPS)
@@ -60,10 +60,13 @@ def pilot_panel(panel):
             lo, hi = delta["day_ci95"]
             interval = f"{delta['delta']:+.5f} [{lo:+.5f}, {hi:+.5f}]"
         body.append(f"<tr><td>{escape(name)}</td>{values}<td>{interval}</td></tr>")
-    return (f'<h3>{escape(panel["title"])}</h3><p class="lede">{escape(panel["note"])}</p>'
+    dates = panel.get("dates", {}).get("DEV with reports")
+    period = f'<span>{escape(" to ".join(dates))}</span>' if dates else ""
+    return (f'<details class="pilot"{" open" if expanded else ""}>'
+            f'<summary>{escape(panel["title"])}{period}</summary><p class="lede">{escape(panel["note"])}</p>'
             f'<div class="wide"><table class="stack"><thead><tr><th>Model</th>{columns}'
             '<th>Paired DEV change vs stats (95% interval)</th></tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table></div>')
+            f'<tbody>{"".join(body)}</tbody></table></div></details>')
 
 
 def queue():
@@ -128,7 +131,7 @@ def render(rows, pilot=None):
     if pilot:
         panels = ('<h2>Local forecasting pilot</h2>'
                   f'<p class="lede">{escape(pilot["summary"])}</p>'
-                  + "".join(pilot_panel(panel) for panel in pilot["panels"]))
+                  + "".join(pilot_panel(panel, expanded=i == 0) for i, panel in enumerate(pilot["panels"])))
     return PAGE.format(
         updated=updated, runs=len(rows), available=totals["available_for_new_calls_cents"] / 100, cap=cap / 100,
         tiles=tile_html, latest_description=escape(latest["description"]), latest_split=escape(latest["split"]),
@@ -165,6 +168,16 @@ h2 {{ font-size: 21px; margin: 44px 0 6px; }}
 .label {{ font-size: 13px; color: var(--sp-muted); }}
 .note {{ font-size: 13px; }}
 .wide {{ overflow-x: auto; }}
+.pilot {{ border-top: 1px solid var(--sp-border); padding: 14px 0; }}
+.pilot summary {{ cursor: pointer; font-size: 17px; font-weight: 600; }}
+.pilot summary span {{ font-size: 13px; margin-left: 14px; font-weight: 400; color: var(--sp-muted); }}
+.pilot .lede {{ margin: 8px 0 16px; }}
+.pilot tbody tr:hover {{ background: var(--sp-surface); }}
+.pilot td:nth-child(5) {{ background: var(--sp-surface); font-weight: 600; }}
+@media (min-width: 641px) {{
+  .pilot td:not(:first-child) {{ white-space: nowrap; }}
+  .pilot td:not(:first-child), .pilot th:not(:first-child) {{ text-align: right; }}
+}}
 table {{ border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }}
 th, td {{ text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--sp-border); vertical-align: top; }}
 th {{ font-size: 13px; color: var(--sp-muted); font-weight: 600; }}
@@ -181,11 +194,18 @@ td.uncommitted, td.q-needs-approval {{ font-style: italic; }}
 .tip {{ position: absolute; pointer-events: none; background: var(--sp-bg); border: 1px solid var(--sp-border); border-radius: var(--sp-radius); padding: 8px 10px; font-size: 13px; min-width: 170px; }}
 .tip b {{ font-variant-numeric: tabular-nums; }}
 ul {{ padding-left: 20px; }}
+@media (min-width: 360px) and (max-width: 640px) {{
+  .tiles {{ grid-template-columns: 1fr 1fr; }}
+  .tile {{ padding: 12px; }}
+  .tile .value {{ font-size: 27px; }}
+}}
 @media (max-width: 640px) {{
+  .pilot summary span {{ display: block; margin: 4px 0 0 18px; }}
+  .pilot td:first-child {{ font-weight: 600; }}
   .stack thead {{ display: none; }}
   .stack tr {{ display: grid; padding-block: 8px; border-bottom: 1px solid var(--sp-border); }}
-  .stack td {{ border: 0; padding: 2px 0; }}
-  .stack td::before {{ content: attr(data-l); display: inline-block; width: 11em; color: var(--sp-muted); font-size: 13px; }}
+  .stack td {{ border: 0; padding: 3px 0; display: grid; grid-template-columns: 42% 1fr; gap: 8px; }}
+  .stack td::before {{ content: attr(data-l); color: var(--sp-muted); font-size: 13px; }}
 }}
 </style>
 </head>
