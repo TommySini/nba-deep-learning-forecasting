@@ -665,7 +665,7 @@ def fixture_sentence(game, team, opening, same_day):
     for line in re.split(r"(?<=[.!?])\s+|\n", opening):
         if (re.search(rf"\b(?:{weekday}|{relative})\b", line, re.I)
                 and re.search(r"\b(?:faces?|hosts?|hosting|visits?|meet|against|play|playing|takes? on|"
-                              r"showdown|battle|tilt|rematch|matchup|game|contest|invade)\b", line, re.I)
+                              r"showdown|battle|tilt|rematch|match[ -]?up|game|contest|invade)\b", line, re.I)
                 and mentions_opponent(game, team, line)):
             return True
     return False

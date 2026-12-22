@@ -34,7 +34,11 @@ FOX = "https://www.foxsports.com/stories/nba/"
 FOX_OTHER = "https://www.foxsports.com/stories/other/"
 FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
 FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
+FOX_ARCHIVE = re.compile(r"https?://www\.foxsports\.com(?::80)?/nba/story/([a-z0-9-]+)-preview-(\d{6})"
+                         r"(?:\?cmpid=feed:[\w-]+)?")
 GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
+NIGERIAN_VOICE = "https://www.thenigerianvoice.com/sports/"
+NBC = "https://www.nbcsports.com/nba/news/"
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
     r"|stats\.(?:washingtonpost|nesn)|hosted\.stats)\.com"
@@ -47,9 +51,11 @@ FUBO = "https://www.fubo.tv/news/"
 IHEART = "https://sports.iheart.com/content/"
 DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
+BROOKLYN = "https://thebrooklyngame.com/"
 LAST_WORD = "https://lastwordonsports.com/basketball/"
 HEAVY = "https://heavy.com/sports/nba/"
 ON_SI = "https://www.si.com/nba/"
+ESSENTIALLY = "https://www.essentiallysports.com/"
 MAVS_BLOG = "https://mavsmadness.blogspot.com/"
 GOTHAM = "https://gothamcitysportsnews.blogspot.com/"
 DOCS = "https://www.docsports.com/"
@@ -107,7 +113,8 @@ PROMO = re.compile(
     r"\b(?:more from|read more|mandatory credit|photo(?:graph)? (?:credit|by|courtesy)|getty|USA today sports|"
     r"US ?PRESSWIRE|image credit|facebook|twitter|instagram|fansided|follow (?:us|me|along)|podcast|"
     r"stay tuned|social media|voice heard|write for|looking for writers|"
-    r"add new talent|join (?:us|our)|contributors?|comments?|newsletter|subscribe|game thread|"
+    r"add new talent|join (?:us|our)|(?:looking for|seeking|become a|recruiting) (?:new )?contributors?|"
+    r"contributors? (?:wanted|needed|to (?:this|our) (?:blog|site))|comments?|newsletter|subscribe|game thread|"
     r"check out|check back|watch online|live ?stream|fubo(?:tv)?|let us know|click here|sign up|"
     r"read our recap here|how to watch|watch live|free trial)\b|"
     r"\b[a-z]{4,}\.[a-z]{3,}\b", re.I)
@@ -120,8 +127,8 @@ TIP_ZONES = {"E": ET, "C": ZoneInfo("America/Chicago"),
 FORWARD = re.compile(
     r"\b(?:will|when|look(?:s|ing)? (?:to|for)|hosts?|visits?|try|set to|aims?|faces?|meets?|travels?|"
     r"takes? on|welcomes?|seeks?|heads? to|plays?|chases?|attempts?|clash|hopes?|against|can|battle|"
-    r"tip|square off|gets? (?:a|the)|awaits?|hoping|with a (?:win|victory)|oppose|matchup|opener|could|"
-    r"out to|in search of|chance|must|season debut|rematch|continue|opponent|begin|are meeting)\b", re.I)
+    r"tip|square off|gets? (?:a|the)|awaits?|hoping|with a (?:win|victory)|oppose|match[ -]?up|opener|could|"
+    r"out to|in search of|chance|must|season debut|rematch|continue|opponent|begins?|next up|up next|are meeting)\b", re.I)
 
 
 def store(raw, meta):
@@ -745,6 +752,10 @@ def local_story(raw, meta, fixtures, before=None):
             continue
         if tag == "h2" and (int(number) > 3 or len(line.split()) < 11):
             continue
+        # Club column receipts number paragraphs after stripping all
+        # contributor mentions, including ones about the rotation.
+        if re.search(r"\bcontributors?\b", line, re.I):
+            continue
         if (len(line.split()) < 7 or publisher.lower() in line.lower() or PROMO.search(line) or PICKS.search(line)
                 or re.fullmatch(r"\s*(?:<[^>]+>\s*)*<a\s.*?</a>(?:\s*</[^>]+>)*\s*", markup, re.S)):
             continue
@@ -757,8 +768,10 @@ def local_story(raw, meta, fixtures, before=None):
     text = "\n".join(paragraphs)
     if pinned and digest(text.encode()) != review["text_sha256"]:
         raise ValueError("Reviewed column text changed")
-    if reviewed_excerpt or advance:
-        # Undated links and previews from the day before tip need a
+    received = stamp(meta["retrieved_at_utc"])
+    signed_lead = bool(fansided and pinned and not advance and meta.get("sitemap") and MARKETS[site] != "NBA")
+    if reviewed_excerpt or advance or signed_lead:
+        # An undated link, early edition or single-club title needs the
         # corroborating entry in the publisher's quarterly sitemap.
         day = published.astimezone(ET).date()
         quarter = f"q{(day.month + 2) // 3}y{day.year}"
@@ -766,11 +779,12 @@ def local_story(raw, meta, fixtures, before=None):
         revision = sitemap_revision(meta, re.escape(source))
         if not revision or revision.astimezone(ET).date() != day or modified < published:
             return
-        if advance and revision != clocks[1][0]:
+        if (advance or signed_lead) and revision != clocks[1][0]:
             return
         modified = max(modified, revision)
-    story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
-                            publisher, url, url, title, text, review, market=MARKETS[site], before=before)
+        received = min(received, stamp(meta["sitemap"]["retrieved_at_utc"]))
+    story = published_story(fixtures, received, published, modified, publisher, url, url, title, text,
+                            review, market=MARKETS[site], before=before, signed_lead=signed_lead)
     if not story:
         return
     if pinned and len(re.findall(r"\(\d{1,2}[-–]\d{1,2}\)", title)) == 2:
@@ -869,9 +883,10 @@ def wordpress_revision(raw, meta, site):
     schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
     graph = {node["@id"]: node for schema in schemas
              for node in json.loads(schema).get("@graph", []) if "@id" in node}
-    item = graph.get(url + ("#richSnippet" if site == LAST_WORD else "#article"))
-    web = graph.get(url + ("#webpage" if site == LAST_WORD else ""))
-    article_type = "Article" if site == HEAT else "NewsArticle"
+    rich = site in (LAST_WORD, BROOKLYN)
+    item = graph.get(url + ("#richSnippet" if rich else "#article"))
+    web = graph.get(url + ("#webpage" if rich else ""))
+    article_type = {HEAT: "Article", BROOKLYN: "BlogPosting"}.get(site, "NewsArticle")
     if (not item or not web or item["@type"] != article_type or web["@type"] != "WebPage"
             or item["mainEntityOfPage"]["@id"] != web["@id"]
             or item["publisher"]["@id"] != site + "#organization" or web["url"] != url):
@@ -1078,6 +1093,57 @@ def analysis_paragraphs(markup):
     return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
 
 
+def reviewed_paragraphs(lines, review, title):
+    """Replay a one-based selection, including any internal omissions."""
+    count, omit = review["paragraphs"], review.get("omit", [])
+    if (type(count) is not int or not 1 <= count <= len(lines) or not isinstance(omit, list)
+            or any(type(i) is not int or not 1 <= i < count for i in omit) or omit != sorted(set(omit))):
+        return
+    text = "\n".join(line for i, line in enumerate(lines[:count], 1) if i not in omit)
+    if (digest(text.encode()) == review["text_sha256"] and not PICKS.search(title + "\n" + text)
+            and not PROMO.search(text) and not re.search(r"\bSpread:", text, re.I)):
+        return text
+
+
+def brooklyn_story(raw, meta, fixtures, before):
+    """Use The Brooklyn Game's signed matchup analysis without embedded tables or contests."""
+    url, review = meta["url"], meta.get("review")
+    revision = wordpress_revision(raw, meta, BROOKLYN)
+    if not revision or not review or review.get("next_day") or "game-streak" in url:
+        return
+    page, item, published, modified, received = revision
+    author = item["author"]
+    title = html.unescape(item["headline"]).removesuffix(" – The Brooklyn Game")
+    # The search title can differ from the displayed headline. Check the
+    # latter against the separately signed Parse.ly edition of this post.
+    editions = re.findall(r'<script[^>]*class="wp-parsely-metadata"[^>]*>(.*?)</script>', page, re.S)
+    if len(editions) != 1:
+        return
+    edition = json.loads(editions[0])
+    headings = re.findall(r'<h1 class="article-title">(.*?)</h1>', page, re.S)
+    if (not author["name"] or not author["@id"].startswith(BROOKLYN + "author/")
+            or f'href="{author["@id"]}" title="Posts by {author["name"]}"' not in page
+            or edition["@type"] != "NewsArticle" or edition["url"].replace("http://", "https://", 1) != url
+            or edition["creator"] != [author["name"]] or "Nets" not in item["articleSection"]
+            or stamp(edition["datePublished"]) != published or stamp(edition["dateModified"]) != modified
+            or [html.unescape(h) for h in headings] != [html.unescape(edition["headline"])]):
+        return
+    body, end, _ = page.partition('<div class="article-content">')[2].partition('</div><!-- .article-content -->')
+    if not end:
+        return
+    body = re.sub(r"<(table|figure|script|blockquote)\b.*?</\1>", "", body, flags=re.I | re.S)
+    body = re.sub(r"\[youtube https?://[^\]]+\]", "", body)
+    lines = [line for line in analysis_paragraphs(body) if line]
+    if author["name"] == "The Brooklyn Game":
+        if not lines or not re.fullmatch(r"BY [A-Z.'-]+(?: [A-Z.'-]+)+", lines[0]):
+            return
+        lines = lines[1:]
+    text = reviewed_paragraphs(lines, review, title)
+    if text:
+        return published_story(fixtures, received, published, modified, "The Brooklyn Game", url, url,
+                               title, text, review, market="BKN", before=before)
+
+
 def on_si_story(raw, meta, fixtures, before):
     """Replay the signed preview from the club's On SI quarterly sitemap."""
     url, page, review = meta["url"], raw.decode(), meta.get("review")
@@ -1101,7 +1167,9 @@ def on_si_story(raw, meta, fixtures, before):
         return
     published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
     listed = sitemap_revision(meta, re.escape(site) + r"articles-sitemap\.xml\?quarter_year=q[1-4]y20\d\d")
-    if (modified != listed
+    # Some sitemap entries trail both identical page clocks by one second.
+    # Keep the later instant, even when that second crosses the cutoff.
+    if (listed not in (modified, modified + timedelta(seconds=1))
             or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page
             or f'<meta property="article:modified_time" content="{item["dateModified"]}"' not in page):
         return
@@ -1113,20 +1181,47 @@ def on_si_story(raw, meta, fixtures, before):
         block = re.split(r"<br\s*/?>\s*(?:<strong>)?(?:Spread|Odds|Line):", block, maxsplit=1, flags=re.I)[0]
         if line := " ".join(strip_html(block).split()):
             lines.append(line)
-    # The review numbers visible paragraphs and headings from one. A tweet
-    # or a promo can interrupt a preview between two useful paragraphs.
-    count, omit = review["paragraphs"], review.get("omit", [])
-    if (type(count) is not int or not 1 <= count <= len(lines) or not isinstance(omit, list)
-            or any(type(i) is not int or not 1 <= i < count for i in omit) or omit != sorted(set(omit))):
-        return
-    text = "\n".join(line for i, line in enumerate(lines[:count], 1) if i not in omit)
     title = html.unescape(item["headline"])
-    if (digest(text.encode()) != review["text_sha256"]
-            or PICKS.search(title + "\n" + text) or PROMO.search(text) or re.search(r"\bSpread:", text, re.I)):
+    text = reviewed_paragraphs(lines, review, title)
+    if not text:
         return
     received = min(stamp(m["retrieved_at_utc"]) for m in (meta["sitemap"], meta))
-    return published_story(fixtures, received, published, modified, "On SI", url, url, title, text,
+    return published_story(fixtures, received, published, listed, "On SI", url, url, title, text,
                            review, market=team, before=before)
+
+
+def essentially_story(raw, meta, fixtures, before):
+    """Match signed NBA coverage to the monthly sitemap and the original article text."""
+    url, page, review = meta["url"], raw.decode(), meta.get("review")
+    if (not review or review.get("next_day") or meta["resolved_url"] != url
+            or not re.fullmatch(re.escape(ESSENTIALLY) + r"nba-[\w-]+/", url)
+            or f'<link rel="canonical" href="{url}"' not in page or page.count("<article ") != 1):
+        return
+    schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    graph = {v["@id"]: v for schema in schemas for v in json.loads(schema).get("@graph", []) if "@id" in v}
+    item = graph.get(url + "#article")
+    if (not item or item["@type"] != "NewsArticle" or "NBA" not in item["articleSection"]
+            or item["mainEntityOfPage"]["@id"] != url or item["publisher"]["@id"] != ESSENTIALLY + "#organization"):
+        return
+    author = graph.get(item["author"]["@id"])
+    published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+    sitemap = ESSENTIALLY + f"sitemap-pt-post-{published:%Y-%m}.xml"
+    if (not author or author["@type"] != "Person" or not author["name"] or author["name"] != item["author"]["name"]
+            or not author["url"].startswith(ESSENTIALLY + "author/")
+            or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page
+            or sitemap_revision(meta, re.escape(sitemap)) != modified):
+        return
+    title = " ".join(html.unescape(item["headline"]).split())
+    # Ignore injected ads, polls and comments even if they are inside the article.
+    original = " ".join(re.sub(r"\s*\[https?://[^\]]+\]", "", item["articleBody"]).split())
+    body = page.partition("<article ")[2].partition("</article>")[0]
+    lines = [s for s in analysis_paragraphs(body) if s and s in original]
+    text = reviewed_paragraphs(lines, review, title)
+    if not text or not re.search(r"\b(?:tonight|today)\b", text, re.I):
+        return
+    received = min(stamp(m["retrieved_at_utc"]) for m in (meta["sitemap"], meta))
+    return published_story(fixtures, received, published, modified, "EssentiallySports", url, url, title, text,
+                           review, market="NBA", before=before)
 
 
 def last_word_story(raw, meta, fixtures, before):
@@ -1622,7 +1717,7 @@ def printed_tip_matches(game, lead):
 
 
 def published_story(fixtures, received, published, modified, publisher, url, article_id, title, text,
-                    review=None, *, market=None, before=None):
+                    review=None, *, market=None, before=None, signed_lead=False):
     """A later revision cannot move an article forward to a different game."""
     if not published <= modified <= received:
         return
@@ -1650,12 +1745,16 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         # A signed team column can name just one club in the headline.
         # Require both in the reviewed passage and a dated fixture, or a
         # same-day "Game Preview: <opponent>" on the team's own channel.
-        if (publisher == "On SI" and review and strength == 1 and not listing
+        if ((publisher == "On SI" or signed_lead) and review and strength == 1 and not listing
                 and not re.search(r"\b(?:vs|versus|against|at|hosts?|visits?|faces?|plays?)\b| @ ", title, re.I)):
             passage = review["passage"]
+            if signed_lead and (passage not in " ".join(lead[:1100].split())
+                                or re.search(r"(?<=[.!?])\s+", passage)):
+                continue
             if team_mentions(game, passage) == 2 and (
                     fixture_sentence(game, market, passage, not advance)
-                    or not advance and title.startswith("Game Preview: ") and mentions_opponent(game, market, title)):
+                    or publisher == "On SI" and not advance and title.startswith("Game Preview: ")
+                    and mentions_opponent(game, market, title)):
                 strength = 2
         if (listing or market or publisher == "FOX Sports") and strength != 2:
             continue
@@ -1728,6 +1827,138 @@ def preview_receipt(raw, meta):
     if meta.get("replay_url"):
         return archive_time(meta["url"], raw, meta), "archive"
     return stamp(meta["retrieved_at_utc"]), "captured"
+
+
+def news_article(page, meta, canonical, publisher):
+    """Verify the identity of a single NewsArticle at its publisher."""
+    schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    if meta["resolved_url"] != meta["url"] or len(schemas) != 1:
+        return
+    story = json.loads(schemas[0])
+    if (story["@type"] == "NewsArticle" and story["publisher"]["name"] == publisher
+            and story["url"] == canonical == story["mainEntityOfPage"]["@id"]
+            and f'<link rel="canonical" href="{canonical}"' in page):
+        return story
+
+
+def nbf_story(raw, meta, fixtures):
+    """Match an NBF News preview on The Nigerian Voice to the issue and fixture."""
+    url, page = meta["url"], raw.decode()
+    # The publisher uses /music/ in the canonical metadata even on its
+    # Sports News pages. Both the article number and slug must be identical.
+    canonical = url.replace("/sports/", "/music/")
+    story = news_article(page, meta, canonical, "The Nigerian Voice")
+    if (not story or not re.fullmatch(re.escape(NIGERIAN_VOICE) + r"\d+/[\w-]+\.html", url)
+            or story["author"]["name"] != "NBF News"
+            or '<span class="author"><b>By </b> NBF News</span>' not in page or "View all posts in Sports News" not in page):
+        return
+    published = datetime.fromisoformat(story["datePublished"])
+    title = html.unescape(story["headline"])
+    if (not published.tzinfo or f'<span class="date1">{published:%B} {published.day}, {published.year}</span>' not in page
+            or [html.unescape(v) for v in re.findall(r"<h1>([^<]+)</h1>", page)] != [title]):
+        return
+    body, end, _ = page.partition('<div id="bodytext">')[2].partition("</div>")
+    lines = [" ".join(s.split()) for s in strip_html(body).splitlines() if s.strip()]
+    if not end or not lines or not " ".join(lines).startswith(story["description"]):
+        return
+    # A photo caption precedes the first paragraph.
+    text = "\n".join(lines[1:] if len(lines[0].split()) <= 3 else lines)
+    if PICKS.search(text) or PROMO.search(text):
+        return
+    match = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published.astimezone(UTC),
+                            stamp(story["dateModified"]), "NBF News", url, url, title, text)
+    if (match and team_mentions(match[0], title) == 2
+            and match[0]["game_date_et"] == published.astimezone(ET).date().isoformat()):
+        return match
+
+
+def nbc_story(raw, meta, fixtures, before):
+    """Keep the signed, reviewed NBC Sports paragraphs about this game."""
+    url, page, review = meta["url"], raw.decode(), meta.get("review")
+    item = news_article(page, meta, url, "NBC Sports")
+    if (not item or not review or not re.fullmatch(re.escape(NBC) + r"[\w-]+", url)
+            or len(item["author"]) != 1):
+        return
+    author = item["author"][0]
+    title = html.unescape(item["headline"])
+    if (not author["name"] or not author["url"].startswith("https://www.nbcsports.com/author/")
+            or f'href="{author["url"]}">{author["name"]}</a>' not in page
+            or [html.unescape(s) for s in re.findall(r'<h1 class="Page-headline">([^<]+)</h1>', page)] != [title]):
+        return
+    published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+    sitemap = f"https://www.nbcsports.com/sitemap-{published.astimezone(ET):%Y%m}.xml"
+    if (published > modified or sitemap_revision(meta, re.escape(sitemap)) != modified
+            or f'property="article:published_time" content="{published:%Y-%m-%dT%H:%M:%S}"' not in page
+            or f'property="article:modified_time" content="{modified:%Y-%m-%dT%H:%M:%S}"' not in page):
+        return
+    # Some migrated posts use the Eastern wall clock as UTC, including
+    # recaps stamped before tipoff. Use the later interpretation.
+    available = modified.replace(tzinfo=ET, fold=1).astimezone(UTC)
+    body, end, _ = page.partition('<div class="RichTextArticleBody RichTextBody">')[2].partition(
+        '<div class="ArticlePage-branding">')
+    paragraphs = [s for s in analysis_paragraphs(body) if s]
+    publisher = "NBC Sports"
+    if paragraphs and paragraphs[-1] == "--Field Level Media":
+        publisher = "Field Level Media"
+        paragraphs.pop()
+    text = reviewed_paragraphs(paragraphs, review, title)
+    if not end or not text:
+        return
+    match = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, available,
+                            publisher, url, url, title, text, review)
+    if match:
+        game, _ = match
+        day = date.fromisoformat(game["game_date_et"])
+        passage = review["passage"]
+        weekday = day.strftime("%A")
+        # An injury headline may list just one team. Verify both
+        # nicknames in the article as well as the dated matchup.
+        names = team_mentions(game, title)
+        if names == 1 and weekday in title and passage in text[:1100] and all(
+                re.search(rf"\b{re.escape(game[s + '_team'].split()[-1])}\b", text) for s in SIDES):
+            names = 2
+        if (names == team_mentions(game, passage) == 2 and weekday in passage
+                and printed_tip_matches(game, text) is not False):
+            return match
+
+
+def archived_fox_story(raw, meta, fixtures):
+    """Read the AP byline and story from the captured edition of an old FOX page."""
+    url = meta["url"]
+    match = FOX_ARCHIVE.fullmatch(url)
+    if not match or not (meta.get("replay_url") or meta.get("warc_url")):
+        return
+    captured, evidence = preview_receipt(raw, meta)
+    page = raw.decode()
+    canonical = url.partition("?")[0].replace(":80/", "/")
+    titles = re.findall(r'<h1 class="story-headline[^"]*">([^<]+ Preview)</h1>', page)
+    authors = re.findall(r'<span class="byline-name[^"]*">([^<]+)</span>', page)
+    times = re.findall(r'<time class="byline-timestamp">(.*?)</time>', page, re.S)
+    if (f'<link rel="canonical" href="{canonical}"' not in page or len(titles) != 1
+            or [name.strip() for name in authors] != ["AP"] or len(times) != 1
+            or captured > stamp(meta["retrieved_at_utc"])):
+        return
+    title = html.unescape(titles[0])
+    clock = re.fullmatch(r"([A-Z][a-z]{2} \d{1,2}, \d{4} at \d{1,2}:\d{2}[ap]) ET", strip_html(times[0]).strip())
+    if not clock or title.lower().replace(" ", "-") != match[1] + "-preview":
+        return
+    posted = datetime.strptime(clock[1] + "m", "%b %d, %Y at %I:%M%p").replace(tzinfo=ET, fold=1)
+    # For evening articles the page's analytics date can be in UTC.
+    dates = re.findall(r'"publish_date":\s*"([^"]+)"', page)
+    if (posted.strftime("%m%d%y") != match[2] or len(dates) != 1
+            or dates[0] not in (posted.strftime("%m/%d/%Y"), posted.astimezone(UTC).strftime("%m/%d/%Y"))):
+        return
+    # The adjacent sidebar and ticker contain live scores for other games.
+    body, end, _ = page.partition('class="flex-article-content content-body story-body">')[2].partition(
+        '<div class="parsys parbase esi inlineParsys articleInline">')
+    text = "\n".join(s for s in analysis_paragraphs(body) if s)
+    if not end or PICKS.search(text) or PROMO.search(text):
+        return
+    result = published_story(fixtures, captured, posted.astimezone(UTC), captured,
+                             "Associated Press", url, url, title, text)
+    if result and team_mentions(result[0], title) == 2:
+        game, row = result
+        return game, dict(row, evidence=evidence)
 
 
 def stats_preview(raw, meta, fixtures):
@@ -1860,7 +2091,8 @@ def league_story(raw, meta, codes):
 
 def preview_rows(games, config, syndicated=()):
     columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
-               HEAVY: heavy_story, ON_SI: on_si_story}
+               HEAVY: heavy_story, ON_SI: on_si_story, ESSENTIALLY: essentially_story, BROOKLYN: brooklyn_story,
+               NBC: nbc_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)
     for g in games:
@@ -1882,8 +2114,12 @@ def preview_rows(games, config, syndicated=()):
             matches = (wire_game(item, received, fixtures, reviews.get(str(item["id"]))) for item in json.loads(raw))
         elif meta["url"].startswith(tuple(FOX_SECTIONS)):
             matches = [fox_story(raw, meta, fixtures, before)]
+        elif FOX_ARCHIVE.fullmatch(meta["url"]):
+            matches = [archived_fox_story(raw, meta, fixtures)]
         elif meta["url"].startswith(GAZETTE):
             matches = [gazette_story(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(NIGERIAN_VOICE):
+            matches = [nbf_story(raw, meta, fixtures)]
         elif STATS_GAME.fullmatch(meta["url"]):
             matches = [stats_preview(raw, meta, fixtures)]
         elif meta["url"].startswith((FUBO, IHEART)):
@@ -1900,8 +2136,9 @@ def preview_rows(games, config, syndicated=()):
             kind = "commercial_excerpt" if meta["url"].startswith(MADDUX) else "independent"
             matches = wordpress_articles(raw, meta, fixtures, before)
         elif extract := next((fn for site, fn in columns.items() if meta["url"].startswith(site)), None):
-            kind = "independent"
-            matches = [extract(raw, meta, fixtures, before)]
+            article = extract(raw, meta, fixtures, before)
+            kind = "wire" if article and article[1]["publisher"] == "Field Level Media" else "independent"
+            matches = [article]
         elif LOCAL.fullmatch(meta["url"]):
             kind = "independent"
             matches = [local_story(raw, meta, fixtures, before)]

@@ -1500,6 +1500,69 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(parse(dateModified="2024-12-17T23:05:00Z"))
             self.assertIsNone(parse(mainEntityOfPage={"@id": url}))
 
+    def test_brooklyn_game_requires_a_signed_edition_and_ignores_tables(self):
+        site = previews.BROOKLYN
+        url, posted = site + "nets-host-celtics/", "2024-12-17T18:00:00Z"
+        fixture = dict(self.game, game_id="nets", home_abbr="BKN", home_team="Brooklyn Nets")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, fixture)]}
+        lead = "The Brooklyn Nets will host the Boston Celtics tonight."
+        web = {"@id": url + "#webpage", "@type": "WebPage", "url": url, "datePublished": posted}
+        item = {"@type": "BlogPosting", "@id": url + "#richSnippet", "datePublished": posted,
+                "mainEntityOfPage": {"@id": web["@id"]}, "publisher": {"@id": site + "#organization"},
+                "author": {"@id": site + "author/writer/", "name": "Writer"},
+                "articleSection": "Nets", "headline": "Nets host Celtics &ndash; The Brooklyn Game"}
+        edition = {"@type": "NewsArticle", "url": url, "creator": ["Writer"], "headline": "A trip to Brooklyn",
+                   "datePublished": posted, "dateModified": posted}
+        page = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                '<script type="application/ld+json">' + json.dumps({"@graph": [web, item]}) + '</script>'
+                f'<script type="application/ld+json" class="wp-parsely-metadata">{json.dumps(edition)}</script>'
+                f'<a href="{site}author/writer/" title="Posts by Writer">Writer</a>'
+                '<h1 class="article-title">A trip to Brooklyn</h1><div class="article-content">'
+                f'<table><tr><td><p>Widget</p></td></tr></table><p>{lead}</p></div><!-- .article-content -->')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            def parse(body, updated=posted):
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
+                            sitemap=self.sitemap_receipt(url, site + "post-sitemap34.xml", updated),
+                            review=dict(game_id="nets", paragraphs=1, passage=lead, text_sha256=previews.digest(lead.encode())))
+                return previews.brooklyn_story(body.encode(), meta, fixtures, {})
+
+            self.assertEqual(parse(page)[1]["text"], lead)
+            self.assertIsNone(parse(page.replace("Posts by Writer", "Posts by Guest")))
+            self.assertIsNone(parse(page.replace("A trip to Brooklyn</h1>", "A different story</h1>")))
+            self.assertIsNone(parse(page, "2024-12-17T18:01:00Z"))
+
+    def test_injury_column_matches_original_paragraphs_and_monthly_sitemap(self):
+        site = previews.ESSENTIALLY
+        url, posted = site + "nba-news-celtics-at-knicks/", "2024-12-17T15:00:00Z"
+        lead = "The Knicks will host the Boston Celtics tonight without their starting guard."
+        person = {"@id": site + "#writer", "@type": "Person", "url": site + "author/writer/", "name": "Writer"}
+        item = {"@id": url + "#article", "@type": "NewsArticle", "headline": "Knicks host Celtics",
+                "publisher": {"@id": site + "#organization"}, "mainEntityOfPage": {"@id": url},
+                "author": {"@id": person["@id"], "name": "Writer"}, "articleSection": ["NBA"],
+                "articleBody": lead, "datePublished": posted, "dateModified": posted}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            def parse(updated=posted, **changes):
+                graph = json.dumps({"@graph": [dict(item, **changes), person]})
+                body = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                        f'<script type="application/ld+json">{graph}</script>'
+                        f'<article class="body"><p>Live update</p><p>{lead}</p></article>')
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
+                            sitemap=self.sitemap_receipt(url, site + "sitemap-pt-post-2024-12.xml", updated),
+                            review=dict(game_id="first", paragraphs=1, passage=lead, text_sha256=previews.digest(lead.encode())))
+                return previews.essentially_story(body.encode(), meta, self.fixtures, {})
+
+            self.assertEqual(parse()[1]["text"], lead)
+            self.assertIsNone(parse(articleBody="Unrelated copy"))
+            self.assertIsNone(parse(author={"@id": site + "#unknown"}))
+            self.assertIsNone(parse("2024-12-17T15:01:00Z"))
+            late = "2024-12-17T23:01:00Z"
+            self.assertIsNone(parse(late, dateModified=late))
+
+    def test_contributors_in_a_rotation_are_distinct_from_recruitment(self):
+        self.assertIsNone(previews.PROMO.search("The Bulls will rely on their young contributors."))
+        for text in ("Seeking new contributors", "Contributors wanted", "Become a contributor"):
+            self.assertRegex(text, previews.PROMO)
+
     def test_on_si_verifies_the_visible_preview_with_its_team_sitemap(self):
         site = previews.ON_SI + "knicks/onsi/"
         url = site + "news/knicks-host-boston"
@@ -1525,6 +1588,10 @@ class MatchupPreviewTests(unittest.TestCase):
 
             match, row = parse()
             self.assertEqual((match, row["text"], row["available_utc"]), (self.game, text, stamp(posted)))
+            extra = "2024-12-17T20:04:01Z"
+            self.assertEqual(parse(clock=extra)[1]["available_utc"], stamp(extra))
+            self.assertIsNone(parse(clock="2024-12-17T20:04:02Z"))
+            self.assertIsNone(parse(clock="2024-12-17T23:00:01Z", updated="2024-12-17T23:00:00Z"))
             self.assertIsNone(parse(clock="2024-12-17T20:14:00Z"))
             self.assertIsNone(parse(clock="2024-12-17T23:04:00Z", updated="2024-12-17T23:04:00Z"))
             self.assertIsNone(parse(mainEntityOfPage={"@id": url + "-elsewhere"}))
@@ -2058,6 +2125,24 @@ class MatchupPreviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "column text changed"):
             previews.local_story(raw.replace(b"knee", b"foot"), saved, self.fixtures)
 
+    def test_single_club_title_requires_one_dated_matchup_sentence_and_sitemap(self):
+        raw, meta = self.local_page(headline="Knicks prepare for home opener")
+        text = self.lead + "\n" + ("Both teams will rely on scoring in the paint. " * 30).strip()
+        review = dict(game_id="first", passage=self.lead, text_sha256=previews.digest(text.encode()))
+        meta["review"] = review
+        self.assertIsNone(previews.local_story(raw, meta, self.fixtures))
+        link = "https://dailyknicks.com/articles-sitemap.xml?quarter_year=q4y2024"
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            meta["sitemap"] = self.sitemap_receipt(meta["url"], link, "2024-12-17T18:10:00Z")
+            self.assertEqual(previews.local_story(raw, meta, self.fixtures)[0], self.game)
+            for lead in ("The New York Knicks will host the Boston Celtics very soon.",
+                         "The New York Knicks are waiting. The Boston Celtics will play tonight."):
+                changed = raw.replace(self.lead.encode(), lead.encode())
+                pin = dict(review, passage=lead, text_sha256=previews.digest(text.replace(self.lead, lead).encode()))
+                self.assertIsNone(previews.local_story(changed, dict(meta, review=pin), self.fixtures))
+            meta["sitemap"] = self.sitemap_receipt(meta["url"], link, "2024-12-17T18:11:00Z")
+            self.assertIsNone(previews.local_story(raw, meta, self.fixtures))
+
     def test_unlabeled_column_requires_a_reviewed_fixture_in_a_dated_article(self):
         title = "Knicks vs. Celtics: The battle in the paint"
         raw, meta = self.local_page(headline=title)
@@ -2416,6 +2501,100 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(read(state | change, story))
         self.assertIsNone(read(state, dict(story, storyType="recap")))
         self.assertIsNone(read(state, story, dict(meta, url=url.replace("bos", "phi"))))
+
+    def test_matchup_spelling_still_requires_opponent_and_date_in_one_sentence(self):
+        for term in ("matchup", "match-up", "match up"):
+            phrase = f"The Celtics and Knicks {term} on Tuesday."
+            self.assertTrue(articles.fixture_sentence(self.game, "BOS", phrase, True))
+            for changes in (("Tuesday", "Thursday"), ("Knicks", "Raptors"), (" on", ". Next on")):
+                self.assertFalse(articles.fixture_sentence(self.game, "BOS", phrase.replace(*changes), True))
+
+    def test_nbc_column_checks_migrated_clock_and_preserves_wire_credit(self):
+        url = previews.NBC + "knicks-host-celtics"
+        link = "https://www.nbcsports.com/sitemap-202412.xml"
+        author = dict(name="A. Writer", url="https://www.nbcsports.com/author/a-writer")
+        title = "Knicks host Celtics"
+        review = dict(game_id="first", paragraphs=1, passage=self.lead, text_sha256=previews.digest(self.lead.encode()))
+
+        def parse(updated="2024-12-17T17:59:59", revision=None, footer="", **changes):
+            item = {"@type": "NewsArticle", "url": url, "mainEntityOfPage": {"@id": url},
+                    "publisher": {"name": "NBC Sports"}, "author": [author], "headline": title,
+                    "datePublished": "2024-12-17T14:00:00Z", "dateModified": updated + "Z"}
+            page = (f'<link rel="canonical" href="{url}"><h1 class="Page-headline">{title}</h1>'
+                    f'<a href="{author["url"]}">{author["name"]}</a>'
+                    '<meta property="article:published_time" content="2024-12-17T14:00:00">'
+                    f'<meta property="article:modified_time" content="{updated}">'
+                    f'<script type="application/ld+json">{json.dumps(item | changes)}</script>'
+                    f'<div class="RichTextArticleBody RichTextBody"><p>{self.lead}</p>{footer}</div>'
+                    '<div class="ArticlePage-branding"><p>Latest scores</p></div>')
+            meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
+                        sitemap=self.sitemap_receipt(url, link, revision or updated + "Z"), review=review)
+            return previews.nbc_story(page.encode(), meta, self.fixtures, {})
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            self.assertEqual(parse()[1]["available_utc"], stamp("2024-12-17T22:59:59Z"))
+            self.assertEqual(parse()[1]["publisher"], "NBC Sports")
+            _, row = parse(footer="<p>--Field Level Media</p>")
+            self.assertEqual(row["publisher"], "Field Level Media")
+            self.assertEqual(row["text"], self.lead)
+            self.assertIsNone(parse(updated="2024-12-17T18:00:01"))
+            self.assertIsNone(parse(revision="2024-12-17T17:59:58Z"))
+            self.assertIsNone(parse(author=[dict(author, name="Someone else")]))
+
+    def test_nbf_issue_must_match_the_fixture_and_the_credited_article(self):
+        url = previews.NIGERIAN_VOICE + "123/celtics-at-knicks.html"
+        link = url.replace("/sports/", "/music/")
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        title = "Celtics at Knicks"
+        story = {"@type": "NewsArticle", "url": link, "mainEntityOfPage": {"@id": link},
+                 "author": {"name": "NBF News"}, "publisher": {"name": "The Nigerian Voice"},
+                 "headline": title, "description": "Boston " + self.lead,
+                 "datePublished": "2024-12-17T13:30:00+01:00", "dateModified": "2024-12-17T13:30:00+01:00"}
+
+        def parse(**changes):
+            page = (f'<link rel="canonical" href="{link}"><h1>{title}</h1>'
+                    '<span class="author"><b>By </b> NBF News</span><span class="date1">December 17, 2024</span>'
+                    '<a title="View all posts in Sports News"></a>'
+                    f'<script type="application/ld+json">{json.dumps(story | changes)}</script>'
+                    f'<div id="bodytext"><p>Boston<br>{self.lead}</p></div><p>New headlines</p>')
+            return previews.nbf_story(page.encode(), meta, self.fixtures)
+
+        self.assertEqual(parse()[1]["text"], self.lead)
+        for change in (dict(url=link.replace("123", "124")), dict(author={"name": "Uncredited"}),
+                       dict(description="A different article"), dict(datePublished="2024-12-16T16:00:00Z"),
+                       dict(dateModified="2024-12-17T23:00:01Z")):
+            self.assertIsNone(parse(**change))
+
+    def test_archived_fox_preview_checks_ap_byline_and_capture_and_excludes_ticker(self):
+        canonical = "http://www.foxsports.com/nba/story/celtics-knicks-preview-121724"
+        url = canonical + "?cmpid=feed:-sports-WIS-SportsData-NBA"
+        page = (f'<link rel="canonical" href="{canonical}"><h1 class="story-headline">Celtics-Knicks Preview</h1>'
+                '<span class="byline-name antenna-bold">AP </span>'
+                '<time class="byline-timestamp">Dec 17, 2024 at 10:23a ET</time>"publish_date":"12/17/2024"'
+                '<p>Score ticker</p><div class="flex-article-content content-body story-body">'
+                f'<p>{self.lead}</p><div class="parsys parbase esi inlineParsys articleInline"><p>Current news</p>')
+
+        def parse(markup=page, hour=16, **changes):
+            raw = markup.encode()
+            meta = dict(url=url, replay_url=f"https://web.archive.org/web/20241217{hour}0001id_/" + url,
+                        retrieved_at_utc=self.received.isoformat(), memento_datetime=f"Tue, 17 Dec 2024 {hour}:00:01 GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.archived_fox_story(raw, meta | changes, self.fixtures)
+
+        match, row = parse()
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T16:00:01Z"))
+        self.assertEqual(row["published_utc"], stamp("2024-12-17T15:23:00Z"))
+        self.assertEqual(row["text"], self.lead)
+        self.assertEqual(row["evidence"], "archive")
+        for change in (("AP ", "FOX "), ("articleInline", "other"), ("121724", "121624"),
+                       ("12/17/2024", "12/18/2024"), ("Celtics-Knicks", "Celtics-Hawks")):
+            self.assertIsNone(parse(page.replace(*change)))
+        self.assertIsNone(parse(hour=15))
+        self.assertIsNone(parse(hour=23))
+        self.assertIsNone(parse(replay_url=None))
+        with self.assertRaises(ValueError):
+            parse(cdx_digest="different bytes")
 
     def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
         url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"
