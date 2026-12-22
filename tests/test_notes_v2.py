@@ -1900,6 +1900,37 @@ class MatchupPreviewTests(unittest.TestCase):
                           "I think it adds up to an easy Boston win.", "Take Boston and the over."):
                 self.assertIsNone(parse(extra=extra))
 
+    def test_gms_requires_dated_tip_and_revision_and_keeps_only_basketball(self):
+        url = previews.GMS + "celtics-knicks-preview/"
+        posted = "2024-12-17T14:00:00Z"
+        headline = "Boston Celtics at New York Knicks Odds"
+        item = {"@id": url + "#article", "@type": "Article", "datePublished": posted, "headline": headline,
+                "mainEntityOfPage": {"@id": url}, "publisher": {"@id": previews.GMS + "#organization"},
+                "author": {"name": "GMS Previews"}}
+        web = {"@id": url, "@type": "WebPage", "url": url, "datePublished": posted}
+        body, review = self.scouting_passages(1)
+        page = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                '<script type="application/ld+json">' + json.dumps({"@graph": [web, item]}) + '</script>'
+                f'<meta name="author" content="GMS Previews"><h1>{headline}</h1>'
+                '<time class="updated-date" datetime="2024-12-17T22:57:00Z"></time>'
+                '<div class="entry-content rbct clearfix is-highlight-shares">'
+                '<p>Celtics (0-0) visit Knicks (0-0) at 7 p.m. ET on Tuesday, December 17, 2024.</p>'
+                + body + '<div class="entry-bottom"><p>Odds and picks</p>')
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)), \
+                patch.object(previews, "ROOT", Path(folder)):
+            xml = self.sitemap_receipt(url, previews.GMS + "post-sitemap5.xml", posted)
+            meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
+                        sitemap=xml, review=review, sha256=previews.digest(page.encode()))
+            previews.store(page.encode(), meta)
+            row, = previews.preview_rows([self.game], CONFIG)
+            self.assertEqual(row["preview_kind"], "commercial_excerpt")
+            self.assertEqual(row["available_utc"], stamp("2024-12-17T22:57:00Z"))
+            self.assertNotRegex(row["text"] + row["title"], r"Odds|picks")
+            for old, new in (("Tuesday,", "Wednesday,"), ("December 17", "December 18"), ("7 p.m.", "7:30 p.m."),
+                             ("(0-0)", "(1-0)"), ("22:57", "23:01"), ("GMS Previews", "Other")):
+                raw = page.replace(old, new).encode()
+                self.assertIsNone(previews.gms_preview(raw, meta, self.fixtures, notes.records_before([self.game])))
+
     def test_market_headings_stop_the_extract_even_if_a_later_paragraph_has_no_odds(self):
         lines = ["Menu", "Mail", "Title", "Story Lines", "The teams meet tonight."]
         for label in ("Picks and Betting Predictions", "Betting Trends", "Who will win tonight?"):
@@ -2727,6 +2758,46 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertTrue(match(washington, "BOS", title, lead, ""))
         self.assertIsNone(match(washington, "BOS", title, lead.replace("Tuesday", "Wednesday"), ""))
         self.assertIsNone(match(self.game, "BOS", title, self.lead, ""))
+
+    def test_memphis_column_requires_signed_game_day_post_and_central_tip(self):
+        fixture = dict(self.game, home_abbr="MEM", home_team="Memphis Grizzlies")
+        posted = stamp("2024-12-17T19:30:00Z")
+        page = (f'<span class="author vcard"><a href="{previews.MEMPHIS}author/writer/" rel="author">Writer</a>'
+                '<h1 class="entry-title post-title">Grizzlies Preview</h1>'
+                '<time class="entry-date published updated" datetime="2024-12-17T13:30:00-06:00">').encode()
+        lead = "The Grizzlies will host the Celtics tonight."
+
+        def parse(opener=lead, tip="6 pm", source=page, when=posted, categories=(22,)):
+            last = "Tipoff is at " + tip + "."
+            item = dict(title={"rendered": "Grizzlies Preview"}, categories=categories,
+                        content={"rendered": f"<p>{opener} An old injury update.</p><p>{last}</p>"})
+            review = dict(game_id="first", paragraphs=3, omit=[2],
+                          text_sha256=previews.digest((opener + "\n" + last).encode()))
+            return previews.memphis_preview(source, item, review, fixture, when)
+
+        self.assertEqual(parse(), lead + "\nTipoff is at 6 pm.")
+        self.assertIsNone(parse(lead.replace("Celtics", "Knicks")))
+        self.assertIsNone(parse(tip="7 pm"))
+        self.assertIsNone(parse(source=page.replace(b"vcard", b"unrelated")))
+        self.assertIsNone(parse(when=self.received))
+        self.assertIsNone(parse(categories=[5]))
+
+    def test_nbc_brief_requires_impact_and_replacement_or_two_teams_with_updates(self):
+        lead = self.lead + " " + "Both teams are coming off wins. " * 25
+        row = dict(publisher="NBC Sports", url=previews.NBC + "lineups")
+        injured = ("The starter is out and a reserve will start for him. "
+                   "The starter is averaging 16 points and 6 rebounds per game.")
+        lineup = ("The Knicks' guard will return to the lineup after a knee injury.\n"
+                  "The Celtics listed both starting guards as out for the game.")
+
+        def substantial(brief):
+            return previews.substantial_preview(self.game, dict(row, text=lead + "\n" + brief))
+
+        self.assertTrue(substantial(injured))
+        self.assertFalse(substantial(injured.replace("will start for", "may replace")))
+        self.assertTrue(substantial(lineup))
+        self.assertFalse(substantial(lineup.replace("Celtics", "Knicks")))
+        self.assertFalse(substantial(lineup.replace("knee injury", "rest day")))
 
     def test_nbc_column_checks_migrated_clock_and_preserves_wire_credit(self):
         url = previews.NBC + "knicks-host-celtics"
