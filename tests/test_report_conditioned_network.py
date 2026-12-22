@@ -15,7 +15,26 @@ from experiment_dashboard import GROUPS, pilot_panel, scorecard
 from run_experiment import (injury_difference, injury_features, net_rating_prior,
                             previous_season_adjustment, score)
 from run_gradient_boosting import FEATURE_NAMES
-from train_report_conditioned_network import Forecaster, fine_tune_reports, injury_coefficients
+from train_report_conditioned_network import Forecaster, combine_forecasts, fine_tune_reports, injury_coefficients
+
+
+class LateFusionTest(unittest.TestCase):
+    def test_evaluation_is_row_local_and_stats_only_control_is_blind_to_text(self):
+        inputs = np.array([.2, .4, .4, .8, .5, .7]), np.array([-1., 1., -2., 3., -4., 2.]), [0, 1, 0, 1, 0, 1]
+        rng = torch.get_rng_state()
+        full = combine_forecasts(*inputs, [.4, .4, .6], [-2., 2., 1.])
+        single = combine_forecasts(*inputs, [.4], [-2.])
+        self.assertTrue(torch.equal(rng, torch.get_rng_state()))
+        for name, values in full.items():
+            self.assertTrue(((0 < values) & (values < 1)).all())
+            self.assertAlmostEqual(values[0], single[name][0], places=6)
+        self.assertEqual(full["stats_only"][0], full["stats_only"][1])
+        self.assertGreater(full["combined"][1], full["combined"][0])
+
+    def test_refuses_missing_forecasts_and_misaligned_training_rows(self):
+        for args in [([.5], [1], [0, 1]), ([.5, .5], [0, np.nan], [1, 0]), ([.2, 2], [1, 2], [1, 0])]:
+            with self.assertRaises(ValueError):
+                combine_forecasts(*args, [.5], [1])
 
 
 class AvailabilityTest(unittest.TestCase):

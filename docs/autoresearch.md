@@ -88,6 +88,26 @@ The local adapters use different memory budgets. Qwen4-35B-A3B at three bits upd
 
 On these 516 games, a logistic model with the same numeric features averages 0.23061 across 100 training samples of 45 games, 0.21124 with 180 and 0.20399 with 540. The single fit on all 646 scores 0.20306. The moneyline scores 0.19344. These comparisons measure sensitivity to training size on fixed DEV games. They do not predict what a larger language-model fit would achieve.
 
+### Independent forecasts and a learned combination
+
+Keep the statistical model and the report forecaster independent. Select each recipe on TRAIN before fitting the combination. In the structured pilot, Qwen4 saw 646 distinct forecasting targets and 45 auxiliary summaries. Its three inputs described the same statistics and availability fields in a fixed format. Some of that information overlaps with the statistics model. Neither model receives the other's forecast.
+
+For every TRAIN game used by the combiner, fit Qwen on the other two seasons and statistics on earlier seasons. The statistics model also holds out seasons internally when learning the injury correction. Freeze both forecasts. In `combine_forecasts`, standardize the two log odds using TRAIN only. A four-unit tanh network learns a correction to the statistical log odds by minimizing Brier. Average five seeds. Repeat with just the statistical forecast to measure the benefit of recalibration. Score DEV with both underlying models refitted on their full TRAIN sets.
+
+| Forecast on the same 516 DEV games | Brier |
+| --- | ---: |
+| Cutoff moneyline | 0.19344 |
+| Statistics with prior season and injuries | 0.20083 |
+| Qwen4, untuned with TRAIN calibration | 0.22158 |
+| Qwen4, trained on probabilities and summaries | 0.22930 |
+| Same trained Qwen4 with TRAIN calibration | 0.23183 |
+| Average of statistics and calibrated trained Qwen4 | 0.20917 |
+| Two-input logistic regression | 0.20236 |
+| Statistics recalibration network | 0.20126 |
+| Statistics and trained Qwen4, separate network | 0.20154 |
+
+The network changed Brier by +0.00071 relative to statistics alone (paired 95% interval −0.00015 to +0.00156). Using a forecast learned from frozen Qwen4 hidden states yielded 0.20122 (change +0.00039, interval −0.00019 to +0.00098). Each of three nested TRAIN checks selected mean pooling, ridge penalty 5 and 30% target smoothing. Both intervals include zero. Keep the statistical forecast as the benchmark. The [specialist experiment](writer.md#three-specialists-and-a-train-only-teacher) measures whether additional evidence changes this comparison.
+
 ## Rules the agent must not break
 
 - Pregame inputs only: every source at or before tipoff minus 60 minutes. Never feed raw ESPN responses, recaps or results to a model.
@@ -110,7 +130,7 @@ Paid GPU work generates new text or new adapters. Before each launch the agent w
 Make each GPU hour count:
 
 1. **Cache by content hash.** Adapters, reports and vectors are keyed by base model, revision, corpus hash and recipe. Never regenerate what exists.
-2. **One fit, several heads.** Train the writer sections and the forecast head in one multi-task LoRA run per base model.
+2. **One adapter for two tasks.** Fit the final report and the probability on the same three pregame reports. Freeze the two independent forecasters before fitting the combination.
 3. **Cross-fit once.** Train one adapter per season fold and generate every game's report with the adapter that never saw it. Any later season-shuffled split then reuses those reports with no new GPU work.
 4. **Serve adapters together.** vLLM loads the base model once and serves all fold or role adapters as LoRA modules.
 5. **Score prospectively.** New 2026–27 games arrive daily and need inference only, never retraining.
@@ -133,7 +153,8 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | queued | Data | Extend the pilot's price-language and postgame checks to full source packets before unrestricted text generation |
 | done | Local | Measure Qwen2.5-14B and Qwen4-35B-A3B LoRA training and inference on the M5 Pro |
 | queued | Local | Season-fold cross-fitted writer adapters, required before any report-arm claim on shuffled seasons |
-| queued | Local | Research agents in the Jajal et al. pattern (prompted, not fine-tuned): game card, availability, home team, away team, matchup, gap analysis |
+| done | Local | Cross-fit the 646-game structured Qwen4 pilot and train a separate network to combine its predictions with statistics |
+| running | Local | Prompt three independent Claude scouts for home, away and matchup. Review before showing the TRAIN teacher any box scores. Compare teacher-selected sentences, random reviewed sentences and forecast-only training |
 | queued | Local | Compare a frontier forecaster on the same isolated sections with calibration fitted on TRAIN. Discard the earlier batched forecasts |
 | done | Local | Train a Qwen adapter to condense three reviewed Claude sections and forecast a probability. Compare five-sample medians with a separate binary loss |
 | queued | Local | Compare the separate 277 matchup forecast targets built by `scouting.py forecast-examples` only after the small experiments identify a viable probability objective |

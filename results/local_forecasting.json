@@ -71,7 +71,7 @@
     },
     {
       "title": "Isolated pregame cards • 246 DEV games",
-      "note": "Both teams had pregame notes. The model sees three factual summaries of statistics and availability, without the articles. These games include the 48 in the reviewed Claude panel.",
+      "note": "Both teams had pregame notes. The model sees three factual summaries of statistics and availability, without the articles. These games include the 48 in the reviewed Claude panel. The separate network learns from 646 held-out TRAIN predictions per model. The recalibration network has only the statistics forecast.",
       "games": {"TRAIN": 13208, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
       "dates": {"TRAIN with reports": ["2021-01-03", "2023-04-09"], "DEV with reports": ["2023-11-06", "2025-01-14"]},
       "models": {
@@ -85,12 +85,31 @@
         "Logistic model, same facts": {"TRAIN": null, "TRAIN with reports": 0.219869861, "DEV": null, "DEV with reports": 0.1999743, "paired_delta": {"n": 246, "delta": 0.003108, "day_ci95": [-0.007387, 0.013647]}, "blend_delta": {"n": 246, "delta": 0.000191, "day_ci95": [-0.008171, 0.008693]}, "previous_delta": {"n": 246, "delta": 0.002458, "day_ci95": [-0.006396, 0.011323]}, "market_delta": {"n": 246, "delta": 0.008667, "day_ci95": [-0.001749, 0.018631]}},
         "Stats + numeric correction": {"TRAIN": null, "TRAIN with reports": 0.211104244, "DEV": null, "DEV with reports": 0.19449593, "paired_delta": {"n": 246, "delta": -0.00237, "day_ci95": [-0.010773, 0.006362]}, "blend_delta": {"n": 246, "delta": -0.005287, "day_ci95": [-0.013086, 0.002796]}, "previous_delta": {"n": 246, "delta": -0.00302, "day_ci95": [-0.011099, 0.005276]}, "market_delta": {"n": 246, "delta": 0.003189, "day_ci95": [-0.007797, 0.014533]}},
         "Blend + impact + numeric card": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.194616416, "paired_delta": {"n": 246, "delta": -0.00225, "day_ci95": [-0.012802, 0.008411]}, "blend_delta": {"n": 246, "delta": -0.005167, "day_ci95": [-0.014331, 0.004092]}, "previous_delta": {"n": 246, "delta": -0.0029, "day_ci95": [-0.012306, 0.006556]}, "market_delta": {"n": 246, "delta": 0.003309, "day_ci95": [-0.005996, 0.012632]}},
+        "Qwen4 choice, calibrated": {"TRAIN": null, "TRAIN with reports": 0.235672316, "DEV": null, "DEV with reports": 0.211829768, "paired_delta": {"n": 246, "delta": 0.014963, "day_ci95": [0.003596, 0.025155]}, "blend_delta": {"n": 246, "delta": 0.012047, "day_ci95": [-0.000108, 0.02343]}, "previous_delta": {"n": 246, "delta": 0.014314, "day_ci95": [0.001687, 0.026111]}, "market_delta": {"n": 246, "delta": 0.020523, "day_ci95": [0.00671, 0.0331]}},
+        "Qwen4 mean vector + stats": {"TRAIN": null, "TRAIN with reports": 0.187840401, "DEV": null, "DEV with reports": 0.198161901, "paired_delta": {"n": 246, "delta": 0.001295, "day_ci95": [-0.004566, 0.007299]}, "blend_delta": {"n": 246, "delta": -0.001621, "day_ci95": [-0.008712, 0.00565]}, "previous_delta": {"n": 246, "delta": 0.000646, "day_ci95": [-0.006732, 0.008199]}, "market_delta": {"n": 246, "delta": 0.006855, "day_ci95": [-0.005164, 0.018553]}},
+        "Qwen4 last vector + stats": {"TRAIN": null, "TRAIN with reports": 0.197608031, "DEV": null, "DEV with reports": 0.197034401, "paired_delta": {"n": 246, "delta": 0.000168, "day_ci95": [-0.006538, 0.006926]}, "blend_delta": {"n": 246, "delta": -0.002749, "day_ci95": [-0.01136, 0.006126]}, "previous_delta": {"n": 246, "delta": -0.000482, "day_ci95": [-0.009532, 0.008712]}, "market_delta": {"n": 246, "delta": 0.005727, "day_ci95": [-0.007371, 0.01869]}},
+        "Qwen4 joint training": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.221471371, "paired_delta": {"n": 246, "delta": 0.024605, "day_ci95": [0.006136, 0.043238]}, "blend_delta": {"n": 246, "delta": 0.021688, "day_ci95": [0.003192, 0.040234]}, "previous_delta": {"n": 246, "delta": 0.023955, "day_ci95": [0.00515, 0.042701]}, "market_delta": {"n": 246, "delta": 0.030164, "day_ci95": [0.010531, 0.048696]}},
+        "Qwen4 joint, calibrated": {"TRAIN": null, "TRAIN with reports": 0.23997856, "DEV": null, "DEV with reports": 0.227511891, "paired_delta": {"n": 246, "delta": 0.030645, "day_ci95": [0.014118, 0.046041]}, "blend_delta": {"n": 246, "delta": 0.027729, "day_ci95": [0.010582, 0.043678]}, "previous_delta": {"n": 246, "delta": 0.029996, "day_ci95": [0.01238, 0.046602]}, "market_delta": {"n": 246, "delta": 0.036205, "day_ci95": [0.018825, 0.052201]}},
+        "Qwen4 forecast training only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.225404249, "paired_delta": {"n": 246, "delta": 0.028538, "day_ci95": [0.009028, 0.048491]}, "blend_delta": {"n": 246, "delta": 0.025621, "day_ci95": [0.005856, 0.045477]}, "previous_delta": {"n": 246, "delta": 0.027888, "day_ci95": [0.007976, 0.047882]}, "market_delta": {"n": 246, "delta": 0.034097, "day_ci95": [0.013015, 0.055022]}},
+        "Qwen4 joint, outcomes only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.224088017, "paired_delta": {"n": 246, "delta": 0.027222, "day_ci95": [0.007979, 0.04679]}, "blend_delta": {"n": 246, "delta": 0.024305, "day_ci95": [0.00487, 0.043671]}, "previous_delta": {"n": 246, "delta": 0.026572, "day_ci95": [0.007087, 0.046094]}, "market_delta": {"n": 246, "delta": 0.032781, "day_ci95": [0.012474, 0.052214]}},
+        "Qwen4 joint, token loss": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.24442395, "paired_delta": {"n": 246, "delta": 0.047558, "day_ci95": [0.021641, 0.07257]}, "blend_delta": {"n": 246, "delta": 0.044641, "day_ci95": [0.018911, 0.069565]}, "previous_delta": {"n": 246, "delta": 0.046908, "day_ci95": [0.021187, 0.071931]}, "market_delta": {"n": 246, "delta": 0.053117, "day_ci95": [0.02664, 0.07802]}},
+        "Same facts + Qwen4 log odds": {"TRAIN": null, "TRAIN with reports": 0.219894226, "DEV": null, "DEV with reports": 0.199979942, "paired_delta": {"n": 246, "delta": 0.003114, "day_ci95": [-0.007446, 0.01372]}, "blend_delta": {"n": 246, "delta": 0.000197, "day_ci95": [-0.008269, 0.008761]}, "previous_delta": {"n": 246, "delta": 0.002464, "day_ci95": [-0.006433, 0.011369]}, "market_delta": {"n": 246, "delta": 0.008673, "day_ci95": [-0.001766, 0.018654]}},
+        "Qwen4 three adapters": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.223429043, "paired_delta": {"n": 246, "delta": 0.026563, "day_ci95": [0.011499, 0.04078]}, "blend_delta": {"n": 246, "delta": 0.023646, "day_ci95": [0.008241, 0.038583]}, "previous_delta": {"n": 246, "delta": 0.025913, "day_ci95": [0.009668, 0.041539]}, "market_delta": {"n": 246, "delta": 0.032122, "day_ci95": [0.015764, 0.047717]}},
+        "Blend + impact + card + Qwen4 mean": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.19738041, "paired_delta": {"n": 246, "delta": 0.000514, "day_ci95": [-0.011305, 0.012486]}, "blend_delta": {"n": 246, "delta": -0.002403, "day_ci95": [-0.0126, 0.007937]}, "previous_delta": {"n": 246, "delta": -0.000136, "day_ci95": [-0.010679, 0.010586]}, "market_delta": {"n": 246, "delta": 0.006073, "day_ci95": [-0.004502, 0.016635]}},
+        "Blend + impact + card + Qwen4 last": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.194301381, "paired_delta": {"n": 246, "delta": -0.002565, "day_ci95": [-0.014207, 0.009294]}, "blend_delta": {"n": 246, "delta": -0.005482, "day_ci95": [-0.015763, 0.005129]}, "previous_delta": {"n": 246, "delta": -0.003215, "day_ci95": [-0.013918, 0.007753]}, "market_delta": {"n": 246, "delta": 0.002994, "day_ci95": [-0.007913, 0.013872]}},
+        "Qwen4, probability from hidden states": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.217671504, "paired_delta": {"n": 246, "delta": 0.020805, "day_ci95": [0.006895, 0.03425]}, "blend_delta": {"n": 246, "delta": 0.017888, "day_ci95": [0.004085, 0.031307]}, "previous_delta": {"n": 246, "delta": 0.020155, "day_ci95": [0.005603, 0.034379]}, "market_delta": {"n": 246, "delta": 0.026365, "day_ci95": [0.011229, 0.041087]}},
+        "Stats and hidden-state forecast, separate network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.197657288, "paired_delta": {"n": 246, "delta": 0.000791, "day_ci95": [-0.004448, 0.006238]}, "blend_delta": {"n": 246, "delta": -0.002126, "day_ci95": [-0.00434, 0.000207]}, "previous_delta": {"n": 246, "delta": 0.000141, "day_ci95": [-0.000668, 0.000985]}, "market_delta": {"n": 246, "delta": 0.00635, "day_ci95": [-0.003578, 0.016119]}},
+        "Stats and untuned Qwen4, separate network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.198590491, "paired_delta": {"n": 246, "delta": 0.001724, "day_ci95": [-0.003653, 0.007267]}, "blend_delta": {"n": 246, "delta": -0.001193, "day_ci95": [-0.003485, 0.001233]}, "previous_delta": {"n": 246, "delta": 0.001074, "day_ci95": [-0.000563, 0.002744]}, "market_delta": {"n": 246, "delta": 0.007283, "day_ci95": [-0.002452, 0.016781]}},
+        "Stats and calibrated Qwen4, average": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.20543679, "paired_delta": {"n": 246, "delta": 0.00857, "day_ci95": [0.000296, 0.016344]}, "blend_delta": {"n": 246, "delta": 0.005654, "day_ci95": [-0.002632, 0.013248]}, "previous_delta": {"n": 246, "delta": 0.007921, "day_ci95": [-0.000819, 0.015994]}, "market_delta": {"n": 246, "delta": 0.01413, "day_ci95": [0.003255, 0.024486]}},
+        "Stats and Qwen4, logistic regression": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.198846067, "paired_delta": {"n": 246, "delta": 0.00198, "day_ci95": [-0.003288, 0.007352]}, "blend_delta": {"n": 246, "delta": -0.000937, "day_ci95": [-0.003689, 0.001958]}, "previous_delta": {"n": 246, "delta": 0.00133, "day_ci95": [-0.001186, 0.003794]}, "market_delta": {"n": 246, "delta": 0.007539, "day_ci95": [-0.002235, 0.017034]}},
+        "Stats recalibration network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.197754922, "paired_delta": {"n": 246, "delta": 0.000889, "day_ci95": [-0.004277, 0.00627]}, "blend_delta": {"n": 246, "delta": -0.002028, "day_ci95": [-0.004207, 0.00026]}, "previous_delta": {"n": 246, "delta": 0.000239, "day_ci95": [-0.000574, 0.001079]}, "market_delta": {"n": 246, "delta": 0.006448, "day_ci95": [-0.003421, 0.016158]}},
+        "Stats and Qwen4, separate network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.198014453, "paired_delta": {"n": 246, "delta": 0.001148, "day_ci95": [-0.004029, 0.006554]}, "blend_delta": {"n": 246, "delta": -0.001769, "day_ci95": [-0.004045, 0.000663]}, "previous_delta": {"n": 246, "delta": 0.000498, "day_ci95": [-0.000756, 0.001772]}, "market_delta": {"n": 246, "delta": 0.006707, "day_ci95": [-0.003123, 0.016407]}},
         "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191306999, "paired_delta": {"n": 246, "delta": -0.005559, "day_ci95": [-0.016754, 0.005729]}, "blend_delta": {"n": 246, "delta": -0.008476, "day_ci95": [-0.018124, 0.001584]}, "previous_delta": {"n": 246, "delta": -0.006209, "day_ci95": [-0.015974, 0.003659]}}
       }
     },
     {
       "title": "Balanced across 30 teams • 270 DEV games",
-      "note": "The same 646-game training set and the same models face different games. Each team appears nine times at home and nine away. These cards require statistics and injury history only. None of these games are in the 246-game panel.",
+      "note": "The same 646-game training set and the same models face different games. Each team appears nine times at home and nine away. These cards require statistics and injury history only. None of these games are in the 246-game panel. The separate network learns from 646 held-out TRAIN predictions per model. The recalibration network has only the statistics forecast.",
       "games": {"TRAIN": 13208, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 270},
       "dates": {"TRAIN with reports": ["2021-01-03", "2023-04-09"], "DEV with reports": ["2023-11-05", "2025-01-15"]},
       "models": {
@@ -104,6 +123,25 @@
         "Logistic model, same facts": {"TRAIN": null, "TRAIN with reports": 0.219869861, "DEV": null, "DEV with reports": 0.205869809, "paired_delta": {"n": 270, "delta": -0.010022, "day_ci95": [-0.018837, -0.00076]}, "blend_delta": {"n": 270, "delta": -0.001817, "day_ci95": [-0.009223, 0.005505]}, "previous_delta": {"n": 270, "delta": 0.002013, "day_ci95": [-0.005786, 0.009701]}, "market_delta": {"n": 270, "delta": 0.010488, "day_ci95": [0.000141, 0.020817]}},
         "Stats + numeric correction": {"TRAIN": null, "TRAIN with reports": 0.211104244, "DEV": null, "DEV with reports": 0.205322837, "paired_delta": {"n": 270, "delta": -0.010569, "day_ci95": [-0.017787, -0.002879]}, "blend_delta": {"n": 270, "delta": -0.002364, "day_ci95": [-0.008703, 0.004232]}, "previous_delta": {"n": 270, "delta": 0.001466, "day_ci95": [-0.005106, 0.008138]}, "market_delta": {"n": 270, "delta": 0.009941, "day_ci95": [-0.00015, 0.020052]}},
         "Blend + impact + numeric card": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.199903316, "paired_delta": {"n": 270, "delta": -0.015989, "day_ci95": [-0.024989, -0.006306]}, "blend_delta": {"n": 270, "delta": -0.007784, "day_ci95": [-0.015278, -0.000138]}, "previous_delta": {"n": 270, "delta": -0.003953, "day_ci95": [-0.011514, 0.003736]}, "market_delta": {"n": 270, "delta": 0.004522, "day_ci95": [-0.004128, 0.013339]}},
+        "Qwen4 choice, calibrated": {"TRAIN": null, "TRAIN with reports": 0.235672316, "DEV": null, "DEV with reports": 0.230471395, "paired_delta": {"n": 270, "delta": 0.01458, "day_ci95": [0.005112, 0.023858]}, "blend_delta": {"n": 270, "delta": 0.022784, "day_ci95": [0.012385, 0.033086]}, "previous_delta": {"n": 270, "delta": 0.026615, "day_ci95": [0.015375, 0.037537]}, "market_delta": {"n": 270, "delta": 0.03509, "day_ci95": [0.020491, 0.049442]}},
+        "Qwen4 mean vector + stats": {"TRAIN": null, "TRAIN with reports": 0.187840401, "DEV": null, "DEV with reports": 0.217186053, "paired_delta": {"n": 270, "delta": 0.001294, "day_ci95": [-0.004572, 0.007087]}, "blend_delta": {"n": 270, "delta": 0.009499, "day_ci95": [0.001642, 0.017058]}, "previous_delta": {"n": 270, "delta": 0.01333, "day_ci95": [0.004644, 0.021919]}, "market_delta": {"n": 270, "delta": 0.021804, "day_ci95": [0.009247, 0.03374]}},
+        "Qwen4 last vector + stats": {"TRAIN": null, "TRAIN with reports": 0.197608031, "DEV": null, "DEV with reports": 0.218609036, "paired_delta": {"n": 270, "delta": 0.002717, "day_ci95": [-0.003958, 0.009274]}, "blend_delta": {"n": 270, "delta": 0.010922, "day_ci95": [0.001733, 0.019954]}, "previous_delta": {"n": 270, "delta": 0.014753, "day_ci95": [0.004869, 0.024715]}, "market_delta": {"n": 270, "delta": 0.023227, "day_ci95": [0.009403, 0.036668]}},
+        "Qwen4 joint training": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.236431604, "paired_delta": {"n": 270, "delta": 0.02054, "day_ci95": [0.002583, 0.038331]}, "blend_delta": {"n": 270, "delta": 0.028744, "day_ci95": [0.010312, 0.046738]}, "previous_delta": {"n": 270, "delta": 0.032575, "day_ci95": [0.014081, 0.050731]}, "market_delta": {"n": 270, "delta": 0.04105, "day_ci95": [0.021446, 0.0604]}},
+        "Qwen4 joint, calibrated": {"TRAIN": null, "TRAIN with reports": 0.23997856, "DEV": null, "DEV with reports": 0.235757525, "paired_delta": {"n": 270, "delta": 0.019866, "day_ci95": [0.007038, 0.032553]}, "blend_delta": {"n": 270, "delta": 0.02807, "day_ci95": [0.014463, 0.041489]}, "previous_delta": {"n": 270, "delta": 0.031901, "day_ci95": [0.01758, 0.045932]}, "market_delta": {"n": 270, "delta": 0.040376, "day_ci95": [0.024249, 0.056112]}},
+        "Qwen4 forecast training only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.239913388, "paired_delta": {"n": 270, "delta": 0.024022, "day_ci95": [0.005931, 0.042581]}, "blend_delta": {"n": 270, "delta": 0.032226, "day_ci95": [0.014561, 0.050454]}, "previous_delta": {"n": 270, "delta": 0.036057, "day_ci95": [0.018295, 0.054129]}, "market_delta": {"n": 270, "delta": 0.044532, "day_ci95": [0.026307, 0.06282]}},
+        "Qwen4 joint, outcomes only": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.237802142, "paired_delta": {"n": 270, "delta": 0.02191, "day_ci95": [0.003876, 0.03987]}, "blend_delta": {"n": 270, "delta": 0.030115, "day_ci95": [0.011772, 0.048223]}, "previous_delta": {"n": 270, "delta": 0.033946, "day_ci95": [0.015508, 0.052051]}, "market_delta": {"n": 270, "delta": 0.04242, "day_ci95": [0.023091, 0.061636]}},
+        "Qwen4 joint, token loss": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.251512979, "paired_delta": {"n": 270, "delta": 0.035621, "day_ci95": [0.011049, 0.059932]}, "blend_delta": {"n": 270, "delta": 0.043826, "day_ci95": [0.018972, 0.067915]}, "previous_delta": {"n": 270, "delta": 0.047657, "day_ci95": [0.023044, 0.071554]}, "market_delta": {"n": 270, "delta": 0.056131, "day_ci95": [0.030457, 0.081216]}},
+        "Same facts + Qwen4 log odds": {"TRAIN": null, "TRAIN with reports": 0.219894226, "DEV": null, "DEV with reports": 0.205754778, "paired_delta": {"n": 270, "delta": -0.010137, "day_ci95": [-0.018955, -0.000887]}, "blend_delta": {"n": 270, "delta": -0.001932, "day_ci95": [-0.009347, 0.005439]}, "previous_delta": {"n": 270, "delta": 0.001898, "day_ci95": [-0.005906, 0.009579]}, "market_delta": {"n": 270, "delta": 0.010373, "day_ci95": [1.7e-05, 0.020684]}},
+        "Qwen4 three adapters": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.233941832, "paired_delta": {"n": 270, "delta": 0.01805, "day_ci95": [0.005976, 0.030134]}, "blend_delta": {"n": 270, "delta": 0.026255, "day_ci95": [0.01343, 0.039231]}, "previous_delta": {"n": 270, "delta": 0.030085, "day_ci95": [0.01631, 0.043934]}, "market_delta": {"n": 270, "delta": 0.03856, "day_ci95": [0.022785, 0.054213]}},
+        "Blend + impact + card + Qwen4 mean": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.202135198, "paired_delta": {"n": 270, "delta": -0.013757, "day_ci95": [-0.024197, -0.002727]}, "blend_delta": {"n": 270, "delta": -0.005552, "day_ci95": [-0.014559, 0.003721]}, "previous_delta": {"n": 270, "delta": -0.001721, "day_ci95": [-0.011107, 0.007939]}, "market_delta": {"n": 270, "delta": 0.006754, "day_ci95": [-0.003011, 0.016781]}},
+        "Blend + impact + card + Qwen4 last": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.200020305, "paired_delta": {"n": 270, "delta": -0.015872, "day_ci95": [-0.026233, -0.005336]}, "blend_delta": {"n": 270, "delta": -0.007667, "day_ci95": [-0.016997, 0.001742]}, "previous_delta": {"n": 270, "delta": -0.003836, "day_ci95": [-0.013197, 0.005734]}, "market_delta": {"n": 270, "delta": 0.004639, "day_ci95": [-0.005461, 0.014583]}},
+        "Qwen4, probability from hidden states": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.231553461, "paired_delta": {"n": 270, "delta": 0.015662, "day_ci95": [0.003399, 0.028051]}, "blend_delta": {"n": 270, "delta": 0.023866, "day_ci95": [0.011764, 0.03611]}, "previous_delta": {"n": 270, "delta": 0.027697, "day_ci95": [0.014661, 0.040596]}, "market_delta": {"n": 270, "delta": 0.036172, "day_ci95": [0.021182, 0.050853]}},
+        "Stats and hidden-state forecast, separate network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.204471172, "paired_delta": {"n": 270, "delta": -0.011421, "day_ci95": [-0.017579, -0.004924]}, "blend_delta": {"n": 270, "delta": -0.003216, "day_ci95": [-0.006288, -0.000141]}, "previous_delta": {"n": 270, "delta": 0.000615, "day_ci95": [-0.000176, 0.001419]}, "market_delta": {"n": 270, "delta": 0.00909, "day_ci95": [0.000421, 0.017895]}},
+        "Stats and untuned Qwen4, separate network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.203682807, "paired_delta": {"n": 270, "delta": -0.012209, "day_ci95": [-0.018425, -0.005679]}, "blend_delta": {"n": 270, "delta": -0.004004, "day_ci95": [-0.007241, -0.000788]}, "previous_delta": {"n": 270, "delta": -0.000174, "day_ci95": [-0.001733, 0.001399]}, "market_delta": {"n": 270, "delta": 0.008301, "day_ci95": [-0.000279, 0.016951]}},
+        "Stats and calibrated Qwen4, average": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.212567337, "paired_delta": {"n": 270, "delta": -0.003325, "day_ci95": [-0.010344, 0.003681]}, "blend_delta": {"n": 270, "delta": 0.00488, "day_ci95": [-0.001793, 0.011564]}, "previous_delta": {"n": 270, "delta": 0.008711, "day_ci95": [0.001731, 0.0156]}, "market_delta": {"n": 270, "delta": 0.017186, "day_ci95": [0.0063, 0.027925]}},
+        "Stats and Qwen4, logistic regression": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.205560405, "paired_delta": {"n": 270, "delta": -0.010331, "day_ci95": [-0.016279, -0.004014]}, "blend_delta": {"n": 270, "delta": -0.002127, "day_ci95": [-0.005345, 0.001064]}, "previous_delta": {"n": 270, "delta": 0.001704, "day_ci95": [-0.000482, 0.003875]}, "market_delta": {"n": 270, "delta": 0.010179, "day_ci95": [0.001399, 0.019245]}},
+        "Stats recalibration network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.20444401, "paired_delta": {"n": 270, "delta": -0.011448, "day_ci95": [-0.017563, -0.004982]}, "blend_delta": {"n": 270, "delta": -0.003243, "day_ci95": [-0.006322, -0.000196]}, "previous_delta": {"n": 270, "delta": 0.000588, "day_ci95": [-0.000201, 0.001378]}, "market_delta": {"n": 270, "delta": 0.009062, "day_ci95": [0.000405, 0.017906]}},
+        "Stats and Qwen4, separate network": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.20475683, "paired_delta": {"n": 270, "delta": -0.011135, "day_ci95": [-0.017259, -0.004675]}, "blend_delta": {"n": 270, "delta": -0.00293, "day_ci95": [-0.006068, 0.000112]}, "previous_delta": {"n": 270, "delta": 0.0009, "day_ci95": [-0.000298, 0.002102]}, "market_delta": {"n": 270, "delta": 0.009375, "day_ci95": [0.000665, 0.018244]}},
         "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.195381665, "paired_delta": {"n": 270, "delta": -0.02051, "day_ci95": [-0.032056, -0.008615]}, "blend_delta": {"n": 270, "delta": -0.012305, "day_ci95": [-0.022304, -0.002613]}, "previous_delta": {"n": 270, "delta": -0.008475, "day_ci95": [-0.017214, 0.000109]}}
       }
     },
@@ -262,7 +300,36 @@
       },
       "excluding_each_club": [-0.002213, -0.001384],
       "adding_reports": {"n": 68, "ref": 0.163212, "brier": 0.159635, "delta": -0.003578, "day_ci95": [-0.006753, 0.00012]},
-      "vs_published_stats": {"n": 1794, "ref": 0.216364, "brier": 0.210324, "delta": -0.00604, "day_ci95": [-0.008941, -0.003267]}
+      "vs_published_stats": {"n": 1794, "ref": 0.216364, "brier": 0.210324, "delta": -0.00604, "day_ci95": [-0.008941, -0.003267]},
+      "placebos": {
+        "method": "Use the same count blend and change only the previous rating. Reverse the rating sign, use the rating from two seasons ago or assign every franchise a different franchise’s rating for the entire season. Draw 500 such assignments with seed 230, independently by year. The negative controls describe sensitivity. Their counts are descriptive because model development reused DEV. Clustered intervals resample seven-day blocks.",
+        "seed": 230,
+        "draws": 500,
+        "results": {
+          "development": {
+            "n": 1794,
+            "intended": -0.001801,
+            "weekly_blocks": 38,
+            "weekly_ci": [-0.002954, -0.00082],
+            "reversed": 0.004268,
+            "older": -0.000452,
+            "false_average": 0.001303,
+            "false_middle90": [-6e-06, 0.002463],
+            "as_good_as_real": 0
+          },
+          "expanding": {
+            "n": 7025,
+            "intended": -0.001446,
+            "weekly_blocks": 149,
+            "weekly_ci": [-0.002097, -0.000811],
+            "reversed": 0.003294,
+            "older": -0.000249,
+            "false_average": 0.001016,
+            "false_middle90": [0.000456, 0.001599],
+            "as_good_as_real": 0
+          }
+        }
+      }
     },
     "additional_status_controls": {
       "method": "Use the same ridge correction as for the blend with status counts. Compare with listed player impact averaged over complete earlier team games in the season. Recent adds the impact of listed players who played in one of the last three team games, last uses only the last game and recent count counts these players. Excess replaces impact with the amount above 7.5 prior game score per team game. Square uses squared impact with a floor at zero. The per-appearance estimate uses average game score per appearance for recent players. Article features add either the number or the prior impact of listed players mentioned by full name in the screened editorial preview. Undetected names and missing reports contribute zero. No postgame information or identities enter model inputs.",
@@ -537,14 +604,18 @@
         "dev": 246,
         "most_common": [11, 13],
         "words": {"correct": [11, 13], "scrambled_median": [11.0, 13.0], "scrambled_95pct": [11.0, 13.0]},
-        "numeric": {"correct": [36, 24], "scrambled_median": [10.0, 11.5], "scrambled_95pct": [17.0, 20.0]}
+        "numeric": {"correct": [36, 24], "scrambled_median": [10.0, 11.5], "scrambled_95pct": [17.0, 20.0]},
+        "q4_last": {"correct": [26, 8], "scrambled_median": [11.0, 11.0], "scrambled_95pct": [17.0, 18.0]},
+        "q4_mean": {"correct": [37, 21], "scrambled_median": [11.0, 11.0], "scrambled_95pct": [17.0, 17.0]}
       },
       "transfer": {
         "train": 646,
         "dev": 270,
         "most_common": [9, 9],
         "words": {"correct": [9, 9], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [9.0, 9.0]},
-        "numeric": {"correct": [21, 20], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [14.0, 15.0]}
+        "numeric": {"correct": [21, 20], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [14.0, 15.0]},
+        "q4_last": {"correct": [9, 11], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [14.0, 14.0]},
+        "q4_mean": {"correct": [19, 11], "scrambled_median": [9.0, 9.0], "scrambled_95pct": [14.0, 14.0]}
       }
     },
     "anonymous_method": "The same two linear club classifiers fit on each panel’s TRAIN rows. Correct counts are home then away. Compare with 250 random permutations of training club pairs. This measures recoverability in the tested representation only."
@@ -805,7 +876,11 @@
         "blend": {"notes": 0.199783, "balanced": 0.207687, "combined": 0.203919},
         "moneyline": {"notes": 0.191307, "balanced": 0.195382, "combined": 0.193439}
       },
-      "mean_combined_curves": {"card": {"45": 0.230605, "90": 0.218784, "180": 0.211243, "360": 0.206388, "540": 0.203994, "646": 0.203059}},
+      "mean_combined_curves": {
+        "card": {"45": 0.230605, "90": 0.218784, "180": 0.211243, "360": 0.206388, "540": 0.203994, "646": 0.203059},
+        "q4_choice": {"45": 0.233327, "90": 0.226205, "180": 0.223979, "360": 0.222594, "540": 0.221909, "646": 0.221584},
+        "q4_vectors": {"45": 0.207264, "90": 0.207304, "180": 0.207432, "360": 0.20771, "540": 0.208016, "646": 0.208116}
+      },
       "training_sample_digest": "701ed39ffde7c5735d5f53d288de860c575bae3ddfa6b61f1d3bf143890a42ea"
     },
     "editorial": {
@@ -925,8 +1000,34 @@
         "q4-claude-nosmooth": 0.373444,
         "q4-claude-tokens": 0.318448
       },
-      "large": {},
-      "transfer": {}
+      "large": {
+        "q4-large-raw": 0.272881,
+        "q4-large-raw_platt": 0.21183,
+        "q4-large-raw_last_logit": 0.212962,
+        "q4-large-raw_last_residual": 0.197034,
+        "q4-large-raw_mean_logit": 0.221218,
+        "q4-large-raw_mean_residual": 0.198162,
+        "q4-large-joint": 0.221471,
+        "q4-large-joint_platt": 0.227512,
+        "q4-large-joint_unscaled_oof": 0.221471,
+        "q4-large-classonly": 0.225404,
+        "q4-large-nosmooth": 0.224088,
+        "q4-large-tokens": 0.244424
+      },
+      "transfer": {
+        "q4-transfer-raw": 0.333532,
+        "q4-transfer-raw_platt": 0.230471,
+        "q4-transfer-raw_last_logit": 0.234484,
+        "q4-transfer-raw_last_residual": 0.218609,
+        "q4-transfer-raw_mean_logit": 0.235152,
+        "q4-transfer-raw_mean_residual": 0.217186,
+        "q4-transfer-joint": 0.236432,
+        "q4-transfer-joint_platt": 0.235758,
+        "q4-transfer-joint_unscaled_oof": 0.236432,
+        "q4-transfer-classonly": 0.239913,
+        "q4-transfer-nosmooth": 0.237802,
+        "q4-transfer-tokens": 0.251513
+      }
     },
     "q4_minus_q25": {
       "claude": {
@@ -958,14 +1059,56 @@
         "q4-claude-nosmooth": {"mass_median": 0.819472, "coverage": 48},
         "q4-claude-tokens": {"mass_median": 0.966893, "coverage": 48}
       },
-      "large": {},
-      "transfer": {}
+      "large": {
+        "q4-large-raw": {"mass_median": 0.972921, "coverage": 892, "platt_slope": 0.07077359895559224},
+        "q4-large-joint": {"mass_median": 0.014987, "coverage": 246, "platt_slope": 0.41829575936345065, "crossfit_counts": [187, 212, 247]},
+        "q4-large-classonly": {"mass_median": 0.065787, "coverage": 246},
+        "q4-large-nosmooth": {"mass_median": 0.025325, "coverage": 246},
+        "q4-large-tokens": {"mass_median": 0.992823, "coverage": 246}
+      },
+      "transfer": {
+        "q4-transfer-raw": {"mass_median": 0.972394, "coverage": 916, "platt_slope": 0.07077359895559224},
+        "q4-transfer-joint": {"mass_median": 0.013391, "coverage": 270, "platt_slope": 0.41829575936345065, "crossfit_counts": [187, 212, 247]},
+        "q4-transfer-classonly": {"mass_median": 0.056292, "coverage": 270},
+        "q4-transfer-nosmooth": {"mass_median": 0.022064, "coverage": 270},
+        "q4-transfer-tokens": {"mass_median": 0.992328, "coverage": 270}
+      }
     },
     "incremental_value": {
       "net_role_card": {
         "notes": {"n": 246, "ref": 0.196228, "brier": 0.194616, "delta": -0.001612, "day_ci95": [-0.008436, 0.005459]},
         "balanced": {"n": 270, "ref": 0.206368, "brier": 0.199903, "delta": -0.006465, "day_ci95": [-0.012007, -0.000592]},
         "combined": {"n": 516, "ref": 0.201534, "brier": 0.197383, "delta": -0.004151, "day_ci95": [-0.008688, 0.000567]}
+      },
+      "net_role_q4_last": {
+        "notes": {"n": 246, "ref": 0.196228, "brier": 0.195933, "delta": -0.000295, "day_ci95": [-0.006925, 0.006283]},
+        "balanced": {"n": 270, "ref": 0.206368, "brier": 0.208903, "delta": 0.002534, "day_ci95": [-0.003789, 0.008918]},
+        "combined": {"n": 516, "ref": 0.201534, "brier": 0.202719, "delta": 0.001185, "day_ci95": [-0.003406, 0.005903]}
+      },
+      "net_role_card_q4_last": {
+        "notes": {"n": 246, "ref": 0.196228, "brier": 0.194301, "delta": -0.001927, "day_ci95": [-0.01004, 0.006516]},
+        "balanced": {"n": 270, "ref": 0.206368, "brier": 0.20002, "delta": -0.006348, "day_ci95": [-0.014175, 0.00158]},
+        "combined": {"n": 516, "ref": 0.201534, "brier": 0.197294, "delta": -0.00424, "day_ci95": [-0.00985, 0.001441]},
+        "over_numeric": {
+          "notes": {"n": 246, "ref": 0.194616, "brier": 0.194301, "delta": -0.000315, "day_ci95": [-0.005667, 0.005011]},
+          "balanced": {"n": 270, "ref": 0.199903, "brier": 0.20002, "delta": 0.000117, "day_ci95": [-0.005461, 0.005612]},
+          "combined": {"n": 516, "ref": 0.197383, "brier": 0.197294, "delta": -8.9e-05, "day_ci95": [-0.003842, 0.003846]}
+        }
+      },
+      "net_role_q4_mean": {
+        "notes": {"n": 246, "ref": 0.196228, "brier": 0.198251, "delta": 0.002023, "day_ci95": [-0.003429, 0.0075]},
+        "balanced": {"n": 270, "ref": 0.206368, "brier": 0.208269, "delta": 0.001901, "day_ci95": [-0.003591, 0.007341]},
+        "combined": {"n": 516, "ref": 0.201534, "brier": 0.203493, "delta": 0.001959, "day_ci95": [-0.002185, 0.006024]}
+      },
+      "net_role_card_q4_mean": {
+        "notes": {"n": 246, "ref": 0.196228, "brier": 0.19738, "delta": 0.001152, "day_ci95": [-0.007273, 0.010022]},
+        "balanced": {"n": 270, "ref": 0.206368, "brier": 0.202135, "delta": -0.004233, "day_ci95": [-0.011749, 0.003473]},
+        "combined": {"n": 516, "ref": 0.201534, "brier": 0.199868, "delta": -0.001666, "day_ci95": [-0.007665, 0.004493]},
+        "over_numeric": {
+          "notes": {"n": 246, "ref": 0.194616, "brier": 0.19738, "delta": 0.002764, "day_ci95": [-0.00201, 0.007809]},
+          "balanced": {"n": 270, "ref": 0.199903, "brier": 0.202135, "delta": 0.002232, "day_ci95": [-0.00255, 0.006901]},
+          "combined": {"n": 516, "ref": 0.197383, "brier": 0.199868, "delta": 0.002486, "day_ci95": [-0.00108, 0.006093]}
+        }
       }
     },
     "structured_models": "One training set of 646 for all structured comparisons. Reuse fitted models directly on the disjoint 270-game team-balanced panel. Numerical corrections and vector corrections jointly fit a ridge residual using season-held-out statistics, with penalty 100 on injury terms and 10 on centered, unit-normalized extra features.",
@@ -1005,6 +1148,150 @@
         "differences": {
           "logistic_numeric": {"n": 48, "ref": 0.239696, "brier": 0.21634, "delta": -0.023356, "day_ci95": [-0.054826, 0.007176], "mean_abs_change": 0.094536}
         }
+      }
+    },
+    "calibration_check": {
+      "method": "Record checkpoints at 0, 25, 50, 75 and 100 percent of updates. For each checkpoint hold out one TRAIN season at a time, and score that season using an adapter that never saw it. Choose the lowest raw Brier on pooled TRAIN holdouts. Calibrate each checkpoint on those same out-of-fold H/A log odds. Evaluate the corresponding full-data checkpoint on the fixed 516 DEV games. Additional compares the same numerical logistic model with one more standardized feature, the cross-fitted log odds. The ensemble averages DEV probabilities from the three final two-season fits, each with the same full-epoch calibrator. These are checks on sensitivity, not new held-out samples.",
+      "models": {
+        "q4": {
+          "fit": 646,
+          "dev": 516,
+          "path": {
+            "0": {
+              "updates": 0,
+              "forecast_updates": 0,
+              "calibration_slope": 0.070774,
+              "training_brier": 0.351777,
+              "training_auc": 0.612198,
+              "dev_brier": 0.304617,
+              "dev_auc": 0.702361,
+              "calibrated": 0.221584,
+              "additional": {"n": 516, "ref": 0.203059, "brier": 0.203193, "delta": 0.000134, "day_ci95": [-0.00023, 0.000501]},
+              "median_choice_mass": 0.976133
+            },
+            "25": {
+              "updates": 172,
+              "forecast_updates": 157,
+              "calibration_slope": 0.243117,
+              "training_brier": 0.260015,
+              "training_auc": 0.57863,
+              "dev_brier": 0.265011,
+              "dev_auc": 0.65287,
+              "calibrated": 0.236935,
+              "additional": {"n": 516, "ref": 0.203059, "brier": 0.203, "delta": -5.9e-05, "day_ci95": [-0.000254, 0.000136]},
+              "median_choice_mass": 0.17342
+            },
+            "50": {
+              "updates": 345,
+              "forecast_updates": 321,
+              "calibration_slope": 0.301005,
+              "training_brier": 0.253717,
+              "training_auc": 0.57924,
+              "dev_brier": 0.235068,
+              "dev_auc": 0.678511,
+              "calibrated": 0.23607,
+              "additional": {"n": 516, "ref": 0.203059, "brier": 0.20305, "delta": -9e-06, "day_ci95": [-6.9e-05, 5.5e-05]},
+              "median_choice_mass": 0.063647
+            },
+            "75": {
+              "updates": 518,
+              "forecast_updates": 487,
+              "calibration_slope": 0.400842,
+              "training_brier": 0.247873,
+              "training_auc": 0.590832,
+              "dev_brier": 0.224174,
+              "dev_auc": 0.681171,
+              "calibrated": 0.232318,
+              "additional": {"n": 516, "ref": 0.203059, "brier": 0.202978, "delta": -8.1e-05, "day_ci95": [-0.000294, 0.000139]},
+              "median_choice_mass": 0.020077
+            },
+            "100": {
+              "updates": 691,
+              "forecast_updates": 646,
+              "calibration_slope": 0.418296,
+              "training_brier": 0.246469,
+              "training_auc": 0.596272,
+              "dev_brier": 0.229299,
+              "dev_auc": 0.689673,
+              "calibrated": 0.231826,
+              "additional": {"n": 516, "ref": 0.203059, "brier": 0.203002, "delta": -5.8e-05, "day_ci95": [-0.000204, 9.1e-05]},
+              "median_choice_mass": 0.014326
+            }
+          },
+          "choice": 100,
+          "earlier_vs_end": {
+            "tested": {"n": 516, "ref": 0.231826, "brier": 0.231826, "delta": 0.0, "day_ci95": [0.0, 0.0]},
+            "notes": {"n": 246, "ref": 0.227512, "brier": 0.227512, "delta": 0.0, "day_ci95": [0.0, 0.0]},
+            "balanced": {"n": 270, "ref": 0.235758, "brier": 0.235758, "delta": 0.0, "day_ci95": [0.0, 0.0]}
+          },
+          "extra_over_cards": {
+            "tested": {"n": 516, "ref": 0.203059, "brier": 0.203002, "delta": -5.8e-05, "day_ci95": [-0.000204, 9.1e-05]},
+            "notes": {"n": 246, "ref": 0.199974, "brier": 0.19998, "delta": 6e-06, "day_ci95": [-0.000215, 0.000218]},
+            "balanced": {"n": 270, "ref": 0.20587, "brier": 0.205755, "delta": -0.000115, "day_ci95": [-0.00032, 9.5e-05]}
+          },
+          "ensemble_vs_end": {
+            "tested": {"n": 516, "ref": 0.231826, "brier": 0.22893, "delta": -0.002897, "day_ci95": [-0.00702, 0.001307]},
+            "notes": {"n": 246, "ref": 0.227512, "brier": 0.223429, "delta": -0.004083, "day_ci95": [-0.009838, 0.001785]},
+            "balanced": {"n": 270, "ref": 0.235758, "brier": 0.233942, "delta": -0.001816, "day_ci95": [-0.007182, 0.003867]}
+          },
+          "median_spread": 0.048592,
+          "std_of_three": 0.022066
+        }
+      }
+    },
+    "fusion": {
+      "pooled": {
+        "qwen": {"n": 516, "ref": 0.200834, "brier": 0.231826, "delta": 0.030993, "day_ci95": [0.019403, 0.041748]},
+        "average": {"n": 516, "ref": 0.200834, "brier": 0.209168, "delta": 0.008334, "day_ci95": [0.002744, 0.013543]},
+        "linear": {"n": 516, "ref": 0.200834, "brier": 0.202359, "delta": 0.001526, "day_ci95": [-8.4e-05, 0.003084]},
+        "stats_only": {"n": 516, "ref": 0.200834, "brier": 0.201255, "delta": 0.000421, "day_ci95": [-0.000153, 0.000998]},
+        "combined": {"n": 516, "ref": 0.200834, "brier": 0.201542, "delta": 0.000709, "day_ci95": [-0.000152, 0.001561]},
+        "market": {"n": 516, "ref": 0.200834, "brier": 0.193439, "delta": -0.007395, "day_ci95": [-0.013928, -0.00069]},
+        "vs_recalibration": {"n": 516, "ref": 0.201255, "brier": 0.201542, "delta": 0.000287, "day_ci95": [-6e-05, 0.000627]}
+      },
+      "notes": {
+        "qwen": {"n": 246, "ref": 0.197516, "brier": 0.227512, "delta": 0.029996, "day_ci95": [0.01238, 0.046602]},
+        "average": {"n": 246, "ref": 0.197516, "brier": 0.205437, "delta": 0.007921, "day_ci95": [-0.000819, 0.015994]},
+        "linear": {"n": 246, "ref": 0.197516, "brier": 0.198846, "delta": 0.00133, "day_ci95": [-0.001186, 0.003794]},
+        "stats_only": {"n": 246, "ref": 0.197516, "brier": 0.197755, "delta": 0.000239, "day_ci95": [-0.000574, 0.001079]},
+        "combined": {"n": 246, "ref": 0.197516, "brier": 0.198014, "delta": 0.000498, "day_ci95": [-0.000756, 0.001772]},
+        "market": {"n": 246, "ref": 0.197516, "brier": 0.191307, "delta": -0.006209, "day_ci95": [-0.015974, 0.003659]},
+        "vs_recalibration": {"n": 246, "ref": 0.197755, "brier": 0.198014, "delta": 0.00026, "day_ci95": [-0.000276, 0.000789]}
+      },
+      "balanced": {
+        "qwen": {"n": 270, "ref": 0.203856, "brier": 0.235758, "delta": 0.031901, "day_ci95": [0.01758, 0.045932]},
+        "average": {"n": 270, "ref": 0.203856, "brier": 0.212567, "delta": 0.008711, "day_ci95": [0.001731, 0.0156]},
+        "linear": {"n": 270, "ref": 0.203856, "brier": 0.20556, "delta": 0.001704, "day_ci95": [-0.000482, 0.003875]},
+        "stats_only": {"n": 270, "ref": 0.203856, "brier": 0.204444, "delta": 0.000588, "day_ci95": [-0.000201, 0.001378]},
+        "combined": {"n": 270, "ref": 0.203856, "brier": 0.204757, "delta": 0.0009, "day_ci95": [-0.000298, 0.002102]},
+        "market": {"n": 270, "ref": 0.203856, "brier": 0.195382, "delta": -0.008475, "day_ci95": [-0.017214, 0.000109]},
+        "vs_recalibration": {"n": 270, "ref": 0.204444, "brier": 0.204757, "delta": 0.000313, "day_ci95": [-0.000182, 0.000808]}
+      },
+      "method": "Four tanh units predict a change to the statistics log odds. Cross-fitted Qwen4 log odds and expanding-window statistics scores from 646 TRAIN games train the combiner. The single-input version uses only statistics. No DEV outcomes enter either fit."
+    },
+    "headstudy": {
+      "selections": {
+        "2020": {"recipe": "mean_5.0_0.3", "inner_brier": 0.236486},
+        "2021": {"recipe": "mean_5.0_0.3", "inner_brier": 0.235069},
+        "2022": {"recipe": "mean_5.0_0.3", "inner_brier": 0.233645},
+        "dev": {"recipe": "mean_5.0_0.3", "inner_brier": 0.231448}
+      },
+      "train_oof": 0.231448,
+      "method": "Learn probabilities from the frozen Qwen4 last token, mean token or both with a regularized least squares layer. Select pooling, penalty and target smoothing within TRAIN by held-out season Brier. Repeat selection on the two remaining seasons to predict each TRAIN season for the separate network.",
+      "pooled": {
+        "head": {"n": 516, "ref": 0.200834, "brier": 0.224935, "delta": 0.024102, "day_ci95": [0.013953, 0.033828]},
+        "head_stack": {"n": 516, "ref": 0.200834, "brier": 0.201223, "delta": 0.000389, "day_ci95": [-0.000193, 0.000977]},
+        "base_stack": {"n": 516, "ref": 0.200834, "brier": 0.201255, "delta": 0.000421, "day_ci95": [-0.000693, 0.001532]}
+      },
+      "notes": {
+        "head": {"n": 246, "ref": 0.197516, "brier": 0.217672, "delta": 0.020155, "day_ci95": [0.005603, 0.034379]},
+        "head_stack": {"n": 246, "ref": 0.197516, "brier": 0.197657, "delta": 0.000141, "day_ci95": [-0.000668, 0.000985]},
+        "base_stack": {"n": 246, "ref": 0.197516, "brier": 0.19859, "delta": 0.001074, "day_ci95": [-0.000563, 0.002744]}
+      },
+      "balanced": {
+        "head": {"n": 270, "ref": 0.203856, "brier": 0.231553, "delta": 0.027697, "day_ci95": [0.014661, 0.040596]},
+        "head_stack": {"n": 270, "ref": 0.203856, "brier": 0.204471, "delta": 0.000615, "day_ci95": [-0.000176, 0.001419]},
+        "base_stack": {"n": 270, "ref": 0.203856, "brier": 0.203683, "delta": -0.000174, "day_ci95": [-0.001733, 0.001399]}
       }
     }
   },

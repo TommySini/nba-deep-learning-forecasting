@@ -709,9 +709,6 @@ def scout_target_requests(game, row, trace, postmortem, post_ids, max_tokens):
 
 def stanford_teacher(request, spec, registry, directory, **options):
     """Use the signed-in Stanford seat and save a resumable first-party response."""
-    import os
-    import subprocess
-    import tempfile
     from teacher_requests import api_payload
     from train_writer import write_json as save_atomic
 
@@ -726,24 +723,8 @@ def stanford_teacher(request, spec, registry, directory, **options):
                  and saved["model"] == model, "Teacher receipt mismatch")
         return saved
     messages = envelope["messages"]
-    env = {k: v for k, v in os.environ.items() if k not in {
-        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
-        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"}}
-    auth = json.loads(subprocess.check_output(["claude", "auth", "status"], env=env, text=True))
-    _require(auth.get("orgName") == "Stanford University" and auth.get("apiProvider") == "firstParty"
-             and auth.get("authMethod") == "claude.ai", "Stanford subscription sign-in required")
-    command = ["claude", "-p", "--model", model, "--tools", "", "--disable-slash-commands",
-               "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
-               "--system-prompt", messages[0]["content"], "--output-format", "json"]
     started = now_utc()
-    with tempfile.TemporaryDirectory() as empty:
-        call = subprocess.run(command, cwd=empty, env=env, text=True, capture_output=True, timeout=600,
-                              input="\n\n".join(m["content"] for m in messages[1:]))
-    if call.returncode:
-        raise RuntimeError("Stanford teacher failed: " + (call.stdout or call.stderr)[-1200:])
-    response = json.loads(call.stdout)
-    _require(not response.get("is_error") and set(response["modelUsage"]) == {model}
-             and response["result"].strip(), "Unexpected Stanford model or response")
+    response = stanford_completion(model, messages[0]["content"], "\n\n".join(m["content"] for m in messages[1:]))
     stop = response.get("stop_reason")
     _require(stop in ("end_turn", "max_tokens"), f"Unverified Stanford completion: {stop}")
     record = dict(provider="stanford_claude", model=model, request_sha256=fingerprint,
@@ -753,6 +734,117 @@ def stanford_teacher(request, spec, registry, directory, **options):
                   text=response["result"], usage=response["usage"])
     save_atomic(path, record)
     return record
+
+
+def stanford_completion(model, system, prompt, *, effort=None):
+    import os
+    import subprocess
+    import tempfile
+
+    env = {k: v for k, v in os.environ.items() if k not in {
+        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"}}
+    auth = json.loads(subprocess.check_output(["claude", "auth", "status"], env=env, text=True))
+    _require(auth.get("orgName") == "Stanford University" and auth.get("apiProvider") == "firstParty"
+             and auth.get("authMethod") == "claude.ai", "Stanford subscription sign-in required")
+    command = ["claude", "-p", "--model", model, "--tools", "", "--disable-slash-commands",
+               "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
+               "--system-prompt", system, "--output-format", "json"]
+    if effort:
+        command += ["--effort", effort]
+        env["MAX_THINKING_TOKENS"] = "0"
+    with tempfile.TemporaryDirectory() as empty:
+        call = subprocess.run(command, cwd=empty, env=env, text=True, capture_output=True, timeout=600,
+                              input=prompt)
+    if call.returncode:
+        raise RuntimeError("Stanford teacher failed: " + (call.stdout or call.stderr)[-1200:])
+    response = json.loads(call.stdout)
+    _require(not response.get("is_error") and set(response["modelUsage"]) == {model}
+             and response["result"].strip(), "Unexpected Stanford model or response")
+    return response
+
+
+def specialist_run(run, *, stanford=False, limit=None, include_dev=False):
+    """Resume one isolated first-party request per game and role, then validate the reports."""
+    _require(stanford, "specialists requires --stanford")
+    packets = read_json(run / "pregame.json")
+    boxes = read_json(run / "postgame.json")
+    train = {k for k, p in packets.items() if p["split"] == "train"}
+    _require(set(boxes) == train, "Postgame data must match TRAIN exactly")
+    for packet in packets.values():
+        research.validate_specialist_packet(packet)
+    model = "claude-sonnet-4-6"
+    receipts = run / "responses.jsonl"
+    cache = {}
+    if receipts.exists():
+        for line in receipts.read_text().splitlines():
+            item = json.loads(line)
+            _require(not item["usage"].get("fallback_credit"), "Subscription fallback detected")
+            cache[item["request"]] = item
+
+    def ask(role, system, prompt):
+        key = research.value_hash([game, role, model, system, prompt])
+        if key not in cache:
+            if (run / "pause").exists():
+                raise SystemExit("Paused before next request")
+            try:
+                response = stanford_completion(model, system, prompt, effort="low")
+            except ValueError as exc:
+                raise RuntimeError("Subscription or provider validation failed") from exc
+            entry = dict(request=key, game=game, role=role, model=model, finished=now_utc(),
+                         text=response["result"], usage=response["usage"], stop=response["stop_reason"])
+            with receipts.open("a") as stream:
+                stream.write(json.dumps(entry) + "\n")
+            cache[key] = entry
+        item = cache[key]
+        if item["usage"].get("fallback_credit") or any(item["usage"].get("server_tool_use", {}).values()):
+            raise RuntimeError("Unexpected fallback credit or tool use")
+        _require(item["stop"] == "end_turn", "Incomplete generation")
+        fenced = re.findall(r"\x60{3}(?:json)?\s*(.*?)\x60{3}", item["text"], re.DOTALL)
+        try:
+            return json.loads(fenced[0] if len(fenced) == 1 else item["text"])
+        except json.JSONDecodeError:
+            if role not in ("teacher", "review"):
+                raise
+            # Some reviewers append a corrected, single-line selection after commentary.
+            return json.loads(item["text"].strip().splitlines()[-1])
+
+    reports, targets, rejected, retries = {}, {}, {}, {}
+    keys = [k for k in packets if k in train] + ([k for k in packets if k not in train] if include_dev else [])
+
+    def checkpoint():
+        for name, data in (("reports", reports), ("targets", targets), ("screen", dict(retries=retries, rejected=rejected))):
+            path = run / (name + ".json")
+            write_json(path.with_suffix(".tmp"), data)
+            path.with_suffix(".tmp").replace(path)
+
+    old = read_json(run / "reports.json") if (run / "reports.json").exists() else {}
+    _require(set(old) <= set(keys[:limit]), "Cannot shorten an existing run")
+    for i, game in enumerate(keys[:limit], 1):
+        packet = packets[game]
+        try:
+            try:
+                claims = research.specialist_reports(packet, ask)
+            except ValueError as exc:
+                retries[game] = str(exc)
+                claims = research.specialist_reports(packet, ask, retry=True)
+            if game in train:
+                try:
+                    targets[game] = research.hindsight_target(packet, claims, boxes[game], ask)
+                except ValueError:
+                    targets[game] = research.hindsight_target(packet, claims, boxes[game], ask, retry=True)
+            reports[game] = claims
+        except ValueError as exc:
+            rejected[game] = str(exc)
+            if len(rejected) > max(3, i // 5):
+                raise RuntimeError("Review rejected reports before continuing") from exc
+        _require(game not in old or reports.get(game) == old[game], "Changed existing reports")
+        if (i % 8 == 0 or i == len(train)) and set(old) <= reports.keys():
+            checkpoint()
+        if i % 8 == 0 or i == len(train):
+            print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
+    checkpoint()
+    return dict(reports=len(reports), targets=len(targets), retries=len(retries), rejected=len(rejected))
 
 
 def complete_teacher_text(run, config, registry, request, *, client, dry_run, retry_throttled):
@@ -1222,7 +1314,7 @@ details .links {margin:.2rem 0 .7rem} article>p:last-child {margin:1.5rem 0 0;fo
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "forecast-examples", "check", "select", "research", "infer", "ingest", "rows", "postgame",
+    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "specialists", "forecast-examples", "check", "select", "research", "infer", "ingest", "rows", "postgame",
                                           "teacher-pack", "teacher", "export-scouts", "status", "inspect"])
     parser.add_argument("--run", type=Path, default=ROOT / "runs/writer")
     parser.add_argument("--frozen-run", type=Path, default=ROOT / "runs/writer",
@@ -1238,9 +1330,16 @@ def main():
     parser.add_argument("--retry-throttled", action="store_true", help="teacher: retry previously rate-limited calls")
     parser.add_argument("--after-scouting", action="store_true", help="teacher-pack: prepare a controller that can build rows from AWS scouting outputs")
     parser.add_argument("--decisions", type=Path, help="human decisions for export-scouts")
-    parser.add_argument("--stanford", action="store_true", help="Use Stanford Claude Code for direct-teacher")
+    parser.add_argument("--stanford", action="store_true", help="Use Stanford Claude Code for direct-teacher or specialists")
+    parser.add_argument("--limit", type=int, help="specialists: run the first N games, including cached games")
+    parser.add_argument("--include-dev", action="store_true", help="specialists: also generate DEV reports without a teacher")
     parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
+    if args.stage == "specialists":
+        if args.dry_run or (args.limit is not None and args.limit < 1):
+            parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
+        print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev)))
+        return
     if args.stage == "forecast-examples" and args.out is None:
         parser.error("forecast-examples requires --out")
     if args.stage == "export-scouts" and args.decisions is None:

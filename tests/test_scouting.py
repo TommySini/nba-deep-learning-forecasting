@@ -336,8 +336,73 @@ class BedrockTransportTests(unittest.TestCase):
         self.assertEqual(params["inferenceConfig"], {"maxTokens": 50, "temperature": 0})
 
 
-if __name__ == "__main__":
-    unittest.main()
+class SpecialistTest(unittest.TestCase):
+    def setUp(self):
+        stamp = "2022-12-10T21:00:00Z"
+        self.packet = dict(split="train", game_date="2022-12-10", cutoff=stamp, tipoff="2022-12-10T22:00:00Z",
+                           source={s: [stamp] for s in ("home", "away", "injury")},
+                           evidence={"H1": "Home signal", "A1": "Away signal"})
+        self.calls = []
+
+    def ask(self, role, system, prompt):
+        self.calls.append(role)
+        if role == "teacher":
+            self.assertIn("postgame", prompt)
+            return ["M1", "A1"]
+        self.assertNotIn("postgame", prompt)
+        if role == "review":
+            return ["home0"]
+        if role != "matchup":
+            self.assertNotIn("Home signal" if role == "away" else "Away signal", prompt)
+        refs = {"matchup": ["H1", "A1"], "home": ["H1"], "away": ["A1"]}[role]
+        return [dict(text=role + " offense has struggled recently.", refs=refs),
+                dict(text=role + " shooting has improved recently.", refs=refs)]
+
+    def test_only_teacher_sees_outcomes_and_it_cannot_add_text(self):
+        reports = research.specialist_reports(self.packet, self.ask)
+        self.assertEqual(len(reports["home"]), 1)
+        summary = research.hindsight_target(self.packet, reports, {"home": 99}, self.ask)
+        self.assertEqual(self.calls, ["home", "away", "matchup", "review", "teacher"])
+        self.assertEqual(summary, "matchup offense has struggled recently. away offense has struggled recently.")
+        for selection in (["H1", "final score"], ["M1", "M2"], ["A1"]):
+            with self.assertRaises(ValueError):
+                research.hindsight_target(self.packet, reports, {}, lambda *_: selection)
+        with self.assertRaises(ValueError):
+            research.hindsight_target(dict(self.packet, split="dev"), reports, {}, self.ask)
+
+    def test_blocks_late_sources_and_cross_role_citations(self):
+        with self.assertRaises(ValueError):
+            research.specialist_reports(dict(self.packet, game_date="2022-12-11"), self.ask)
+        with self.assertRaises(ValueError):
+            research.specialist_reports(dict(self.packet, evidence={"H1": "moneyline", "A1": "safe"}), self.ask)
+        with self.assertRaises(ValueError):
+            research.specialist_reports(self.packet, lambda *_: [dict(text="Home lacks recent data.", refs=["A1"])] * 2)
+        self.packet["source"]["home"] = [self.packet["tipoff"]]
+        with self.assertRaises(ValueError):
+            research.specialist_reports(self.packet, self.ask)
+        self.assertFalse(self.calls)
+
+    def test_cached_run_separates_dev_and_train(self):
+        dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
+                   tipoff="2024-01-20T22:00:00Z")
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"a": self.packet, "b": dev})
+            pilot.write_json(run / "postgame.json", {"a": {"home": 99}})
+            roles = iter(["home", "away", "matchup", "review", "teacher", "home", "away", "matchup", "review"])
+
+            def generate(model, system, prompt, effort):
+                return dict(result=json.dumps(self.ask(next(roles), system, prompt)), usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                for _ in range(2):
+                    result = pilot.specialist_run(run, stanford=True, include_dev=True)
+                    self.assertEqual(result["reports"], 2)
+                    self.assertEqual(set(pilot.read_json(run / "targets.json")), {"a"})
+                self.assertEqual(api.call_count, 9)
+                pilot.write_json(run / "postgame.json", {"a": {}, "b": {}})
+                with self.assertRaises(ValueError):
+                    pilot.specialist_run(run, stanford=True)
 
 
 class ForecastRowsTest(unittest.TestCase):
@@ -357,3 +422,7 @@ class ForecastRowsTest(unittest.TestCase):
                          "Cleveland's frontcourt decides it.\n\nHome win probability: 0.82")
         self.assertTrue(result[2]["messages"][2]["content"].endswith("Home win probability: 0.00"))
         self.assertEqual(rows[1]["module"], "Matchup")  # inputs are not modified
+
+
+if __name__ == "__main__":
+    unittest.main()

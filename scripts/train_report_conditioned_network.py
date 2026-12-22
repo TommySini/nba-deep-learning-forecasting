@@ -89,6 +89,57 @@ def injury_coefficients(x, y, target, seasons, differences, prior=None):
     return Ridge(alpha=100, fit_intercept=False).fit(differences[active], residual[active]).coef_
 
 
+def combine_forecasts(train_stats, train_gap, outcomes, eval_stats, eval_gap):
+    """Late fusion of frozen forecasts. Pass out-of-fold TRAIN scores and no evaluation labels.
+
+    The gap is Qwen's logit for Home minus its logit for Away. A small network learns
+    an adjustment to the stats log odds. The one-input control measures recalibration alone.
+    """
+    from scipy.special import logit
+    from sklearn.linear_model import LogisticRegression
+
+    def scores(stats, gap):
+        stats, gap = np.asarray(stats), np.asarray(gap)
+        if stats.ndim != 1 or stats.shape != gap.shape or not len(stats) or not (
+                np.all((stats >= 0) & (stats <= 1)) and np.isfinite(gap).all()):
+            raise ValueError("Expected matched finite statistics probabilities and Qwen log odds")
+        return np.column_stack((logit(np.clip(stats, 1e-5, 1 - 1e-5)), gap))
+
+    x = scores(train_stats, train_gap)
+    z = scores(eval_stats, eval_gap)
+    y = np.asarray(outcomes)
+    if y.shape != (len(x),) or set(np.unique(y)) != {0, 1}:
+        raise ValueError("Expected binary TRAIN outcomes for both classes")
+    scaler = StandardScaler().fit(x)
+    train, evaluate = (torch.as_tensor(scaler.transform(v), dtype=torch.float32) for v in (x, z))
+    labels = torch.tensor(y, dtype=torch.float32)
+
+    def residual(width):
+        forecasts = []
+        with torch.random.fork_rng(devices=[]):
+            for seed in range(230, 235):
+                torch.manual_seed(seed)
+                net = nn.Sequential(nn.Linear(width, 4), nn.Tanh(), nn.Linear(4, 1))
+                nn.init.zeros_(net[-1].weight)
+                nn.init.zeros_(net[-1].bias)
+                optimizer = torch.optim.Adam(net.parameters(), lr=0.01, weight_decay=0.005)
+                anchor = torch.tensor(x[:, 0], dtype=torch.float32)
+                for _ in range(100):
+                    optimizer.zero_grad()
+                    p = (anchor + net(train[:, :width]).flatten()).sigmoid()
+                    (p - labels).square().mean().backward()
+                    optimizer.step()
+                with torch.no_grad():
+                    delta = net(evaluate[:, :width]).flatten()
+                    forecasts.append((torch.from_numpy(z[:, 0]) + delta).sigmoid().numpy())
+        return np.mean(forecasts, axis=0)
+
+    qwen = LogisticRegression().fit(x[:, 1:], y).predict_proba(z[:, 1:])[:, 1]
+    linear = LogisticRegression().fit(train.numpy(), y).predict_proba(evaluate.numpy())[:, 1]
+    return {"qwen": qwen, "average": (eval_stats + qwen) / 2, "linear": linear,
+            "stats_only": residual(1), "combined": residual(2)}
+
+
 def fine_tune_reports(model, stats, reports, target, learning_rate, weights=None):
     model.statistics.requires_grad_(False)
     model.output.requires_grad_(False)
