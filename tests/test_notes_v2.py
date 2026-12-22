@@ -811,6 +811,48 @@ class NotesV2Tests(unittest.TestCase):
             with patch.object(articles, "normalize_game", return_value=final):
                 self.assertEqual(articles.season_games(current)[0]["scheduled_start_utc"], "2024-11-01T23:00:00Z")
 
+    def test_magic_weekly_preview_matches_each_header_and_rejects_shared_analysis(self):
+        games = [dict(game("one", "2012-11-02T23:00Z", "NYK", "BOS", 2012),
+                      home_abbr="ORL", home_team="Orlando Magic"),
+                 dict(game("two", "2012-11-04T23:00Z", "CLE", "NYK", 2012),
+                      away_abbr="ORL", away_team="Orlando Magic")]
+        url = "https://www.nba.com/magic/magic-weekly-preview-week-1"
+        item = dict(title="Magic Weekly Preview (Week 1)", status="publish", type="article", permalink=url,
+                    date="2012-10-29T14:30Z", modified="2012-10-29T14:30Z")
+        analysis = "Key Matchup: Guards. Instant Analysis: " + "Rebounds and turnovers will be important. " * 17
+        first = "MAGIC VS. CELTICSGame Time Info: Date: Friday, Nov. 2 Time: 7 p.m. Location: Orlando " + analysis
+        later = "MAGIC AT CAVALIERS Game Time Info: Date: Sunday, Nov. 4 Time: 6 p.m. Location: Cleveland " + analysis
+
+        def select(text, **changes):
+            entry = dict(item, contentExpanded=[dict(type="paragraph", text=text)], **changes)
+            with patch.object(articles, "article_state", return_value=entry):
+                return list(articles.article_records("ORL", url, b"html", articles.game_index(games),
+                                                     notes.records_before(games), 60, retrieved="2026-01-01T00:00Z"))
+
+        one, two = select(first + later)
+        self.assertEqual([one["lines"], two["lines"]], [[1, 2], [3, 4]])
+        self.assertNotIn("CAVALIERS", one["text"])
+        self.assertNotIn("CELTICS", two["text"])
+        pregame.check_shared(*(dict(r, source_lines=r["lines"]) for r in (one, two)))
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            pregame.check_shared(dict(one, source_lines=one["lines"]), dict(two, source_lines=[2, 4]))
+        for old, new in (("AT ", "VS. "), ("Sunday,", "Friday,"), ("Nov. 4", "Nov. 5"),
+                         ("6 p.m.", "5 p.m."), ("Game Time Info:", "Missing time:")):
+            bad = later.replace(old, new)
+            self.assertEqual([r["game_id"] for r in select(first + bad)], ["one"])
+        self.assertEqual([r["game_id"] for r in select(first + later + " Game Time Info: second meeting")], ["one"])
+        self.assertEqual([r["game_id"] for r in select(first + later + later)], ["one"])
+        self.assertEqual(select(first + later, modified="2012-11-05T00:00Z"), [])
+        self.assertEqual(select(first + later, permalink=url + "-other"), [])
+
+    def test_wolves_weekly_preview_uses_central_time_and_omits_broadcast_lines(self):
+        fixture = dict(game("one", "2017-02-07T01:00Z", "NYK", "BOS", 2016, date="2017-02-06"),
+                       home_abbr="MIN", home_team="Minnesota Timberwolves")
+        section = "Monday\nWolves vs. Celtics, 7 p.m.\n830 WCCO\nTickets\nWhy you should attend: Defense."
+        text = articles.weekly_matchup("MIN", fixture, section)
+        self.assertEqual(text, "Monday Wolves vs. Celtics, 7 p.m.\nWhy you should attend: Defense.")
+        self.assertIsNone(articles.weekly_matchup("MIN", fixture, section.replace("7 p.m.", "8 p.m.")))
+
     def test_weekly_calendar_selects_only_the_dated_matchup(self):
         first = dict(game("one", "2012-11-20T00:30Z", "NYK", "BOS", 2012, date="2012-11-19"),
                      home_abbr="ATL", home_team="Atlanta Hawks")

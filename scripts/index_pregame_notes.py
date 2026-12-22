@@ -14,7 +14,7 @@ from pypdf import PdfReader
 from capture_pregame_notes import DEST, slate_lock, verified_pdfs
 from collect_notes_v2 import CONFIG_PATH, DATA, cutoff_of, note_text, note_texts, read_rows, working_history
 from collect_pilot import ROOT, stamp
-from collect_recent_articles import DIRECTORY, HISTORICAL, report_rank, season_games, wire_credit
+from collect_recent_articles import DIRECTORY, HISTORICAL, report_rank, season_games, weekly_url, wire_credit
 from nba_dataset import resolve_source_path, write_table
 from notes_snapshot import availability_time, digest, source_bytes
 
@@ -217,8 +217,11 @@ def articles(*, syndicated=False):
 
 def check_shared(first, second):
     """A shared packet or weekly calendar must have disjoint selections."""
-    weekly = all(row["kind"] == "matchup_preview" and row["publisher"] == "ATL"
-                 and row.get("source_lines") and row["raw_path"].endswith(".pdf") for row in (first, second))
+    weekly = first["publisher"] == second["publisher"] and all(
+        row["kind"] == "matchup_preview" and row.get("source_lines") and (
+            row["publisher"] == "ATL" and row["raw_path"].endswith(".pdf")
+            or weekly_url(row["publisher"], row["url"]))
+        for row in (first, second))
     if first["kind"] != second["kind"] or first["game_id"] != second["game_id"] and not weekly:
         raise ValueError("One source linked to different games or formats")
     if first["publisher"] == second["publisher"] and not weekly:
