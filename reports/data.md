@@ -22,13 +22,13 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 
 | Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 20 (425 games) |
 |---|---:|---:|
-| Full team PDFs | 2,730 / 299 | 205 / 131 |
-| Add team game notes and labeled notes sections | 4,766 / 801 | 267 / 141 |
-| Add labeled scouting sections | 5,729 / 1,019 | 267 / 141 |
-| Add reviewed reprints and excerpts | 5,830 / 1,093 | 267 / 141 |
-| Add team-site matchup previews | 9,672 / 2,322 | 296 / 156 |
+| Full team PDFs | 2,797 / 300 | 205 / 131 |
+| Add team game notes and labeled notes sections | 4,853 / 811 | 267 / 141 |
+| Add labeled scouting sections | 5,821 / 1,043 | 267 / 141 |
+| Add reviewed reprints and excerpts | 5,921 / 1,117 | 267 / 141 |
+| Add team-site matchup previews | 9,770 / 2,402 | 296 / 156 |
 
-Separate neutral previews cover 5,636 historical games and 418 current games through Dec 20. Counting each game once across team and neutral sources gives 11,869 historical games and all 425 current games. Attributed wire copy and near-identical previews shared across sites count as neutral. A neutral preview never counts toward a team pair.
+League and wire previews cover 5,835 historical games and 418 current games through Dec 20. Counting each game once across team, league and wire sources gives 12,047 historical games and all 425 current games. Independent local previews cover 128 more historical games, bringing the total to 12,175. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 8,911 historical games and all 425 current games through Dec 20. Each current report is dated within 15 minutes of the cutoff. In 404 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 

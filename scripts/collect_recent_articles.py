@@ -27,7 +27,8 @@ MONTH_NAMES = {*calendar.month_name, *calendar.month_abbr, "Sept"}
 PREVIEW = re.compile(
     r"\b(?:preview(?:ing)?|game notes|pre[- ]?game|game ?day|game ?time|scouting report|behind the numbers|"
     r"things (?:you (?:should |need to ))?know|things to know|(?:three|five) keys|keys to (?:the game|victory|beat)|"
-    r"before the tip|inside the matchup|everything you need to know|game at a glance|shootaround report|rival report|"
+    r"before the tip|inside the matchup|everything you need to know|game at a glance|shootaround (?:report|notes)|"
+    r"series notes|rival report|"
     r"what to (?:watch|know)|how to watch|what \d watch|key matchup|game (?:guide|capsule|primer)|sneak peek)\b", re.I)
 BULLS_COLUMN = re.compile(r"^Chuck(?:['’]s Daily Check In| Checks In)\b", re.I)
 PELICANS_COLUMN = re.compile(r"^Pelicans shootaround update\b", re.I)
@@ -405,9 +406,13 @@ def mentions_opponent(game, team, text):
             or bool(re.search(r"\b" + code + r"\b", text)))
 
 
-def candidate_title(title, *, notes_column=False):
+def candidate_title(title, *, notes_column=False, preview_path=False):
     # Keep dated titles and team records distinct from headlines with final scores.
     title = re.sub(r"\(\d{1,2}[-–]\d{1,2}(?:, \d{1,2}[-–]\d{1,2} (?:away|home))?\)", "", title, flags=re.I)
+    # Regular-season previews can discuss the playoff race or the All-Star break.
+    if PREVIEW.search(title):
+        title = re.sub(r"\b(?:all[- ]star break|playoff (?:race|push|picture|position(?:ing)?|spot|"
+                       r"hopes|berth|implications|hunt|seeding)|playoffs approaching)\b", "", title, flags=re.I)
     if "game preview" in title.lower():
         title = re.sub("^Get tickets to Timberwolves", "Timberwolves", title, flags=re.I)
     if "recap" in title.lower() and not re.search(r"recap.*\bpreview\b", title, re.I):
@@ -417,7 +422,8 @@ def candidate_title(title, *, notes_column=False):
         return not EXCLUDE.search(title)
     if STATUS_ONLY.search(title) and not re.search(r"\bpreview\b|how to watch|game notes", title, re.I):
         return False
-    return not EXCLUDE.search(title) and bool(PREVIEW.search(title) or FIXTURE.search(title) or BULLS_COLUMN.search(title))
+    return not EXCLUDE.search(title) and bool(preview_path or PREVIEW.search(title) or FIXTURE.search(title)
+                                             or BULLS_COLUMN.search(title))
 
 
 def preview_content(team, title, text):
@@ -532,6 +538,22 @@ def archive_time(url, raw, archive):
     return captured
 
 
+def fixture_records(game, opening, before):
+    """Each record must follow its own team in the preview, in either home/away order."""
+    if "home_score" not in game:
+        return False
+    records = list(re.finditer(r"\((\d{1,2})[-–](\d{1,2})(?:, [^)]+)?\)", opening[:510]))
+    if len(records) != 2:
+        return False
+    parts = (opening[:records[0].start()], opening[records[0].end():records[1].start()])
+    for order in (("home", "away"), ("away", "home")):
+        if all(tuple(map(int, record.groups())) == before[game["game_id"], side]
+               and mentions_opponent(game, game[other + "_abbr"], part)
+               for record, part, side, other in zip(records, parts, order, reversed(order))):
+            return True
+    return False
+
+
 def match_article(games, team, reference, tags, path, title, opening, before):
     """Find a single fixture. A passing mention of another team is never a fixture tag."""
     if isinstance(games, dict):
@@ -558,6 +580,10 @@ def match_article(games, team, reference, tags, path, title, opening, before):
             elif ("game notes" in title.lower() and "home_score" in game
                   and records == sorted(before[game["game_id"], side] for side in ("home", "away"))):
                 matches.append((game, "both_pregame_records"))
+        if not matches and PREVIEW.search(title):
+            day = reference.astimezone(ET).date().isoformat()
+            matches = [(g, "printed_team_records") for g in upcoming
+                       if g["game_date_et"] == day and fixture_records(g, opening, before)]
         return matches[0] if len(matches) == 1 else (None, None)
     # On back-to-backs a preview for the second game can appear before
     # the first game tips. Only a dated URL can bypass the nearer game.
@@ -615,11 +641,12 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     title = html.unescape(item["title"]).strip()
     site = SITE.get(team, SLUGS[team])
     target = urlsplit(url)
+    preview_path = team == "OKC" and target.path.startswith("/thunder/preview/")
     if (target.hostname != "www.nba.com" or not target.path.startswith(f"/{site}/")
             or target.scheme not in (("http", "https") if archive else ("https",))
             or item["permalink"].rstrip("/") != url.rstrip("/")
             or item["status"] != "publish" or item["type"] not in ("article", "post")
-            or not candidate_title(title, notes_column=team == "NOP")):
+            or not candidate_title(title, notes_column=team == "NOP", preview_path=preview_path)):
         return None
     # A dated archive capture provides an upper bound when older templates
     # contain a day without a timestamp. Never assign midnight to that day.
@@ -700,12 +727,20 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     # same day's named opponent in a dedicated section or tagged opening.
     same_day = reference.astimezone(ET).date().isoformat() == day
     section = section_names_opponent(game, team, kind, body)
+    printed = (kind in {"notes_section", "scouting_section"} and (same_day or tagged_game(game, team, tags))
+               and fixture_records(game, opening, before))
+    # Some Oklahoma City headlines are slogans. Use the printed matchup date above the broadcast block.
+    tip = datetime.fromisoformat(day)
+    thunder = (preview_path and mentions_opponent(game, team, opening)
+               and (named or mentions_opponent(game, team, target.path.replace("-", " ")))
+               and re.match(rf"Date:\s*(?:{tip:%A}, )?(?:{tip:%B}|{tip:%b}\.?) 0?{tip.day}, {tip.year}"
+                            r"\s*(?:Tip[- ]Off )?Time:\s*\d", opening, re.I))
     shootaround = team == "NOP" and same_day and PELICANS_COLUMN.search(title) and section
     if team == "NOP" and not shootaround and not candidate_title(title):
         return None
     if team == "BKN" and kind == "matchup_preview" and section:
         section = tagged_game(game, team, tags)
-    if not named and not column:
+    if not named and not column and not thunder:
         if re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
             return None
         outlook = (same_day and kind == "scouting_section" and body.startswith("Opponent Outlook")
@@ -713,12 +748,13 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         scene = (team == "PHI" and same_day and title.startswith("Game Preview")
                  and "Scene Setter:" in opening[:170] and LOOKAHEAD.search(opening))
         tagged = (tags or legacy or outlook or scene) and mentions_opponent(game, team, opening)
-        if not shootaround and not (PREVIEW.search(title) and (tagged or same_day and section)):
+        if not shootaround and not (PREVIEW.search(title) and (tagged or printed or same_day and section)):
             return None
     dated_shootaround = (team == "NOP" and same_day and named
                          and re.search(r"^Shootaround(?: update)?: .*\(\d{1,2}/\d{1,2}/\d{2,4}\)", title, re.I)
                          and mentions_opponent(game, team, opening) and SCOUTING.search(body))
-    preview = PREVIEW.search(title) or column or shootaround or dated_shootaround or (section and named) or (
+    preview = PREVIEW.search(title) or column or shootaround or dated_shootaround or thunder or (
+        named and (section or printed)) or (
         item.get("category") in ("Game Preview", "WU Game Preview")) or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))
     # Evaluate an unlabeled story using the complete article even if only a
@@ -814,11 +850,12 @@ def discover(team, slug, start, end, index, *, upcoming=False):
     sitemap = {"CHA": "hornets", "PHI": "76ers", "POR": "trail blazers"}.get(team, slug)
     urls, failures, editions = set(), {}, {}
 
-    def wanted(day, title):
-        if not (start <= day[:10] <= end and candidate_title(title, notes_column=team == "NOP")):
+    def wanted(day, title, permalink):
+        thunder = team == "OKC" and urlsplit(permalink).path.startswith("/thunder/preview/")
+        if not (start <= day[:10] <= end and candidate_title(title, notes_column=team == "NOP", preview_path=thunder)):
             return False
         games = index.get((team, datetime.fromisoformat(day[:10]).date()), [])
-        return any(PREVIEW.search(title) or (team == "CHI" and BULLS_COLUMN.search(title))
+        return any(thunder or PREVIEW.search(title) or (team == "CHI" and BULLS_COLUMN.search(title))
                    or (team == "NOP" and PELICANS_COLUMN.search(title))
                    or mentions_opponent(g, team, title) for g in games)
 
@@ -832,8 +869,9 @@ def discover(team, slug, start, end, index, *, upcoming=False):
                 continue
             for entry in ElementTree.fromstring(fetch(url.replace(" ", "%20"))[0]):
                 day = entry.findtext(".//{*}publication_date") or ""
-                if wanted(day, entry.findtext(".//{*}title") or ""):
-                    urls.add(entry.findtext("{*}loc"))
+                permalink = entry.findtext("{*}loc")
+                if wanted(day, entry.findtext(".//{*}title") or "", permalink):
+                    urls.add(permalink)
     except (OSError, ElementTree.ParseError, ValueError) as error:
         failures[sitemap_url] = str(error)
     feeds = ["category/news"]
@@ -853,7 +891,7 @@ def discover(team, slug, start, end, index, *, upcoming=False):
                 break
             items = data.get("items") or []
             for item in items:
-                if item.get("type") in {"article", "post"} and wanted(item["date"], item["title"] or ""):
+                if item.get("type") in {"article", "post"} and wanted(item["date"], item["title"] or "", item["permalink"]):
                     urls.add(item["permalink"])
                     if not upcoming and meta["resolved_url"] == url:
                         editions[item["permalink"]] = (raw, meta)

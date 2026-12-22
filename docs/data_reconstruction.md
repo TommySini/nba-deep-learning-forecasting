@@ -85,13 +85,17 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 .venv/bin/python scripts/index_pregame_notes.py --validate
 ```
 
-### Neutral previews
+### Matchup previews
 
-Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one neutral preview per game. A team can republish wire copy. A credit in a byline, dateline or copyright notice identifies some of these stories. To catch uncredited copies, compare previews of the same game across sites. Treat them as shared when at least 85% of the smaller set of distinct seven-word phrases appear in both texts, with at least 50 phrases in each set. A shared preview cannot supply a team side. This comparison excludes dedicated notes and scouting sections.
+Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one preview per game. Filter on `preview_kind` to distinguish league pages (`league`), sports news services and broadcasters (`wire`), and independent local coverage (`independent`). None contribute a team side.
 
-Rebuild the neutral table after the team journals and before the team index. Without the neutral table the index can check copies across team sites only. The current-season coverage CSV uses the same rule. Refresh it with `.venv/bin/python scripts/capture_pregame_notes.py --write-coverage`.
+A team can republish wire copy. A credit in a byline, dateline or copyright notice identifies some of these stories. To catch uncredited copies, compare previews of the same game across sites. Treat them as shared when at least 85% of the smaller set of distinct seven-word phrases appear in both texts, with at least 50 phrases in each set. A shared preview cannot supply a team side. This comparison excludes dedicated notes and scouting sections.
+
+Rebuild the preview table after the team journals and before the team index. Without the preview table the index can check copies across team sites only. The current-season coverage CSV uses the same rule. Refresh it with `.venv/bin/python scripts/capture_pregame_notes.py --write-coverage`.
 
 For Field Level Media and FOX Sports, check both publication and revision times against the cutoff. Match the scheduled opponents to the headline and opening text, or to the matchup above a syndicated capsule. A reviewed passage and game ID in a Field Level Media receipt can resolve a mislabeled category or omitted weekday. A reused URL is evidence only for the saved edition. Modern NBA.com pages require an unstarted game, the scheduled matchup and tipoff, and a pregame capture. For older NBA.com pages, match the date and both clubs in the archived game URL and page title, then check the preview heading and opening. Extract only the preview paragraphs from a capture at or before cutoff. Other tabs can contain results.
+
+Use independent FanSided articles only when no league or wire preview qualifies. Check the local publication against the scheduled clubs and require a named author. The canonical date, publication day in Eastern time and game date must agree. Both publication and revision timestamps must match across the page metadata and be at or before cutoff. Keep editorial paragraphs with matchup analysis, omitting embedded feeds, promotions and betting material. Require both teams in the title and lead, and a game-day reference in the text.
 
 The offline rebuild requires the saved team journals and `data/raw/matchup_previews/`, including receipts. A source hash covers the entire saved response, which can include several articles. The article ID and text hash identify the selection. Use `--upcoming` after saving the daily schedules. To fetch a Field Level Media window, pass `--after` and `--before` with UTC offsets. Repeat the rebuild after importing finals.
 
