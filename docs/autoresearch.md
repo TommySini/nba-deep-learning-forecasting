@@ -94,6 +94,22 @@ Swapping the teams in the phrase control raised DEV loss from 0.24263 to 0.28133
 
 The [gate](../scripts/train_report_conditioned_network.py) adapts an [input-dependent mixture of experts](https://www.cs.toronto.edu/~hinton/absps/jjnh91.pdf). It learns a text weight between zero and one from both forecasts' confidence, their disagreement and optional pregame source information. Missing text leaves the lineup forecast unchanged. A fixed-weight control minimizes Brier on the same earlier-season forecasts. With the existing Qwen4 rotation and MiniLM model, the fixed blend used 19.8% Qwen and scored 0.20494 on DEV. The source-aware gate averaged 20.2% and scored 0.20510. Neither displaced the lineup network.
 
+### Reading the preview before the scouts
+
+Fit a rank-eight adapter to the final attention output projection of Qwen2.5-0.5B-Instruct. Cache the frozen states at three positions in a causal pass through each pregame packet, after the complete screened reading, after the rotation card and before the first word of the answer. The first position cannot see the later measurements. The run kept 13,478,634 tokens, including instructions. Home-win labels come only from TRAIN. Each DEV base model uses 13,208 games. The lineup network and Qwen forecast independently.
+
+| Model | TRAIN out of fold (5,829) | TRAIN scout inputs (646) | DEV (1,794) | DEV scout inputs (246) |
+| --- | ---: | ---: | ---: | ---: |
+| Fourteen pregame measurements, logistic regression | 0.21690 | 0.21734 | 0.20812 | 0.19811 |
+| Qwen reading the article | 0.24862 | 0.24782 | 0.24599 | 0.24409 |
+| Add the written rotations | 0.22645 | 0.22700 | 0.21854 | 0.21284 |
+| Also give the head the measurements | 0.22211 | 0.22373 | 0.20980 | 0.19975 |
+| Also train on the four factors | 0.22180 | 0.22404 | 0.21002 | 0.19942 |
+
+The largest gain came from the pregame measurements. The adapter with measurements trailed logistic regression by 0.00167 (95% date interval −0.00105 to +0.00447). Switching the loss to Brier gave 0.20987. One separate TRAIN-target control mixed in 30% market probability where a quote existed and scored 0.20972. All model inputs exclude quotes.
+
+Two checks on the sources made little difference. Replacing 209 other TRAIN readings and filling two missing ones with 211 additional shared articles moved the directional DEV score from 0.24210 to 0.24209 at a fixed penalty. Separately, count how often each listed player appeared by name outside injury lists in the last 25 team previews. Require strictly earlier game dates, require the current injury report by the cutoff, and give the fit only anonymous differences. Weighting absences by earlier mentions changed lineup Brier by −0.00002 (−0.00010 to +0.00006) on DEV and +0.00340 on the preceding 2,460 games. Keep both as diagnostics.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.

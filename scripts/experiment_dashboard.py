@@ -52,16 +52,19 @@ def pilot_panel(panel, expanded=False):
     columns = "".join(f"<th>{escape(labels.get(group, group))} ({counts[group]:,})</th>" for group in GROUPS)
     models = panel["models"]
     references = {"network_delta": "Lineup network · no prices", "preview_delta": "Ranked sentences · first 190 tokens",
-                  "article_delta": "MPNet · pooled article", "fixed_delta": "Fixed blend",
                   "paired_delta": "Published stats",
                   "blend_delta": "Net rating blend + counts",
                   "previous_delta": "Blend + prior season", "market_delta": "Cutoff moneyline"}
     references = {key: label for key, label in references.items() if any(key in row for row in models.values())}
+    for key, label in panel.get("controls", {}).items():
+        if not key.endswith("_delta") or key in references:
+            raise ValueError(f"Invalid comparison key {key}")
+        references[key] = label
     options = []
     for key, label in references.items():
         if label not in models or any(key not in row for name, row in models.items() if name != label):
             raise ValueError(f"Incomplete paired comparisons against {label}")
-        options.append(f'<option value="{key}">{label}</option>')
+        options.append(f'<option value="{escape(key)}">{escape(label)}</option>')
     selector = ('<label>Compare paired DEV scores with <select>' + "".join(options) + '</select></label>'
                 if options else "")
     body = []
@@ -76,7 +79,7 @@ def pilot_panel(panel, expanded=False):
                     raise ValueError(f"{name} uses different DEV games from the panel")
                 lo, hi = delta["day_ci95"]
                 interval = f"{delta['delta']:+.5f} [{lo:+.5f}, {hi:+.5f}]"
-            intervals.append(f'<span data-ref="{key}"{"" if not intervals else " hidden"}>{interval}</span>')
+            intervals.append(f'<span data-ref="{escape(key)}"{"" if not intervals else " hidden"}>{interval}</span>')
         body.append(f'<tr><td>{escape(name)}</td>{values}<td>{"".join(intervals)}</td></tr>')
     dates = panel.get("dates", {}).get("DEV with reports")
     period = f'<span>{escape(" to ".join(dates))}</span>' if dates else ""

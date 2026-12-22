@@ -209,10 +209,12 @@ class AvailabilityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different DEV games"):
             render_study(study)
 
-    def test_text_and_gate_controls_use_matched_games(self):
-        for key, control in (("article_delta", "MPNet · pooled article"), ("fixed_delta", "Fixed blend")):
+    def test_experiment_controls_use_matched_games(self):
+        for key, control in (("article_delta", "MPNet · pooled article"), ("fixed_delta", "Fixed blend"),
+                             ("numeric_delta", "Fourteen pregame features · logistic")):
             delta = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}
             panel = {"title": "Reading", "note": "Matched",
+                     "controls": {key: control},
                      "games": dict(zip(GROUPS, (9, 5, 4, 2))),
                      "models": {control: {"DEV with reports": .2},
                                 "New": {"DEV with reports": .19, key: delta}}}
@@ -220,6 +222,19 @@ class AvailabilityTest(unittest.TestCase):
             delta["n"] += 1
             with self.assertRaisesRegex(ValueError, "different DEV games"):
                 pilot_panel(panel)
+
+    def test_report_control_labels_are_escaped_and_complete(self):
+        key = "blind_delta"
+        label = "Blind <column>"
+        panel = {"title": "Writer", "note": "", "games": dict.fromkeys(GROUPS, 3),
+                 "controls": {key: label}, "models": {label: {}, "Guided": {}}}
+        with self.assertRaisesRegex(ValueError, "Incomplete paired comparisons"):
+            pilot_panel(panel)
+        panel["models"]["Guided"][key] = {"n": 3, "delta": .01, "day_ci95": [-.02, .03]}
+        self.assertIn('value="blind_delta">Blind &lt;column&gt;</option>', pilot_panel(panel))
+        panel["controls"] = {"TRAIN": label}
+        with self.assertRaisesRegex(ValueError, "Invalid comparison key"):
+            pilot_panel(panel)
 
     def test_pilot_panel_limits_display_to_matched_train_dev_cohorts(self):
         comparison = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}
