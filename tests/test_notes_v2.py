@@ -217,6 +217,7 @@ class NotesV2Tests(unittest.TestCase):
         g = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
         self.assertTrue(articles.reports_final(g, "BOS", "In a 110–100 home win over the Cavaliers, they rallied."))
         self.assertTrue(articles.reports_final(g, "CLE", "A 100-110 loss to Boston."))
+        self.assertTrue(articles.reports_final(g, "BOS", "After tonight’s 110-100 trouncing of the Cavaliers."))
         self.assertFalse(articles.reports_final(g, "CLE", "In a 100-110 loss to Chicago on Friday."))
         self.assertFalse(articles.reports_final(g, "CLE", "Last week’s 112-110 win over the Celtics."))
 
@@ -983,8 +984,12 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(fixture, self.game)
         self.assertEqual(row["text"], self.lead + "\n" + ("Both teams will rely on scoring in the paint. " * 30).strip())
         self.assertIsNone(previews.local_story(raw.replace(b'content="2024', b'content="2025'), meta, self.fixtures))
+        for title in ("Knicks host Celtics", "Knicks vs. Celtics pre-game report", "Celtics at Knicks: Game Outlook"):
+            self.assertEqual(previews.local_story(*self.local_page(headline=title), self.fixtures)[0], self.game)
         for changes in ({"modified": "2024-12-17T23:00:01Z"}, {"slug": "soaringdownsouth"}, {"slug": "unknown"},
                         {"day": "2024/12/18"}, {"headline": "Preview: Bucks at Knicks"},
+                        {"headline": "Knicks handle business against Celtics"},
+                        {"headline": "Knicks host Celtics and look to cover the spread"},
                         {"headline": "Preview: Celtics at Knicks, picks and odds"}):
             with self.subTest(changes=changes):
                 self.assertIsNone(previews.local_story(*self.local_page(**changes), self.fixtures))
@@ -1035,6 +1040,44 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertNotIn("five points", row["text"])
         self.assertIsNone(parse(edited="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(override="2024-12-16T22:00:00Z"))
+
+    def test_daily_thunder_primer_needs_a_dated_edition_and_ignores_the_reader_poll(self):
+        game = dict(self.game, home_abbr="OKC", home_team="Oklahoma City Thunder")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}
+        origin = "https://www.dailythunder.com/"
+        url = origin + "celtics-vs-thunder-pregame-primer-2/"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        published = "2024-12-17T14:00:00Z"
+        item = {"@type": "Article", "url": url, "mainEntityOfPage": url,
+                "headline": "Celtics vs. Thunder: Pregame Primer - Daily Thunder", "keywords": "Featured, Preview",
+                "author": {"@type": "Person", "name": "Writer"},
+                "publisher": {"url": origin, "name": "Daily Thunder"},
+                "datePublished": published, "dateModified": "2024-12-17T12:00:00Z"}
+
+        def parse(**changes):
+            article = dict(item, **changes)
+            raw = f'''<link rel="canonical" href="{url}">
+            <script type="application/ld+json">{json.dumps(article)}</script>
+            <meta property="article:published_time" content="{article["datePublished"]}">
+            <meta property="article:modified_time" content="{article["dateModified"]}">
+            <div class="single-content gh-content gh-canvas">
+            <h3>Boston Celtics (0-0) at Oklahoma City Thunder (0-0)</h3>
+            <p>TV: Channels for the broadcast of the game.</p>
+            <ul><li>Tonight the Thunder will face the Celtics. Turnovers, rebounds, defense and shooting matter.</li></ul>
+            <h2>Game poll:</h2><p>A reader comment on a previous game belongs elsewhere.</p></div>
+            <div class="gh-canvas"><p>Newer stories appear in the footer of the page.</p></div>'''
+            return previews.local_story(raw.encode(), meta, fixtures)
+
+        fixture, row = parse()
+        self.assertEqual(fixture, game)
+        self.assertEqual(row["available_utc"], stamp(published))
+        self.assertEqual(row["title"], "Celtics vs. Thunder: Pregame Primer")
+        self.assertIn("Turnovers", row["text"])
+        self.assertNotRegex(row["text"], r"Channels|reader comment|Newer stories")
+        self.assertIsNone(parse(mainEntityOfPage=origin + "another-game/"))
+        self.assertIsNone(parse(datePublished="2024-12-16T14:00:00Z"))
+        self.assertIsNone(parse(dateModified="2024-12-17T23:00:01Z"))
+        self.assertIsNone(parse(headline="Celtics Pregame Primer - Daily Thunder"))
 
     def test_independent_preview_is_labeled_and_yields_to_a_wire_copy(self):
         with tempfile.TemporaryDirectory(dir=previews.ROOT) as tmp, patch.object(previews, "RAW", Path(tmp)):

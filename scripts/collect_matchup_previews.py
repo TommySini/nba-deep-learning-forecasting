@@ -33,7 +33,7 @@ FOX_OTHER = "https://www.foxsports.com/stories/other/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
-LOCAL = re.compile(r"https://([a-z0-9]+)\.com/(20\d{2}/\d{2}/\d{2})/[\w-]+/?")
+LOCAL = re.compile(r"https://(?:([a-z0-9]+)\.com/(20\d{2}/\d{2}/\d{2})/|www\.(dailythunder)\.com/)[\w-]+/?")
 # Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
     "soaringdownsouth": "ATL", "hardwoodhoudini": "BOS", "swarmandsting": "CHA",
@@ -45,8 +45,10 @@ MARKETS = {
     "orlandomagicdaily": "ORL", "thesixersense": "PHI", "valleyofthesuns": "PHX",
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
     "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR", "nothinbutnets": "BKN",
+    "dailythunder": "OKC",
 }
 PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|moneyline|"
+                   r"cover(?:ing)? (?:the )?spread|"
                    r"favou?rites? by|favou?red by|point (?:favou?rites?|underdogs?)|against the spread|"
                    r"over[ /–—-]*under|gambling|draftkings|fanduel|vegas (?:line|says|has))\b", re.I)
 PROMO = re.compile(
@@ -209,29 +211,48 @@ def republic_article(page, url, schemas):
             or item["mainEntityOfPage"]["@id"] != web["@id"] or "Pre-Game" not in item["articleSection"]
             or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I)):
         return
-    for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
-        times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
-        if item[key] != web[key] or len(times) != 1 or stamp(times[0]) != stamp(item[key]):
-            return
+    if any(item[key] != web[key] for key in ("datePublished", "dateModified")):
+        return
     body, end, _ = page.partition('<div class="entry-content" itemprop="text">')[2].partition("</article>")
     if end:
         return item, publisher["name"], body
 
 
+def thunder_article(page, url, schemas):
+    """Daily Thunder reuses primer slugs. Require the canonical article and its dated edition."""
+    articles = [a for a in schemas if isinstance(a, dict) and a.get("@type") == "Article"]
+    if len(articles) != 1:
+        return
+    item = articles[0]
+    publisher, author = item["publisher"], item["author"]
+    if (publisher.get("url") != "https://www.dailythunder.com/" or not url.startswith(publisher["url"])
+            or item["url"] != url or item["mainEntityOfPage"] != url or author.get("@type") != "Person"
+            or not author.get("name") or "Preview" not in item.get("keywords", "").split(", ")
+            or not re.search(r"\b(?:pregame primer|preview)\b", item["headline"], re.I)):
+        return
+    body = page.partition('<div class="single-content gh-content gh-canvas">')[2]
+    body, end, _ = body.partition('<div class="gh-canvas">')
+    if end:
+        return item, publisher["name"], body
+
+
 def local_story(raw, meta, fixtures, before=None):
-    """Select dated editorial paragraphs only. Lists can contain dynamically inserted future headlines."""
+    """Select dated editorial text. Keep site navigation and dynamically inserted headlines out."""
     url = meta["url"]
     match = LOCAL.fullmatch(url)
-    if not match or match[1] not in MARKETS or meta.get("resolved_url") != url:
+    if not match or meta.get("resolved_url") != url:
+        return
+    site = match[1] or match[3]
+    if site not in MARKETS:
         return
     page = raw.decode()
     if f'<link rel="canonical" href="{url}"' not in page:
         return
     schemas = (json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
                                                 page, re.S))
-    republic = match[1] == "raptorsrepublic"
-    if republic:
-        article = republic_article(page, url, schemas)
+    republic, thunder = site == "raptorsrepublic", site == "dailythunder"
+    if republic or thunder:
+        article = (republic_article if republic else thunder_article)(page, url, schemas)
         if not article:
             return
         item, publisher, body = article
@@ -243,28 +264,41 @@ def local_story(raw, meta, fixtures, before=None):
         publisher = html.unescape(item["publisher"]["name"])
         body, end, _ = page.partition('id="article-body"')[2].partition("</article>")
         if (not end or not item["author"].get("name") or item["mainEntityOfPage"]["@id"] != url
-                or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page
-                or f'<meta property="article:modified_time" content="{item["dateModified"]}"' not in page
-                or not re.search(r"\b(?:preview(?:ing)?|game[ -]?day|keys to|things to watch|what to watch|"
-                                 r"scouting report)\b", item["headline"], re.I)):
+                or not re.search(r"\b(?:preview(?:ing)?|game[ -]?day|pre[ -]?game|game outlook|keys (?:to|vs)|"
+                                 r"(?:things|players|matchups|storylines|what) to watch|scouting report|"
+                                 r"matchup breakdown|hosts?|faces?|takes? on|travels? to|"
+                                 r"(?:looks?|hopes?|aims?|seeks?) (?:to|for))\b", item["headline"], re.I)):
+            return
+    for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
+        times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
+        if len(times) != 1 or stamp(times[0]) != stamp(item[key]):
             return
     published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
     title = html.unescape(item["headline"]).strip()
-    if (re.sub("[^a-z0-9]", "", publisher.lower()) != match[1] or PICKS.search(title)
-            or published.astimezone(ET).strftime("%Y/%m/%d") != match[2]
+    if thunder:
+        title = title.removesuffix(" - Daily Thunder")
+    if (re.sub("[^a-z0-9]", "", publisher.lower()) != site or PICKS.search(title)
+            or (match[2] and published.astimezone(ET).strftime("%Y/%m/%d") != match[2])
             or re.search(r"\b(?:draft|series|preseason|recap|postgame|playoffs?|stream|week|game thread|"
                          r"highlights|takeaways|grades|lessons)\b", title, re.I)):
         return
     body = re.sub(r"<(figure|blockquote)\b.*?</\1>", "", body, flags=re.S)
-    if republic:
+    if republic or thunder:
         # Scheduled posts can have a last edit before they were first made public.
         modified = max(published, modified)
-        lines = [("p", "", p) for p in re.findall(r"<p>(.*?)</p>", body, re.S)]
+        if thunder:
+            # The lineup and keys to the game precede the reader poll and prior comment.
+            body = re.split(r"<h[23][^>]*>\s*(?:Game poll|Poll|#?\s*COTN)\b", body, maxsplit=1, flags=re.I)[0]
+            lines = [(tag, "", p) for tag, p in re.findall(r"<(h3|p|li)>(.*?)</\1>", body, re.S)]
+        else:
+            lines = [("p", "", p) for p in re.findall(r"<p>(.*?)</p>", body, re.S)]
     else:
         lines = re.findall(r'<(p|h2) id="inline-text-(\d+)"[^>]*>(.*?)</\1>', body, re.S)
     paragraphs = []
     for tag, number, markup in lines:
         line = " ".join(strip_html(markup).split())
+        if thunder and re.match(r"^(?:View from the enemy|TV\b|Radio\b|Tip at|Sponsored by|\d[^@]{0,15}@)", line, re.I):
+            continue
         # The old Toronto column ends with a separate betting section.
         if republic and re.match(r"^(?:(?:my|the) picks?|the lines?|averages say|vegas|blake says)\b", line, re.I):
             break
@@ -278,7 +312,7 @@ def local_story(raw, meta, fixtures, before=None):
     if len(SCOUTING.findall(text)) < 4:
         return
     return published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
-                           publisher, url, url, title, text, market=MARKETS[match[1]], before=before)
+                           publisher, url, url, title, text, market=MARKETS[site], before=before)
 
 
 def published_story(fixtures, received, published, modified, publisher, url, article_id, title, text,

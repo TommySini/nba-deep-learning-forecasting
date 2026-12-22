@@ -461,7 +461,8 @@ def reports_final(game, team, text):
     """A recap can put the publisher and the result in separate paragraphs."""
     home, away = game["home_score"], game["away_score"]
     score = rf"(?<!\d)(?:{home}{DASH}{away}|{away}{DASH}{home})(?!\d)"
-    result = r"\s+(?:\w+ ){0,3}(?:win over|victory over|loss to|defeat (?:of|at|against))\s+([^\n.,;]{1,45})"
+    result = (r"\s+(?:\w+ ){0,3}(?:(?:win|victory) (?:over|against)|loss to|defeat (?:of|at|against|by)|"
+              r"(?:trouncing|rout) of)\s+([^\n.,;]{1,45})")
     return any(mentions_opponent(game, team, m[1]) for m in re.finditer(score + result, text, re.I))
 
 
