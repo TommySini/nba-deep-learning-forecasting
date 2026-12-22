@@ -243,6 +243,41 @@ class NotesV2Tests(unittest.TestCase):
                     page.replace("November 19", "November 21"), page + "\n" + page):
             self.assertIsNone(notes.packet_statistics(bad, 2, fixture, before, "2024-11-19"))
 
+    def test_archived_preview_bullets_require_the_right_opponent_and_both_boundaries(self):
+        fixture = dict(game("g", "2020-03-01T23:00Z", "PHI", "BOS"),
+                       home_abbr="POR", home_team="Portland Trail Blazers")
+        detail = "• Boston's starting lineup has averaged eight more rebounds per game over the last four meetings. " * 2
+        notes = "\n".join(["GAME NOTES", detail.strip(), detail.strip(), detail.strip()])
+        text = f"SERIES NOTES\nAll time record\n{notes}\nINJURY NOTES\nRoster\nBROADCAST NOTES\nCoverage"
+        row = dict(publisher="POR", kind="matchup_preview", title="Portland hosts Boston", text=text)
+        self.assertEqual(articles.preview_notes(fixture, row), ("notes_section", notes))
+        self.assertIsNone(articles.preview_notes(fixture, dict(row, byline="Associated Press")))
+        for broken in [text.replace("INJURY NOTES", "Channels"), text.replace("Boston", "Cleveland"),
+                       text.replace("•", "Result:", 1), text.replace("•", "• Tickets ", 1)]:
+            self.assertIsNone(articles.preview_notes(fixture, dict(row, text=broken)))
+
+    def test_raptors_game_day_requires_the_opposing_heading(self):
+        fixture = dict(game("g", "2015-01-01T23:00Z", "PHI", "BOS"),
+                       home_abbr="TOR", home_team="Toronto Raptors")
+        detail = "The Celtics are shooting well above their season average and lead the league in assists. " * 5
+        notes = "Game Notes\nRaptors\nThe starters are healthy.\nCeltics\n" + detail.strip()
+        row = dict(publisher="TOR", kind="matchup_preview", title="Game Day: Raptors vs. Celtics",
+                   text="Starting lineups\nGame preview\n" + notes)
+        self.assertEqual(articles.preview_notes(fixture, row), ("notes_section", notes))
+        self.assertIsNone(articles.preview_notes(fixture, dict(row, text=notes.replace("\nCeltics\n", "\nHeat\n"))))
+        self.assertIsNone(articles.preview_notes(fixture, dict(row, title="Weekend roundup")))
+
+    def test_preview_removes_the_voting_guide_and_win_total_but_keeps_injuries(self):
+        def paragraphs(*lines):
+            return articles.story_text([dict(type="paragraph", text=s) for s in lines])
+
+        self.assertEqual(paragraphs("Rebounding", "VOTE THE NORTH", "The 2016 NBA All-Star Game",
+                                    "Cast your ballot."), "Rebounding")
+        self.assertEqual(paragraphs("Defense", "Overcoming The Odds", "Last year", "An over/under of 45.",
+                                    "Injury Report:", "Backup unavailable."),
+                         "Defense\nInjury Report:\nBackup unavailable.")
+        self.assertIn("Rim protection", paragraphs("Overcoming The Odds", "Rim protection", "Injury Report:"))
+
     def test_scouting_sections_keep_the_matchup_without_site_furniture(self):
         def extract(team, *lines):
             item = dict(title="Game Preview", contentExpanded=[dict(type="paragraph", text=s) for s in lines])
@@ -3318,6 +3353,17 @@ class MatchupPreviewTests(unittest.TestCase):
         details = " ".join(["Both clubs have rebounded well and forced more turnovers."] * 25)
         text = lead + "\n" + details
         story = edition.replace(self.lead, lead + '</p><p class="shsParagraph2">' + details)
+        short_title = story.replace("Celtics-Knicks Preview", "Knicks seek another victory")
+        no_comment = story.replace("<!--TITLE TEAMS: Celtics v Knicks-->", "")
+        for variant in (short_title, no_comment):
+            self.assertEqual(parse(variant)[1]["text"], text)
+            for old, new in (("16-8", "15-9"), ("Tuesday", "Wednesday"),
+                             ("shsParagraph2", "shsParagraph3"), ("shsHeadlineList", "shsBoxScore")):
+                self.assertIsNone(parse(variant.replace(old, new)))
+            self.assertIsNone(parse(variant, source=url.split("&")[0]))
+            self.assertIsNone(parse(variant, late=True))
+        self.assertIsNone(parse(no_comment.replace("Celtics-Knicks Preview", "Knicks seek another victory")))
+        self.assertIsNone(parse(short_title.replace("Celtics v Knicks", "Knicks v Celtics")))
         proof = dict(game_id=self.game["game_id"], update_day="2024-12-16", text_sha256=previews.digest(text.encode()))
         link = url + "&final=true"
         _, bounded = parse(story, source=link, late=True, review=proof)

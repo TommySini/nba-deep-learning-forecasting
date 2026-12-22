@@ -2659,18 +2659,28 @@ def stats_preview(raw, meta, fixtures, before=None):
         if (len(matchup) != 1 or matchup[0].replace("Los Angeles Clippers", "LA Clippers")
                 != f'{game["away_team"]} at {game["home_team"]}'):
             return
-    elif not labels or not key[3] or team_mentions(game, title[0]) != 2:
+    elif not key[3]:
         return
     day = date.fromisoformat(game["game_date_et"])
     if updated not in {f"{d:%B} {d.day}, {d.year}" for d in (day, day - timedelta(days=1))}:
         return
     notes = re.findall(r'<li class="shsBullet shsBullet\d+">(.*?)</li>', scouting, re.S)
     paragraphs = re.findall(r'<p class="shsParagraph\d+"[^>]*>(.*?)</p>', block, re.S)
-    if evidence == "publisher_date_bound":
-        # Some archive links end in final=true yet serve the standalone
-        # preview. Reject scoreboards and keep only its numbered paragraphs.
+    # A few pre-tip editions omit the team comment or name only one
+    # team in the headline. Verify the story independently in those cases.
+    named = team_mentions(game, title[0])
+    incomplete = not matchup and (not labels or named != 2)
+    if evidence == "publisher_date_bound" or incomplete:
         numbers = re.findall(r'<p class="shsParagraph(\d+)"', block)
         text = "\n".join(" ".join(strip_html(p).split()) for p in paragraphs)
+        if (re.search(r"<!--FINAL-->|shs(?:Masthead|Recap|Scoreboard|BoxScore)", block, re.I)
+                or numbers != [str(i + 1) for i in range(len(paragraphs))]
+                or len(text.split()) < 230 or not FORWARD.search(text)
+                or not msn_fixture(game, "", text, before or {}, fixtures, available)):
+            return
+        notes = []
+    if evidence == "publisher_date_bound":
+        # A link ending in final=true requires a pinned prior-day edition.
         names = stats_names(game)
         ap = text.startswith("(AP) -- ") and title[0] == "-".join(names) + " Preview"
         # Later STATS editions have a descriptive headline. Require both
@@ -2679,13 +2689,15 @@ def stats_preview(raw, meta, fixtures, before=None):
                    and all(re.search(rf"\b{re.escape(name)}\b", title[0]) for name in names)
                    and fixture_sentence(game, game["home_abbr"], text[:800], False))
         if (review.get("game_id") != game["game_id"] or review.get("text_sha256") != digest(text.encode())
-                or not labels or not (ap or feature)
-                or re.search(r"<!--FINAL-->|shs(?:Masthead|Recap|Scoreboard|BoxScore)", block, re.I)
-                or numbers != [str(i + 1) for i in range(len(paragraphs))]
-                or len(text.split()) < 230 or not FORWARD.search(text)
-                or not msn_fixture(game, "", text, before or {}, fixtures, available)):
+                or not labels or not (ap or feature)):
             return
-        notes = []
+    elif incomplete:
+        # Require either the ordered team comment with one team in the
+        # title or a two-team title plus a dated matchup in the lead.
+        if review or not named:
+            return
+        if not labels and (named != 2 or not fixture_sentence(game, game["home_abbr"], text[:800], False)):
+            return
     elif review:
         # The separate scouting list can quote records from other seasons.
         # A reviewed story-only selection starts at the complete opening paragraph.

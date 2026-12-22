@@ -126,6 +126,9 @@ def story_text(blocks):
     # Dallas sometimes appends the line to the last scouting bullet.
     text = re.sub(r"(?im) \. \. \. [^.\n]{1,40} are favored [^\n]*?vegasinsider\.com\.[ \t]*$", "", text)
     text = re.sub(r" Even Vegas recognizes it\. [^.]+according to PointsBet\.", "", text)
+    # Keep the injury list below the Wolves' season betting comparison.
+    text = re.sub(r"(?im)^Overcoming the Odds\s*\n[^\n]*\n[^\n]*\bover/under\b[^\n]*\n(?=Injury Report:)", "", text)
+    text = re.split(r"(?m)^VOTE THE NORTH\s*\n(?=The \d{4} NBA All-Star Game)", text, maxsplit=1)[0]
     text = re.sub(r"\bPREDICTION: [^\n]*\d{2,3}, [^\n]*\d{2,3}\s*$", "", text)
     text = re.sub(r'(?m)^\s*add(?:Byline|Photo)\([^\n]*?\);[ \t]*', '', text)
     text = re.sub(r"(?m)^var switchTo5x=true;stLight\.options\([^\n]*\);\s*", "", text)
@@ -921,12 +924,54 @@ def reviewed_signals(team, title, tagged, same_day, text):
     return count
 
 
+def substantial_notes(game, team, detail, signals):
+    return (len(detail.split()) >= 60 and signals >= 3 and mentions_opponent(game, team, detail)
+            and not re.search(r"\btickets?\b|https?://", detail, re.I))
+
+
+def preview_notes(game, row):
+    """Keep a labeled section only after verifying the complete preview and its credit."""
+    team = row["publisher"]
+    if team not in {"TOR", "POR", "LAC", "CHA", "MIA", "OKC"} or wire_credit(row):
+        return
+    lines = [s.strip() for s in row["text"].splitlines() if s.strip()]
+    for i, heading in enumerate(lines[:-1]):
+        detail = lines[i + 1:]
+        kind = "notes_section"
+        if team == "POR" and heading in ("GAME NOTES", "SERIES NOTES"):
+            # The older series table precedes the actual notes. Later
+            # previews put the bullets directly under Series Notes.
+            stop = "INJURY NOTES" if heading == "GAME NOTES" else "LAST THREE GAMES"
+            if stop not in detail:
+                continue
+            detail = detail[:detail.index(stop)]
+            if len(detail) < 3 or not all(s.startswith("•") for s in detail):
+                continue
+        elif team == "TOR" and row["title"].startswith("Game Day: Raptors") and heading.upper() == "GAME NOTES":
+            if detail[0] in ("Raptors", "Toronto Raptors"):
+                if not any(mentions_opponent(game, team, s) for s in detail if len(s.split()) <= 3):
+                    continue
+            elif heading != "GAME NOTES" or not 3 <= len(detail) <= 6:
+                continue
+        elif (team, heading) in (("LAC", "NOTES"), ("CHA", "Additional Notes")):
+            if len(detail) > 1 and detail[1] not in ("FINAL THOUGHT", "RELATED CONTENT"):
+                continue
+            detail = detail[:1]
+        elif team == "MIA" and heading == "Game Notes:" and "Efficiencies (Rank):" in detail:
+            detail = detail[:detail.index("Efficiencies (Rank):")]
+        elif team == "OKC" and heading == "Scouting Report" and len(detail) <= 3:
+            kind = "scouting_section"
+        else:
+            continue
+        body = "\n".join(detail)
+        if substantial_notes(game, team, body, len(SCOUTING.findall(body))):
+            return kind, heading + "\n" + body
+
+
 def reviewed_heading(game, team, title, selected, following, tagged, same_day):
     """Check both ends of a labeled section printed as ordinary paragraphs."""
     heading, _, detail = selected.partition("\n")
-    if (len(detail.split()) < 60 or not mentions_opponent(game, team, detail)
-            or reviewed_signals(team, title, tagged, same_day, detail) < 3
-            or re.search(r"\btickets?\b|https?://", detail, re.I)):
+    if not substantial_notes(game, team, detail, reviewed_signals(team, title, tagged, same_day, detail)):
         return
     if team == "LAC" and heading == "NOTES" and "\n" not in detail:
         return "notes_section"
@@ -1404,6 +1449,10 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                published_utc=iso(published) if published else None,
                modified_utc=iso(modified) if modified else None, cutoff_utc=iso(cutoff), sha256=digest,
                path=f"articles/{digest}.html.gz", text=body)
+    if kind == "matchup_preview" and not reviewed_lines:
+        passage = preview_notes(game, row)
+        if passage and pregame_text(game, team, passage[1], before, observed):
+            row["kind"], row["text"] = passage
     if api_url:
         row.update(api_url=api_url, path=f"articles/{digest}.json.gz")
     if archive:
