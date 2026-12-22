@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 import zlib
 
-from collect_pilot import Cache, ROOT, iso, stamp, write_json
+from collect_pilot import Cache, ET, ROOT, iso, stamp, write_json
 from postgame_screen import postgame_flags
 
 CONFIG_PATH = ROOT / "config/notes_v2.json"
@@ -516,6 +516,40 @@ def pdf_pages(raw_path):
     if not body.startswith(b"%PDF"):
         raise ValueError("not a PDF")
     return [page.extract_text() or "" for page in PdfReader(io.BytesIO(body)).pages]
+
+
+def hawks_weekly_preview(page, game):
+    """Select one dated matchup in the Hawks' weekly calendar, with 1-based PDF text lines."""
+    home = game["home_abbr"] == "ATL"
+    if not home and game["away_abbr"] != "ATL":
+        return
+    lines = [" ".join(line.split()) for line in page.splitlines()]
+    if (not page.lstrip().startswith("ATLANTA HAWKS WEEKLY CALENDAR") or lines.count("UPCOMING GAMES") != 1
+            or lines.count("PRACTICE/SHOOTAROUND SCHEDULE") != 1):
+        return
+    start, end = lines.index("UPCOMING GAMES") + 1, lines.index("PRACTICE/SHOOTAROUND SCHEDULE")
+    # PDF spacing can split words and even the minutes in a tip time.
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    if tip.date().isoformat() != game["game_date_et"] or tip.hour < 12:
+        return
+    opponent = "vs. " + game["away_team"] if home else "at " + game["home_team"]
+    opponent = opponent.replace("LA Clippers", "Los Angeles Clippers")
+    hour = tip.hour % 12 or 12
+    clocks = [f"{hour}:{tip:%M}"] if tip.minute else [str(hour), f"{hour}:00"]
+    headings = {f"{tip:%A}, {month} {tip.day}, {tip.year} {opponent} ({clock} p.m.)".replace(" ", "")
+                for month in (tip.strftime("%b."), tip.strftime("%B")) for clock in clocks}
+    # The last regular-season calendar may announce the playoffs below the games.
+    end = next((i for i in range(start, end) if re.match(r"\d{4} NBA Playoffs", lines[i])), end)
+    starts = [i for i in range(start, end) if re.match(r"^[A-Za-z]+day,", lines[i].replace(" ", ""))]
+    matches = [(i, j) for i, j in zip(starts, starts[1:] + [end]) if lines[i].replace(" ", "") in headings]
+    if len(matches) != 1:
+        return
+    first, last = matches[0]
+    while not lines[last - 1]:
+        last -= 1
+    text = "\n".join(lines[first:last])
+    if len(text.split()) >= 80 and re.search(r"\b(?:series|meetings?|averag\w+|points)\b", text, re.I):
+        return [first + 1, last], "=== PDF PAGE 1 ===\n" + text
 
 
 def extract(job):

@@ -52,6 +52,8 @@ def page_text(pages, bounds=None):
 
 def pdf_selection(raw, text):
     """Game programs can contain advertising and previews of other fixtures."""
+    if raw.get("scope") == "weekly_calendar":
+        return "matchup_preview", text
     if raw.get("scope") == "program_notes":
         selected = raw.get("program_pages")
         pages = {int(m[1]): m[0].rstrip() for m in re.finditer(
@@ -85,7 +87,8 @@ def historical_sources():
             else:
                 kind, text = pdf_selection(raw, text)
             yield source(gid, doc["team"], kind, directory.name, doc["tier"], availability_time(doc), raw["url"],
-                         resolve_source_path(ROOT, raw["raw_path"]), raw["sha256"], text, raw.get("replay_url"))
+                         resolve_source_path(ROOT, raw["raw_path"]), raw["sha256"], text, raw.get("replay_url"),
+                         lines=raw.get("source_lines"))
 
     pages = defaultdict(dict)
     for batch in pq.ParquetFile(DATA / "note_pages.parquet").iter_batches(columns=["source_sha256", "page", "text"]):
@@ -206,14 +209,16 @@ def articles(*, syndicated=False):
 
 
 def check_shared(first, second):
-    """One document can supply two sides only via disjoint pages or reviewed lines."""
-    if first["game_id"] != second["game_id"] or first["kind"] != second["kind"]:
+    """A shared packet or weekly calendar must have disjoint selections."""
+    weekly = all(row["kind"] == "matchup_preview" and row["publisher"] == "ATL"
+                 and row.get("source_lines") and row["raw_path"].endswith(".pdf") for row in (first, second))
+    if first["kind"] != second["kind"] or first["game_id"] != second["game_id"] and not weekly:
         raise ValueError("One source linked to different games or formats")
-    if first["publisher"] == second["publisher"]:
+    if first["publisher"] == second["publisher"] and not weekly:
         return
     if first["kind"] == "pdf":
         spans = [set(re.findall(r"^=== PDF PAGE (\d+) ===$", row["text"], re.M)) for row in (first, second)]
-    elif first["kind"] == "reprinted_notes":
+    elif first["kind"] == "reprinted_notes" or weekly:
         spans = [range(row["source_lines"][0], row["source_lines"][1] + 1) for row in (first, second)]
     else:
         raise ValueError("One source assigned to both teams")
@@ -230,7 +235,7 @@ def indexed_rows(games, candidates, config):
                 raise ValueError(f"Duplicate scheduled team {gid} {team}")
             sides[gid, team] = dict(season=game["season"], game_id=gid, game_date_et=date.fromisoformat(game["game_date_et"]),
                                     side=side, publisher=team, opponent=game[other + "_abbr"], cutoff_utc=cutoff_of(game, config))
-    found, packets = {}, {}
+    found, packets = {}, defaultdict(list)
     for row in candidates:
         key = row["game_id"], row["publisher"]
         if key not in sides or row["available_utc"] > sides[key]["cutoff_utc"]:
@@ -238,9 +243,9 @@ def indexed_rows(games, candidates, config):
         # A feed response holds separately validated articles for several games.
         # Its checksum identifies the raw page, the permalink identifies the article.
         document = ("feed", row["url"]) if row.get("feed_url") else row["source_sha256"]
-        prior = packets.setdefault(document, row)
-        if prior is not row:
+        for prior in packets[document]:
             check_shared(prior, row)
+        packets[document].append(row)
         if key not in found or report_rank(row) < report_rank(found[key]):
             found[key] = row
     return [side | found.get(key, {}) for key, side in sides.items()]

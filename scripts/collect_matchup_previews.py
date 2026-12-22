@@ -31,6 +31,9 @@ WIRE = "https://fieldlevelmedia.com"
 FEED = WIRE + "/wp-json/wp/v2/news?"
 FOX = "https://www.foxsports.com/stories/nba/"
 FOX_OTHER = "https://www.foxsports.com/stories/other/"
+FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
+FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
+GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
@@ -168,10 +171,57 @@ def wire_game(item, received, fixtures, review=None):
                            item["link"], str(item["id"]), title, text, review)
 
 
-def fox_story(raw, meta, fixtures):
+def capsule_text(text):
+    """Keep the matchup and AP analysis separate from an inserted sportsbook line."""
+    if "BOTTOM LINE:" not in text[:350]:
+        return text
+    listing, label, analysis = text.partition("BOTTOM LINE:")
+    listing = re.split(r"\b(?:[A-Z]+ SPORTSBOOK (?:NBA )?)?LINE\s*:", listing, maxsplit=1)[0]
+    return listing + label + analysis
+
+
+def ap_capsule(story, before):
+    """AP can publish the day before the game. Check the explicit clock and both records."""
+    if not story:
+        return
+    game, row = story
+    listing, label, text = row["text"].partition("BOTTOM LINE:")
+    if not label or len(listing) >= 350 or "The Associated Press created this story" not in text:
+        return
+    day = date.fromisoformat(game["game_date_et"])
+    tip = re.search(rf"; {day:%A}, (\d{{1,2}}(?::\d\d)? p\.m\. E[DS]T)\b", listing)
+    if tip and printed_tip_matches(game, "When: " + tip[1]) and fixture_records(game, listing, before):
+        return story
+
+
+def gazette_story(raw, meta, fixtures, before):
+    item = json.loads(raw)
+    if (meta["url"] != meta["resolved_url"] or meta["url"] != GAZETTE + str(item["id"])
+            or item["type"] != "post" or item["status"] != "publish" or item["content"]["protected"]
+            or not {"tag-ap", "category-sports"}.issubset(item["class_list"])):
+        return
+    # The archive can display a Mountain wall clock identical to its GMT field.
+    # Require both interpretations of each timestamp to clear the cutoff.
+    def latest(field):
+        local = datetime.fromisoformat(item[field]).replace(tzinfo=ZoneInfo("America/Denver"), fold=1)
+        return max(stamp(item[field + "_gmt"] + "Z"), local.astimezone(UTC))
+
+    day = date.fromisoformat(item["date"][:10])
+    url = item["link"]
+    if url != f"https://gazette.com/{day:%Y/%m/%d}/{item['slug']}/":
+        return
+    title = html.unescape(item["title"]["rendered"]).strip()
+    text = capsule_text(" ".join(strip_html(item["content"]["rendered"]).split()))
+    story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), latest("date"), latest("modified"),
+                            "Associated Press", url, url, title, text)
+    return ap_capsule(story, before)
+
+
+def fox_story(raw, meta, fixtures, before):
     """Preview slugs recur across seasons. Only use the story currently bound to that URL."""
     url = meta["url"]
-    if not url.startswith((FOX, FOX_OTHER)) or meta["resolved_url"] != url:
+    section = next((label for prefix, label in FOX_SECTIONS.items() if url.startswith(prefix)), None)
+    if not section or meta["resolved_url"] != url:
         return
     schema = re.search(rb'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', raw, re.S)
     if not schema:
@@ -182,12 +232,11 @@ def fox_story(raw, meta, fixtures):
     if len(pages) != 1 or len(articles) != 1:
         return
     page, item = pages[0], articles[0]
-    section = "fs/nba" if url.startswith(FOX) else "fs/other"
     if (page["url"] != url or item["@id"] != url + "#article" or item["articleSection"] != section
             or item["mainEntityOfPage"]["@id"] != page["@id"]
             or any(page[k] != item[k] for k in ("datePublished", "dateModified"))):
         return
-    title, text = item["headline"].strip(), item["articleBody"].strip()
+    title, text = item["headline"].strip(), capsule_text(item["articleBody"].strip())
     dated = section == "fs/nba" and re.search(r" \([A-Z][a-z]{2} \d{2}, 20\d{2}\)$", title)
     labeled = (title.lower().endswith(" preview") or title.lower().startswith("preview:")
                or "BOTTOM LINE:" in text[:350])
@@ -199,6 +248,8 @@ def fox_story(raw, meta, fixtures):
         text = re.sub(r"^Game time:.{0,65}?TV:\s*(?:FOX Sports Florida|Sun Sports)\s*", "", text, flags=re.I)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
                             stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
+    if section == "NBA":
+        return ap_capsule(story, before)
     if story and (dated or not labeled):
         # FOX used the same dated format for previews and recaps. Never
         # carry the result of the first game forward to a rematch.
@@ -591,8 +642,10 @@ def preview_rows(games, config, syndicated=()):
         if meta["url"].startswith(FEED):
             reviews = meta.get("reviews", {})
             matches = (wire_game(item, received, fixtures, reviews.get(str(item["id"]))) for item in json.loads(raw))
-        elif meta["url"].startswith((FOX, FOX_OTHER)):
-            matches = [fox_story(raw, meta, fixtures)]
+        elif meta["url"].startswith(tuple(FOX_SECTIONS)):
+            matches = [fox_story(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(GAZETTE):
+            matches = [gazette_story(raw, meta, fixtures, before)]
         elif LOCAL.fullmatch(meta["url"]):
             matches = [local_story(raw, meta, fixtures, before)]
         else:
@@ -638,12 +691,13 @@ def preview_rows(games, config, syndicated=()):
             raise ValueError(f"Late syndicated preview for {gid}")
         if gid in selected and selected[gid]["preview_kind"] != "independent":
             continue
-        fields = ("publisher", "url", "title", "text", "text_sha256", "source_sha256", "raw_path",
-                  "published_utc", "available_utc", "retrieved_at_utc")
+        fields = ("publisher", "url", "title", "source_sha256", "raw_path", "published_utc",
+                  "available_utc", "retrieved_at_utc")
+        text = capsule_text(item["text"])
         selected[gid] = dict(game_id=gid, season=game["season"], away_abbr=game["away_abbr"],
                              home_abbr=game["home_abbr"], game_date_et=date.fromisoformat(game["game_date_et"]),
                              cutoff_utc=cutoff, preview_kind="wire", reviewed=False, evidence=item["evidence"], article_id=item["url"],
-                             **{k: item[k] for k in fields})
+                             text=text, text_sha256=digest(text.encode()), **{k: item[k] for k in fields})
     return [selected[g["game_id"]] for g in games if g["game_id"] in selected]
 
 

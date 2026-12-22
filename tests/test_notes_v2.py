@@ -723,6 +723,41 @@ class NotesV2Tests(unittest.TestCase):
             with patch.object(articles, "normalize_game", return_value=final):
                 self.assertEqual(articles.season_games(current)[0]["scheduled_start_utc"], "2024-11-01T23:00:00Z")
 
+    def test_weekly_calendar_selects_only_the_dated_matchup(self):
+        first = dict(game("one", "2012-11-20T00:30Z", "NYK", "BOS", 2012, date="2012-11-19"),
+                     home_abbr="ATL", home_team="Atlanta Hawks")
+        second = dict(game("two", "2012-11-22T00:00Z", "CLE", "NYK", 2012, date="2012-11-21"),
+                      away_abbr="ATL", away_team="Atlanta Hawks")
+        first_header = "Monday, Nov. 19, 2012 vs. Boston Celtics (7:3 0 p.m.)"
+        second_header = "Wednesday, Nov. 21, 2012 at Cleveland Cavaliers (7 p.m.)"
+        page = "\n".join(["ATLANTA HAWKS WEEKLY CALENDAR", "UPCOMING GAMES", first_header,
+                          "The Hawks lead the series against Boston. " * 13, "", second_header,
+                          "Cleveland won the last meeting in Atlanta. " * 13, "PRACTICE/SHOOTAROUND SCHEDULE",
+                          "Unrelated results and other announcements."])
+        lines, text = notes.hawks_weekly_preview(page, first)
+        self.assertEqual(lines, [3, 4])
+        self.assertNotIn("Cleveland", text)
+        other_lines, other_text = notes.hawks_weekly_preview(page, second)
+        self.assertEqual(other_lines, [6, 7])
+        self.assertNotIn("Boston", other_text)
+        self.assertNotIn("Unrelated", other_text)
+        for bad in ("Celtics", "Nov. 19", "Monday", "vs.", "7:3 0", "UPCOMING GAMES", "PRACTICE/SHOOTAROUND"):
+            self.assertIsNone(notes.hawks_weekly_preview(page.replace(bad, "wrong"), first))
+        self.assertIsNone(notes.hawks_weekly_preview(page.replace(second_header, first_header), first))
+        self.assertEqual(pregame.pdf_selection({"scope": "weekly_calendar"}, text), ("matchup_preview", text))
+        item = dict(game_id="one", publisher="ATL", kind="matchup_preview", source_sha256="a" * 64,
+                    raw_path="calendar.pdf", url="calendar", available_utc=stamp("2012-11-19T12:00Z"),
+                    text=text, source_lines=lines)
+        later = dict(item, game_id="two", text=other_text, source_lines=other_lines)
+        rows = pregame.indexed_rows([first, second], [item, later], CONFIG)
+        self.assertEqual([r["source_lines"] for r in rows if r.get("kind")], [lines, other_lines])
+        with self.assertRaises(ValueError):
+            pregame.indexed_rows([first, second], [item, dict(later, source_lines=[4, 7])], CONFIG)
+        third = dict(second, game_id="three", scheduled_start_utc="2012-11-24T00:00Z", game_date_et="2012-11-23")
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            pregame.indexed_rows([first, second, third],
+                                 [item, later, dict(item, game_id="three", source_lines=[7, 13])], CONFIG)
+
     def test_index_keeps_gaps_ranks_sources_and_rejects_wrong_assignments(self):
         games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE"), game("h", "2024-11-03T23:00Z", "BOS", "PHI")]
         item = dict(game_id="g", publisher="BOS", kind="pdf", available_utc=stamp("2024-11-01T22:00Z"),
@@ -1341,7 +1376,7 @@ class MatchupPreviewTests(unittest.TestCase):
         def parse(article, timestamps=times):
             schema = {"@graph": [page | timestamps, article | timestamps]}
             raw = f'<script type="application/ld+json">{json.dumps(schema)}</script>Other story'.encode()
-            return previews.fox_story(raw, meta, self.fixtures)
+            return previews.fox_story(raw, meta, self.fixtures, notes.records_before([self.game]))
 
         fixture, row = parse(payload)
         self.assertEqual(fixture, self.game)
@@ -1385,6 +1420,46 @@ class MatchupPreviewTests(unittest.TestCase):
                     "headline": "Preview: Celtics at Knicks", "articleBody": "TV: Watch on FOX SPORTS GO" + self.lead}
         self.assertIsNone(parse(regional))
         self.assertEqual(parse(dict(regional, articleSection="fs/other"))[1]["text"], self.lead)
+
+        url = previews.FOX_CAPSULE + "boston-faces-new-york"
+        meta.update(url=url, resolved_url=url)
+        page.update(url=url, **{"@id": url + "#webpage"})
+        body = ("Boston Celtics (0-0) vs. New York Knicks (0-0) New York; Tuesday, 7 p.m. EST "
+                "BETMGM SPORTSBOOK LINE: Knicks -3.5; over/under is 215 BOTTOM LINE: "
+                + self.lead + " The Associated Press created this story using technology provided by Data Skrive.")
+        capsule = {**payload, "@id": url + "#article", "mainEntityOfPage": {"@id": page["@id"]},
+                   "articleBody": body, "articleSection": "NBA"}
+        self.assertIn("7 p.m. EST BOTTOM LINE:", parse(capsule)[1]["text"])
+        self.assertIsNone(parse(dict(capsule, articleBody=body.replace("7 p.m.", "8 p.m."))))
+        self.assertIsNone(parse(dict(capsule, articleBody=body.replace("Associated Press", "Panel"))))
+        self.assertIsNone(parse(dict(capsule, articleSection="fs/nba")))
+        self.assertIsNone(parse(dict(capsule, articleBody=body.replace("(0-0)", "(0-1)", 1))))
+        self.assertEqual(previews.capsule_text("Boston\nLINE: Celtics -2\nBOTTOM LINE: details"),
+                         "Boston\nBOTTOM LINE: details")
+
+    def test_gazette_checks_identity_and_both_publisher_clocks(self):
+        url = previews.GAZETTE + "187"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc="2026-01-01T00:00:00Z")
+        body = ("<p>Boston Celtics (0-0) vs. New York Knicks (0-0)</p><p>New York; Tuesday, 7 p.m. EST</p>"
+                "<p>FANDUEL SPORTSBOOK NBA LINE : Celtics -2</p><p>BOTTOM LINE: " + self.lead
+                + " The Associated Press created this story using technology provided by Data Skrive.</p>")
+        date_string = "2024-12-17T01:00:00"
+        item = dict(id=187, type="post", status="publish", class_list=["tag-ap", "category-sports"],
+                    link="https://gazette.com/2024/12/17/knicks-celtics/", slug="knicks-celtics",
+                    title={"rendered": "Boston visits New York"}, content={"rendered": body, "protected": False},
+                    date=date_string, date_gmt=date_string, modified=date_string, modified_gmt=date_string)
+
+        def parse(**updates):
+            return previews.gazette_story(json.dumps(item | updates).encode(), meta, self.fixtures,
+                                          notes.records_before([self.game]))
+
+        fixture, row = parse()
+        self.assertEqual(fixture, self.game)
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T08:00:00Z"))
+        self.assertIn("7 p.m. EST BOTTOM LINE:", row["text"])
+        for changes in (dict(id=188), dict(class_list=["category-sports"]), dict(slug="other"),
+                        dict(modified="2024-12-17T16:01:00"), dict(modified_gmt="2024-12-17T23:01:00")):
+            self.assertIsNone(parse(**changes))
 
 
 if __name__ == "__main__":

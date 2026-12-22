@@ -14,8 +14,8 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qsl, urlsplit
 
 from collect_notes_v2 import (
-    DATA, CONFIG_PATH, REPLAY, ROOT, archived_cover_text, blocks_text, load_history, note_text,
-    note_texts, post_game, read_rows, records_before, strip_html, team_for_slug, utc,
+    CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, blocks_text, hawks_weekly_preview, load_history,
+    note_text, note_texts, pdf_pages, post_game, read_rows, records_before, strip_html, team_for_slug, utc,
 )
 from collect_pilot import stamp
 from postgame_screen import postgame_flags
@@ -432,6 +432,11 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert parsedate_to_datetime(source["last_modified"]) <= captured
             if "cdx_digest" in source:
                 assert base64.b32encode(hashlib.sha1(body).digest()).decode() == source["cdx_digest"]
+            if source.get("scope") == "weekly_calendar":
+                assert d["team"] == "ATL" and d["kind"] == "archived_origin" and d["pages"] == 1
+                assert urlsplit(source["url"]).hostname == "atlantahawkspr.files.wordpress.com"
+                page, = pdf_pages(source["raw_path"])
+                assert hawks_weekly_preview(page, game) == (source["source_lines"], text)
             if source.get("raw_format") == "pdf_prefix":
                 assert source["scope"] == "first_page_excerpt" and d["pages"] == 1
                 assert len(body) == source["captured_bytes"] and body.startswith(b"%PDF")
