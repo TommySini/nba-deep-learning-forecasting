@@ -36,6 +36,8 @@ FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
 FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
 FOX_ARCHIVE = re.compile(r"https?://www\.foxsports\.com(?::80)?/nba/story/([a-z0-9-]+)-preview-(\d{6})"
                          r"(?:\?cmpid=feed:[\w-]+)?")
+FOX_MSN = re.compile(r"https?://(?:msn|www)\.foxsports\.com(?::80)?/nba/story/([A-Za-z0-9-]+-Preview-\d+)"
+                     r"(?:\?[^#]*)?")
 GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
 NIGERIAN_VOICE = "https://www.thenigerianvoice.com/sports/"
 NBC = "https://www.nbcsports.com/nba/news/"
@@ -769,7 +771,7 @@ def local_story(raw, meta, fixtures, before=None):
     if pinned and digest(text.encode()) != review["text_sha256"]:
         raise ValueError("Reviewed column text changed")
     received = stamp(meta["retrieved_at_utc"])
-    signed_lead = bool(fansided and pinned and not advance and meta.get("sitemap") and MARKETS[site] != "NBA")
+    signed_lead = bool(fansided and pinned and meta.get("sitemap") and MARKETS[site] != "NBA")
     if reviewed_excerpt or advance or signed_lead:
         # An undated link, early edition or single-club title needs the
         # corroborating entry in the publisher's quarterly sitemap.
@@ -1687,11 +1689,14 @@ def statistical_text(body, author, game, before):
         return "\n".join(results)
 
 
+def fixture_date_pattern(day):
+    return rf"\b(?:{day:%B}|{day:%b}\.?) {day.day}(?:st|nd|rd|th)?\b"
+
+
 def explicit_fixture_date(game, title, lead):
     """A date in a two-team headline or an explicit meeting date, never a past score."""
-    day = date.fromisoformat(game["game_date_et"])
-    printed = rf"(?:{day:%B}|{day:%b}\.?) {day.day}(?:st|nd|rd|th)?\b"
-    if re.search(r"\b" + printed, title, re.I):
+    printed = fixture_date_pattern(date.fromisoformat(game["game_date_et"]))
+    if re.search(printed, title, re.I):
         return team_mentions(game, lead) == 2
     meeting = re.search(r"\bwill meet on " + printed + r"(?:,? 20\d\d)?", lead, re.I)
     return bool(meeting and title_date_matches(meeting[0], game["game_date_et"])
@@ -1787,7 +1792,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
             if (not title_date_matches(quote, game["game_date_et"])
                     or re.search(r"\b(?:today|tonight|this evening)\b", quote, re.I)):
                 return
-            printed = re.search(rf"\b{day:%B} {day.day}\b", quote, re.I)
+            printed = re.search(fixture_date_pattern(day), quote, re.I)
             holiday = (day.month, day.day) == (12, 25) and "Christmas" in quote and "Christmas" in title
             if not (printed or holiday or fixture_sentence(game, market, quote, same_day=False)
                     or before and fixture_records(game, lead, before)):
@@ -1818,10 +1823,17 @@ def preview_receipt(raw, meta):
     """Bind a preview to its original bytes and capture time."""
     if "warc_url" in meta:
         available = stamp(meta["warc_date"])
+        # Some 2013 crawls stop in the comments. Require the entire
+        # delimited AP article and its footer before that separate section.
+        truncated = meta["warc_truncated"]
+        if truncated and not (truncated == "length" and FOX_MSN.fullmatch(meta["url"])
+                              and b'<div class="fs-comments">' in raw.partition(
+                                  b'<div class="story-share-bar-bottom">')[2]):
+            raise ValueError("Incomplete archived preview")
         if (available != utc(meta["timestamp"]) or not meta["filename"].startswith("crawl-data/")
                 or meta["warc_url"] != "https://data.commoncrawl.org/" + meta["filename"]
                 or meta["warc_offset"] != int(meta["offset"]) or meta["warc_length"] != int(meta["length"])
-                or base64.b32encode(hashlib.sha1(raw).digest()).decode() != meta["digest"] or meta["warc_truncated"]):
+                or base64.b32encode(hashlib.sha1(raw).digest()).decode() != meta["digest"]):
             raise ValueError("Invalid Common Crawl preview receipt")
         return available, "common_crawl"
     if meta.get("replay_url"):
@@ -1881,9 +1893,13 @@ def nbc_story(raw, meta, fixtures, before):
         return
     author = item["author"][0]
     title = html.unescape(item["headline"])
+    # The visible headline can use typographic quotes in place of the
+    # straight quotes in NewsArticle. Keep every other character exact.
+    quotes = str.maketrans("‘’“”", "''\"\"")
+    headings = re.findall(r'<h1 class="Page-headline">([^<]+)</h1>', page)
     if (not author["name"] or not author["url"].startswith("https://www.nbcsports.com/author/")
             or f'href="{author["url"]}">{author["name"]}</a>' not in page
-            or [html.unescape(s) for s in re.findall(r'<h1 class="Page-headline">([^<]+)</h1>', page)] != [title]):
+            or [html.unescape(s).translate(quotes) for s in headings] != [title.translate(quotes)]):
         return
     published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
     sitemap = f"https://www.nbcsports.com/sitemap-{published.astimezone(ET):%Y%m}.xml"
@@ -1911,32 +1927,143 @@ def nbc_story(raw, meta, fixtures, before):
         day = date.fromisoformat(game["game_date_et"])
         passage = review["passage"]
         weekday = day.strftime("%A")
+        # A Christmas Day feature can give the holiday instead of the
+        # weekday. Verify the named team's record in the original opening
+        # even when the broadcast information there was omitted.
+        holiday = False
+        if (day.month, day.day) == (12, 25) and "Christmas Day preview:" in title and "Christmas" in text[:450]:
+            opening = " ".join(paragraphs)[:600]
+            for side in SIDES:
+                if record := before.get((game["game_id"], side)):
+                    team = re.escape(game[side + "_team"])
+                    if re.search(rf"\b{record[0]}-{record[1]} {team}\b", opening):
+                        holiday = True
         # An injury headline may list just one team. Verify both
         # nicknames in the article as well as the dated matchup.
         names = team_mentions(game, title)
-        if names == 1 and weekday in title and passage in text[:1100] and all(
+        if names == 1 and (holiday or weekday in title and passage in text[:1100]) and all(
                 re.search(rf"\b{re.escape(game[s + '_team'].split()[-1])}\b", text) for s in SIDES):
             names = 2
-        if (names == team_mentions(game, passage) == 2 and weekday in passage
+        if (names == team_mentions(game, passage) == 2 and (holiday or weekday in passage)
                 and printed_tip_matches(game, text) is not False):
             return match
 
 
-def archived_fox_story(raw, meta, fixtures):
+def stats_names(game):
+    return ["Trail Blazers" if game[s + "_abbr"] == "POR" else game[s + "_team"].split()[-1]
+            for s in ("away", "home")]
+
+
+def msn_fixture(game, header, text, before):
+    """Check every GameTrax field, or both entering records when the box is absent."""
+    refs = re.findall(r'/nba/headToHeadTeamResults\?statsId1=(\d+)&statsId2=(\d+)&gameId=(\d{10})"', header)
+    tips = re.findall(r'<div id="gameStoryGameTraxHdrTime">\s*([^<]+?)\s*</div>', header)
+    start = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    box = bool(refs or tips or "gameStoryGameTrax" in header or "/nba/headToHeadTeamResults" in header)
+    if box:
+        away, home = (str(STATS_TEAMS[game[s + "_abbr"]]) for s in ("away", "home"))
+        game_id = game["game_date_et"].replace("-", "") + home.zfill(2)
+        tip = f"{start:%a, %b} {start.day}, {start:%Y} - {start.hour % 12 or 12}:{start:%M %p} ET"
+        if (refs != [(away, home, game_id)] or tips != [tip]
+                or '<div id="gameStoryGameTraxHdrStatus">Game Preview</div>' not in header):
+            return False
+    elif start.strftime("%A") not in text[:800]:
+        return False
+    # The AP often describes one team at length before naming the
+    # second record. Match each parenthesis to the team directly before it.
+    for side in SIDES:
+        city, nickname = game[side + "_team"].rsplit(" ", 1)
+        labels = [nickname]
+        if game[side + "_abbr"] not in ("LAC", "LAL"):
+            labels.append(city.removesuffix(" Trail"))
+        elif {game["home_abbr"], game["away_abbr"]} != {"LAC", "LAL"}:
+            labels.extend(["Los Angeles", "LA"])
+        pattern = r"\b(?:" + "|".join(map(re.escape, labels)) + r") \((\d{1,2})-(\d{1,2})\)"
+        records = re.findall(pattern, text)
+        if not records and not box:
+            return False
+        if any(tuple(map(int, record)) != before.get((game["game_id"], side)) for record in records):
+            return False
+    return True
+
+
+def msn_preview(page, url, filename, captured, evidence, fixtures, before):
+    """Match the AP feed edition, visible revision and second-precision clock."""
+    canonical = url.partition("?")[0].replace(":80/", "/")
+    if re.findall(r'<meta property="og:url" content="([^"]+)"', page) != [canonical]:
+        return
+    clocks = re.findall(r'meta name="modDate" content="([^"]+)"', page)
+    header, marker, story = page.partition('<div class="story-timestamp">')
+    if not marker or len(clocks) != 1:
+        return
+    # This template numbers midnight as 24 on the displayed calendar day.
+    # Even during daylight saving it sometimes prints EST. Use the later
+    # interpretation, and check the visible Eastern date and minute.
+    try:
+        local = datetime.strptime(clocks[0].replace(" 24:", " 00:"), "%B %d, %Y %H:%M:%S EST")
+    except ValueError:
+        return
+    visible = f"Updated {local:%b} {local.day}, {local:%Y} {local.hour % 12 or 12}:{local:%M %p} ET"
+    if " ".join(html.unescape(story.partition("</div>")[0]).split()) != visible:
+        return
+    available = local.replace(tzinfo=timezone(timedelta(hours=-5))).astimezone(UTC)
+    titles = re.findall(r"<h1>([^<]+)</h1>", header)
+    if len(titles) != 1 or available > captured:
+        return
+    title = titles[0]
+    games = [(c, g) for c, g in fixtures.get(available.date(), ())
+             if timedelta() <= c - available <= timedelta(hours=54)
+             and "-".join(stats_names(g)) + " Preview" == title]
+    if len(games) != 1:
+        return
+    cutoff, game = games[0]
+    credit = f"&filename={filename}&source=AP Feed&orig_source=&author=&publish_date="
+    days = (local, local.replace(tzinfo=ET).astimezone(UTC))
+    if (not any(f"{credit}{d:%m/%d/%Y}&story_title={title}&" in page for d in days)
+            or not filename.startswith("".join(stats_names(game)).replace(" ", "-") + "-Preview-")):
+        return
+    body, end, _ = story.partition('<div class="story-share-bar-bottom">')
+    if not end or not re.search(r"</p>\s*</div>\s*</div>\s*<!--\s*-->\s*$", body):
+        return
+    paragraphs = []
+    for paragraph in analysis_paragraphs(body):
+        # Screen for advertising without dropping discussion of draft
+        # picks or what the team needs from a player. Preserve the prose.
+        check = re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from)\b",
+                       "", paragraph, flags=re.I)
+        if paragraph and not PICKS.search(check) and not PROMO.search(check):
+            paragraphs.append(paragraph)
+    text = "\n".join(paragraphs)
+    if (team_mentions(game, text) != 2 or not FORWARD.search(text)
+            or not msn_fixture(game, header, text, before)):
+        return
+    # The feed gives only a publication date. A later archive capture
+    # preserves the publisher revision but cannot itself prove availability.
+    return game, dict(publisher="Associated Press", url=url, article_id=url, title=title, text=text,
+                      published_utc=None, available_utc=captured if captured <= cutoff else available,
+                      evidence=evidence if captured <= cutoff else "publisher_revision")
+
+
+def archived_fox_story(raw, meta, fixtures, before=None):
     """Read the AP byline and story from the captured edition of an old FOX page."""
     url = meta["url"]
-    match = FOX_ARCHIVE.fullmatch(url)
-    if not match or not (meta.get("replay_url") or meta.get("warc_url")):
+    if not (meta.get("replay_url") or meta.get("warc_url")):
         return
     captured, evidence = preview_receipt(raw, meta)
+    if captured > stamp(meta["retrieved_at_utc"]):
+        return
     page = raw.decode()
+    if msn := FOX_MSN.fullmatch(url):
+        return msn_preview(page, url, msn[1], captured, evidence, fixtures, before or {})
+    match = FOX_ARCHIVE.fullmatch(url)
+    if not match:
+        return
     canonical = url.partition("?")[0].replace(":80/", "/")
     titles = re.findall(r'<h1 class="story-headline[^"]*">([^<]+ Preview)</h1>', page)
     authors = re.findall(r'<span class="byline-name[^"]*">([^<]+)</span>', page)
     times = re.findall(r'<time class="byline-timestamp">(.*?)</time>', page, re.S)
     if (f'<link rel="canonical" href="{canonical}"' not in page or len(titles) != 1
-            or [name.strip() for name in authors] != ["AP"] or len(times) != 1
-            or captured > stamp(meta["retrieved_at_utc"])):
+            or [name.strip() for name in authors] != ["AP"] or len(times) != 1):
         return
     title = html.unescape(titles[0])
     clock = re.fullmatch(r"([A-Z][a-z]{2} \d{1,2}, \d{4} at \d{1,2}:\d{2}[ap]) ET", strip_html(times[0]).strip())
@@ -1994,9 +2121,7 @@ def stats_preview(raw, meta, fixtures):
     # nicknames printed in the story metadata and both team IDs in the URL.
     labels = re.findall(r"<!--TITLE TEAMS: ([^<>]+)-->", page)
     if labels:
-        names = ["Trail Blazers" if game[s + "_abbr"] == "POR" else game[s + "_team"].split()[-1]
-                 for s in ("away", "home")]
-        if labels != [" v ".join(names)]:
+        if labels != [" v ".join(stats_names(game))]:
             return
     if matchup:
         if (len(matchup) != 1 or matchup[0].replace("Los Angeles Clippers", "LA Clippers")
@@ -2089,6 +2214,21 @@ def league_story(raw, meta, codes):
                       url=url, article_id=state["gameId"], title=story["header"]["headline"], text=text)
 
 
+def availability_report(row):
+    """A matchup injury report can discuss absences without using box-score terms."""
+    if row["publisher"] == "On SI":
+        headline = r"\b(?:rule out|injury report)\b"
+        terms = r"\b(?:injury|injuries|sprain|strain)\b"
+    elif row["publisher"] == "NBC Sports":
+        headline = r"\b(?:plays?|suit up|starts?|returns?)\b"
+        terms = r"\b(?:injury|injuries|sprain|strain|sore|soreness|ankle|knee)\b"
+    else:
+        return False
+    return (bool(re.search(headline, row["title"], re.I))
+            and bool(re.search(r"\b(?:questionable|doubtful|probable)\b", row["text"], re.I))
+            and len(re.findall(terms, row["text"], re.I)) >= 3)
+
+
 def preview_rows(games, config, syndicated=()):
     columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
                HEAVY: heavy_story, ON_SI: on_si_story, ESSENTIALLY: essentially_story, BROOKLYN: brooklyn_story,
@@ -2114,8 +2254,8 @@ def preview_rows(games, config, syndicated=()):
             matches = (wire_game(item, received, fixtures, reviews.get(str(item["id"]))) for item in json.loads(raw))
         elif meta["url"].startswith(tuple(FOX_SECTIONS)):
             matches = [fox_story(raw, meta, fixtures, before)]
-        elif FOX_ARCHIVE.fullmatch(meta["url"]):
-            matches = [archived_fox_story(raw, meta, fixtures)]
+        elif FOX_ARCHIVE.fullmatch(meta["url"]) or FOX_MSN.fullmatch(meta["url"]):
+            matches = [archived_fox_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(GAZETTE):
             matches = [gazette_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(NIGERIAN_VOICE):
@@ -2153,11 +2293,7 @@ def preview_rows(games, config, syndicated=()):
             cutoff = cutoff_of(game, config)
             if row["available_utc"] > cutoff or RESULT.search(text):
                 continue
-            # An injury roundup can list availability and absences without box-score vocabulary.
-            if not SCOUTING.search(text) and not (
-                    row["publisher"] == "On SI" and re.search(r"\b(?:rule out|injury report)\b", row["title"], re.I)
-                    and re.search(r"\b(?:questionable|doubtful|probable)\b", text, re.I)
-                    and len(re.findall(r"\b(?:injury|injuries|sprain|strain)\b", text, re.I)) >= 3):
+            if not SCOUTING.search(text) and not availability_report(row):
                 continue
             if not prior_totals_match(game, text, games):
                 continue

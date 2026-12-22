@@ -2081,9 +2081,11 @@ class MatchupPreviewTests(unittest.TestCase):
         revision = "2024-12-16T18:10:00Z"
         detail = ("Both teams will rely on scoring in the paint. " * 30).strip()
 
-        def parse(when, modified=revision, pin=True, tip=None):
+        def parse(when, modified=revision, pin=True, tip=None, single=False):
             quote = self.lead.replace("on Tuesday night", when)
             page = raw.replace(self.lead.encode(), quote.encode())
+            if single:
+                page = page.replace(b"Celtics at Knicks", b"Knicks prepare for home opener")
             body = detail
             if tip:
                 body += " Date/Time: Tuesday, Dec. 17 @ " + tip
@@ -2098,13 +2100,17 @@ class MatchupPreviewTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
             self.assertIsNone(previews.local_story(raw, meta, fixtures))
-            for when in ("tomorrow", "on Tuesday night", "on December 17"):
+            for when in ("tomorrow", "on Tuesday night", "on December 17", "on Dec. 17"):
                 self.assertEqual(parse(when)[0], self.game)
-            for when in ("tonight", "soon", "on Wednesday night", "on December 18", "tomorrow, December 20"):
+            for when in ("tonight", "soon", "on Wednesday night", "on December 18", "on Dec. 18",
+                         "tomorrow, December 20"):
                 self.assertIsNone(parse(when))
             self.assertIsNone(parse("tomorrow", pin=False))
             self.assertIsNone(parse("tomorrow", None))
             self.assertIsNone(parse("tomorrow", "2024-12-16T18:11:00Z"))
+            self.assertEqual(parse("tomorrow", single=True)[0], self.game)
+            self.assertIsNone(parse("tonight", single=True))
+            self.assertIsNone(parse("tomorrow", None, single=True))
             self.assertEqual(parse("tomorrow", tip="7 PM ET")[0], self.game)
             self.assertIsNone(parse("tomorrow", tip="7 PM CT"))
 
@@ -2516,30 +2522,54 @@ class MatchupPreviewTests(unittest.TestCase):
         title = "Knicks host Celtics"
         review = dict(game_id="first", paragraphs=1, passage=self.lead, text_sha256=previews.digest(self.lead.encode()))
 
-        def parse(updated="2024-12-17T17:59:59", revision=None, footer="", **changes):
+        def parse(updated="2024-12-17T17:59:59", revision=None, footer="", heading=title, before=None,
+                  holiday=False, **changes):
             item = {"@type": "NewsArticle", "url": url, "mainEntityOfPage": {"@id": url},
                     "publisher": {"name": "NBC Sports"}, "author": [author], "headline": title,
                     "datePublished": "2024-12-17T14:00:00Z", "dateModified": updated + "Z"}
-            page = (f'<link rel="canonical" href="{url}"><h1 class="Page-headline">{title}</h1>'
+            page = (f'<link rel="canonical" href="{url}"><h1 class="Page-headline">{heading}</h1>'
                     f'<a href="{author["url"]}">{author["name"]}</a>'
                     '<meta property="article:published_time" content="2024-12-17T14:00:00">'
                     f'<meta property="article:modified_time" content="{updated}">'
                     f'<script type="application/ld+json">{json.dumps(item | changes)}</script>'
                     f'<div class="RichTextArticleBody RichTextBody"><p>{self.lead}</p>{footer}</div>'
                     '<div class="ArticlePage-branding"><p>Latest scores</p></div>')
+            fixtures = self.fixtures
+            if holiday:
+                page = page.replace("2024-12-17", "2024-12-25")
+                updated = updated.replace("2024-12-17", "2024-12-25")
+                fixture = game("first", "2024-12-26T00:00:00Z", "NYK", "BOS", date="2024-12-25")
+                fixtures = {date(2024, 12, 25): [(notes.cutoff_of(fixture, CONFIG), fixture)]}
             meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
                         sitemap=self.sitemap_receipt(url, link, revision or updated + "Z"), review=review)
-            return previews.nbc_story(page.encode(), meta, self.fixtures, {})
+            return previews.nbc_story(page.encode(), meta, fixtures, before or {})
 
         with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
             self.assertEqual(parse()[1]["available_utc"], stamp("2024-12-17T22:59:59Z"))
             self.assertEqual(parse()[1]["publisher"], "NBC Sports")
+            self.assertIsNotNone(parse(heading='Knicks “host” Celtics', headline='Knicks "host" Celtics'))
+            self.assertIsNone(parse(heading="Knicks visit Celtics"))
             _, row = parse(footer="<p>--Field Level Media</p>")
             self.assertEqual(row["publisher"], "Field Level Media")
             self.assertEqual(row["text"], self.lead)
             self.assertIsNone(parse(updated="2024-12-17T18:00:01"))
             self.assertIsNone(parse(revision="2024-12-17T17:59:58Z"))
             self.assertIsNone(parse(author=[dict(author, name="Someone else")]))
+            self.lead = "On Christmas the Knicks will host the 19-8 Boston Celtics."
+            review.update(passage=self.lead, text_sha256=previews.digest(self.lead.encode()))
+            headline = "Christmas Day preview: A look at the Knicks"
+            self.assertIsNone(parse(heading=headline, headline=headline, before={("first", "away"): (19, 8)}))
+            self.assertIsNone(parse(heading=headline, headline=headline, holiday=True, before={("first", "away"): (9, 8)}))
+            self.assertIsNotNone(parse(heading=headline, headline=headline, holiday=True,
+                                       before={("first", "away"): (19, 8)}))
+
+    def test_availability_article_needs_a_status_and_injury_details(self):
+        row = dict(publisher="NBC Sports", title="Will the guard play Friday?",
+                   text="He is questionable with ankle soreness, and another player has a knee injury.")
+        self.assertTrue(previews.availability_report(row))
+        for change in (dict(title="Roster changes"), dict(text="He is questionable with an injury."),
+                       dict(text="Ankle soreness and a knee injury."), dict(publisher="Other")):
+            self.assertFalse(previews.availability_report(row | change))
 
     def test_nbf_issue_must_match_the_fixture_and_the_credited_article(self):
         url = previews.NIGERIAN_VOICE + "123/celtics-at-knicks.html"
@@ -2595,6 +2625,59 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(replay_url=None))
         with self.assertRaises(ValueError):
             parse(cdx_digest="different bytes")
+
+    def test_msn_ap_edition_requires_both_clocks_and_the_exact_gametrax_fixture(self):
+        slug = "CelticsKnicks-Preview-86753090"
+        url = "http://msn.foxsports.com/nba/story/" + slug
+        footer = '<div class="story-share-bar-bottom"><p>Other scores</p><div class="fs-comments">'
+        page = (f'<meta property="og:url" content="{url}" />'
+                '<!-- meta name="modDate" content="December 17, 2024 17:59:59 EST"-->'
+                f'&filename={slug}&source=AP Feed&orig_source=&author=&publish_date=12/17/2024'
+                '&story_title=Celtics-Knicks Preview&<p>Score ticker</p>'
+                '<div id="gameStoryGameTraxHdrTime">Tue, Dec 17, 2024 - 7:00 PM ET</div>'
+                '<div id="gameStoryGameTraxHdrStatus">Game Preview</div>'
+                '<a href="/nba/headToHeadTeamResults?statsId1=2&statsId2=18&gameId=2024121718">'
+                '<h1>Celtics-Knicks Preview</h1><div class="story-timestamp">Updated&nbsp;Dec 17, 2024 5:59 PM ET</div>'
+                f'<p>{self.lead}</p><p>Read more about fantasy picks.</p></div></div><!--  -->' + footer)
+
+        def parse(content, **changes):
+            raw = content.encode()
+            meta = dict(url=url, retrieved_at_utc=self.received.isoformat(), warc_date="2024-12-19T11:00:00Z",
+                        timestamp="20241219110000", warc_truncated="length", filename="crawl-data/item",
+                        warc_url="https://data.commoncrawl.org/crawl-data/item", offset="1", warc_offset=1,
+                        length="123", warc_length=123, digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.archived_fox_story(raw, meta | changes, self.fixtures)
+
+        match, row = parse(page)
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["text"], self.lead)
+        self.assertEqual(row["evidence"], "publisher_revision")
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T22:59:59Z"))
+        self.assertIsNone(row["published_utc"])
+        midnight = page.replace("17:59:59", "24:05:01").replace("5:59 PM", "12:05 AM")
+        self.assertEqual(parse(midnight)[1]["available_utc"], stamp("2024-12-17T05:05:01Z"))
+        self.assertIsNone(parse(page.replace("17:59:59", "18:00:01").replace("5:59 PM", "6:00 PM")))
+        for old, new in (("5:59 PM", "5:58 PM"), ("7:00 PM", "7:30 PM"), ("12/17/2024", "12/16/2024"),
+                         ("statsId1=2", "statsId1=7"), ("statsId2=18", "statsId2=2"), ("2024121718", "2024121818"),
+                         ("Game Preview", "Final"), ("AP Feed", "Other Feed"), ("Celtics-Knicks", "Celtics-Bulls"),
+                         ("<!--  -->", ""), ("og:url", "other")):
+            with self.subTest(old=old):
+                self.assertIsNone(parse(page.replace(old, new)))
+        with self.assertRaises(ValueError):
+            parse(page.replace(footer, ""))
+        with self.assertRaises(ValueError):
+            parse(page, digest="bad")
+        with self.assertRaises(ValueError):
+            parse(page, warc_truncated="time")
+
+    def test_msn_missing_fixture_box_requires_weekday_and_both_named_records(self):
+        before = {("first", "away"): (16, 8), ("first", "home"): (12, 12)}
+        text = self.lead + " Boston (16-8) has won three straight. The Knicks (12-12) are at .500."
+        self.assertTrue(previews.msn_fixture(self.game, "", text, before))
+        for old, new in (("Tuesday", "Monday"), ("Boston (16-8)", "Boston (16-9)"),
+                         ("Knicks (12-12)", "Celtics (12-12)"), ("Knicks (12-12)", "Knicks")):
+            self.assertFalse(previews.msn_fixture(self.game, "", text.replace(old, new), before))
+        self.assertFalse(previews.msn_fixture(self.game, "gameStoryGameTraxHdrStatus", text, before))
 
     def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
         url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"
