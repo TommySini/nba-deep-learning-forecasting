@@ -471,6 +471,29 @@ class SpecialistTest(unittest.TestCase):
             self.assertEqual(len({r["request"] for r in receipts}), 15)
             self.assertEqual(pilot.read_json(run / "targets.json"), {g: "Watch " + g for g in names})
 
+    def test_flagged_report_gets_one_clean_retry_per_role(self):
+        seen = []
+
+        def generate(role, system, prompt):
+            seen.append((role, system, prompt))
+            if role in ("matchup", "teacher", "control") and "fresh preview" not in system:
+                return "The coach's postgame quote said NEVER FORWARD THIS."
+            return "Earlier in the week, Home sent help from the corner."
+
+        reports = research.specialist_reports(self.packet, generate)
+        for marks in (["H1"], []):
+            research.final_column(reports, generate, marks)
+        self.assertEqual([role for role, _, _ in seen],
+                         ["home", "away", "matchup", "matchup", "teacher", "teacher", "control", "control"])
+        for i in (2, 4, 6):
+            self.assertNotEqual(seen[i][1], seen[i + 1][1])
+            self.assertEqual(seen[i][2], seen[i + 1][2])
+        self.assertNotIn("NEVER FORWARD THIS", str(seen))
+        bad = unittest.mock.Mock(return_value="Moneyline")
+        with self.assertRaisesRegex(ValueError, "market or postgame"):
+            research.specialist_reports(self.packet, bad)
+        self.assertEqual(bad.call_count, 2)
+
     def test_cached_run_separates_dev_and_train(self):
         dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
                    tipoff="2024-01-20T22:00:00Z")

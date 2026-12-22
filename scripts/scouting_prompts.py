@@ -125,6 +125,16 @@ def pregame_prose(text):
     return text.strip()
 
 
+def _screened_prose(ask, role, system, prompt):
+    text = ask(role, system, prompt)
+    if isinstance(text, str) and FORBIDDEN_CONTEXT.search(text):
+        # A past coach quote can trigger the screen. Start over without showing the discarded text.
+        system += ("\nWrite a fresh preview. Attribute any earlier comments to a previous game. "
+                   "Avoid the words 'postgame', 'recap' and 'final score'. Omit betting language.")
+        text = ask(role, system, prompt)
+    return pregame_prose(text)
+
+
 def specialist_prompt(packet, role):
     sides = {"home": "H", "away": "A", "matchup": "HA"}[role]
     month = datetime.fromisoformat(packet["game_date"]).strftime("%B")
@@ -160,7 +170,7 @@ def specialist_reports(packet, ask):
     reports = {}
     for role in SPECIALIST_TASKS:
         prompt = specialist_prompt(packet, role)
-        reports[role] = pregame_prose(ask(role, SCOUT_SYSTEM, prompt))
+        reports[role] = _screened_prose(ask, role, SCOUT_SYSTEM, prompt)
     return reports
 
 
@@ -195,9 +205,9 @@ def final_column(reports, ask, emphasis=()):
             sections.append(("[Read closely] " if focus else "") + text)
     request = (FINAL_REPORT_TASK + "\nIf a passage is marked, pay special attention to it. "
                "Write a standalone column without referring to scouts, labels or marks.\n\n" + "\n\n".join(sections))
-    return pregame_prose(ask("teacher" if emphasis else "control",
-                            "You are an NBA columnist working before tipoff. Use only the pregame reports. "
-                            "Leave out prices, results and paragraph IDs.", request))
+    system = ("You are an NBA columnist working before tipoff. Use only the pregame reports. "
+              "Leave out prices, results and paragraph IDs.")
+    return _screened_prose(ask, "teacher" if emphasis else "control", system, request)
 
 
 def _require(condition, message):
