@@ -15,7 +15,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 from collect_notes_v2 import (
     CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, blocks_text, hawks_weekly_preview, load_history, working_history,
-    header_checks, note_text, note_texts, packet_excerpt, pdf_pages, post_game, read_rows, records_before, strip_html,
+    header_checks, mavericks_excerpt, note_text, note_texts, packet_excerpt, packet_statistics, pdf_pages, post_game, read_rows,
+    records_before, strip_html,
     team_for_slug, utc,
 )
 from collect_pilot import stamp
@@ -369,8 +370,27 @@ def validate_packet_excerpt(doc, text, game, history, before, config):
                 rf"({re.escape(game['home_team'])})\n{record} +{record}")
     cover = re.sub(headings, r"\1 \4\n\2\3 \5", pages[0], count=1, flags=re.I)
     issues, checks = header_checks(cover, game, team, before, config)
-    assert checks["header_date"]
     side = "away" if team == game["home_abbr"] else "home"
+    evidence = source["header_checks"]
+    if not checks["header_date"]:
+        # Require both entering records, the game number and an unplayed
+        # schedule row on a separate page when the cover date is stale.
+        assert not issues and checks["header_date_from_records"] and checks["game_number"]
+        schedule = evidence.get("schedule_page")
+        assert number > 1 and type(schedule) is int and 1 < schedule <= len(pages) and schedule != number
+        day = date.fromisoformat(game["game_date_et"])
+        city = game[side + "_team"].removesuffix(" " + nickname(game[side + "_team"]))
+        venue = "vs." if side == "away" else "at"
+        row = f"{day.month}/{day.day} {venue} {city}"
+        assert [" ".join(line.split()) for line in pages[schedule - 1].splitlines()].count(row) == 1
+    if through := evidence.get("statistics_through"):
+        assert doc["tier"] == "archive_proven" and checks["header_date"] and checks["game_number"]
+        publisher = "home" if side == "away" else "away"
+        assert issues == [publisher + "_record_contradicts_history"] and checks[side + "_record"]
+        assert not any(through < g["game_date_et"] < game["game_date_et"]
+                       and {game["home_abbr"], game["away_abbr"]} & {g["home_abbr"], g["away_abbr"]} for g in history)
+        assert text and text == packet_statistics(pages[number - 1], number, game, before, through)
+        return
     if issues:
         # An advance edition can carry the opponent's record from one game
         # earlier. Check it against that fixture and never select this cover.
@@ -479,10 +499,21 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                     page = ocr.decode()
                 assert hawks_weekly_preview(page, game) == (source["source_lines"], text)
             if source.get("raw_format") == "pdf_prefix":
-                assert source["scope"] == "first_page_excerpt" and d["pages"] == 1
                 assert len(body) == source["captured_bytes"] and body.startswith(b"%PDF")
-                if source.get("extraction") == "utf16be_cover":
-                    assert text == archived_cover_text(body)
+                if source["scope"] == "opening_pages":
+                    assert d["team"] == "DAL" and d["pages"] == 3 and source["extraction"] == "utf16be_forms"
+                    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+                    assert d["tier"] == "site_timestamped"
+                    # A packet issued before the opponent's previous game
+                    # must show the standings at issue time.
+                    issued = parsedate_to_datetime(source["last_modified"])
+                    earlier = [g for g in history if g["season"] == game["season"]
+                               and stamp(g["scheduled_start_utc"]) < issued]
+                    assert text == mavericks_excerpt(body, game, records_before(earlier + [game]))
+                else:
+                    assert source["scope"] == "first_page_excerpt" and d["pages"] == 1
+                    if source.get("extraction") == "utf16be_cover":
+                        assert text == archived_cover_text(body)
                 if d["tier"] == "archive_proven":
                     assert source["cdx_digest"] and b"%%EOF" not in body[-2048:]
                     assert source["header_checks"]["manual_date_and_matchup_verified"] is True

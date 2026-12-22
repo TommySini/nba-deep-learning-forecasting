@@ -55,12 +55,20 @@ def pdf_selection(raw, text):
     """Game programs can contain advertising and previews of other fixtures."""
     if raw.get("scope") == "weekly_calendar":
         return "matchup_preview", text
+    if raw.get("scope") == "opening_pages":
+        # A complete lineup, roster and opponent section can survive
+        # without the rest of the packet. Keep the original page numbers.
+        if (raw.get("raw_format") != "pdf_prefix" or raw.get("extraction") != "utf16be_forms"
+                or re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) != ["1", "2", "3"]):
+            raise ValueError("Incomplete opening notes section")
+        return "notes_section", text
     if raw.get("scope") == "packet_excerpt":
         number = raw["source_page"]
         if (type(number) is not int or number < 1
                 or re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) != [str(number)]):
             raise ValueError("Packet excerpt differs from reviewed page")
-        return ("pdf_excerpt" if number == 1 else "scouting_section"), text
+        excerpt = number == 1 or raw.get("header_checks", {}).get("statistics_through")
+        return ("pdf_excerpt" if excerpt else "scouting_section"), text
     if raw.get("scope") == "program_notes":
         selected = raw.get("program_pages")
         pages = {int(m[1]): m[0].rstrip() for m in re.finditer(

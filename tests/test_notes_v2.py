@@ -54,6 +54,45 @@ class NotesV2Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 notes.archived_cover_text(malformed)
 
+    def test_dallas_forms_require_all_three_complete_pages_and_the_current_series(self):
+        fixture = dict(season=2019, game_id="dal", home_abbr="DAL", away_abbr="MEM",
+                       home_team="Dallas Mavericks", away_team="Memphis Grizzlies",
+                       scheduled_start_utc="2020-03-07T01:30:00Z")
+        records = {("dal", "home"): (38, 25), ("dal", "away"): (31, 31)}
+
+        def stream(label, command=b""):
+            content = command + b"BT <" + label.encode("utf-16-be").hex().encode() + b"> Tj ET"
+            body = zlib.compress(content)
+            return str(len(body)).encode(), b">>\nstream\n" + body + b"\nendstream\nendobj\n"
+
+        raw = b"%PDF-1.4\n"
+        for i in range(1, 4):
+            n = 2 * i + 2
+            size, payload = stream(f"2019-20 DALLAS MAVERICKS Game Notes PAGE {i}", b"/TPL%d Do\n" % i)
+            raw += (b"%d 0 obj\n<</Type /Page\n/Parent 1 0 R\n/Contents %d 0 R>>\nendobj\n"
+                    b"%d 0 obj\n<</Filter /FlateDecode /Length " % (n - 1, n, n)) + size + payload
+        for i, text in enumerate(("DALLAS MAVERICKS (38-25) VS. MEMPHIS GRIZZLIES (31-31) "
+                                  "Regular Season Game #64 PROBABLE STARTERS", "HOW THE MAVERICKS WERE BUILT",
+                                  "3/6/20 Dallas 7:30 pm SERIES HISTORY VS. GRIZZLIES", "NEXT GAME"), 10):
+            size, payload = stream(text)
+            raw += (b"%d 0 obj\n<</Filter /FlateDecode /Type /XObject\n/Subtype /Form\n/FormType 1\n"
+                    b"/BBox [0.00 0.00 576.00 756.00]\n/Resources <<>>\n/Length " % i) + size + b" " + payload
+        text = notes.mavericks_excerpt(raw, fixture, records)
+        self.assertEqual(text.count("=== PDF PAGE"), 3)
+        self.assertIn("SERIES HISTORY VS. GRIZZLIES", text)
+        self.assertNotIn("NEXT GAME", text)
+        source = dict(scope="opening_pages", raw_format="pdf_prefix", extraction="utf16be_forms")
+        self.assertEqual(pregame.pdf_selection(source, text), ("notes_section", text))
+        with self.assertRaises(ValueError):
+            pregame.pdf_selection(source, text.partition("=== PDF PAGE 3")[0])
+        for bad in (raw.split(b"13 0 obj")[0][:-30], raw.replace(b"/Contents 6", b"/Contents 4")):
+            with self.assertRaises(ValueError):
+                notes.mavericks_excerpt(bad, fixture, records)
+        with self.assertRaises(ValueError):
+            notes.mavericks_excerpt(raw, fixture, {**records, ("dal", "away"): (31, 32)})
+        with self.assertRaises(ValueError):
+            notes.mavericks_excerpt(raw, dict(fixture, scheduled_start_utc="2020-03-07T02:30:00Z"), records)
+
     def test_program_notes_keep_only_reviewed_pages_and_original_numbers(self):
         text = pregame.page_text({1: "Sponsor", 2: "Team notes", 3: "Other game", 4: "Head to head", 5: ""})
         source = {"scope": "program_notes", "program_pages": [2, 4]}
@@ -111,6 +150,51 @@ class NotesV2Tests(unittest.TestCase):
             replay(article=dict(doc, source=dict(source, source_page=1)), selected=notes.packet_excerpt(front, 1))
         with self.assertRaises(AssertionError):
             replay(selected=text + " Unrelated.")
+
+    def test_stale_date_requires_matching_records_game_number_and_unplayed_schedule_row(self):
+        fixture = game("second", "2024-11-21T23:00:00Z", "NYK", "BOS")
+        before = {("second", "home"): (8, 6), ("second", "away"): (10, 5)}
+        analysis = "The Celtics have two guards back in the rotation. " * 20
+        front = "Boston Celtics (10-5) at New York Knicks (8-6)\nSeason Game #15\nNovember 19, 2024\n" + analysis
+        page = "TONIGHT’S OPPONENT\n" + analysis
+        source = dict(raw_path="packet.pdf", source_page=2,
+                      header_checks={"manual_date_and_matchup_verified": True, "schedule_page": 3})
+        doc = dict(team="NYK", pages=1, tier="site_timestamped", source=source)
+
+        def replay(cover=front, row="11/21 vs. Boston"):
+            with patch("validate_notes_v2.pdf_pages", return_value=[cover, page, row]):
+                validate_packet_excerpt(doc, notes.packet_excerpt(page, 2, "Celtics"), fixture, [fixture], before, CONFIG)
+
+        replay()
+        for row in ("11/21 vs. Boston 22-25", "11/21 at Boston", "11/22 vs. Boston", "11/21 vs. Philadelphia"):
+            with self.assertRaises(AssertionError):
+                replay(row=row)
+        for wrong in (front.replace("#15", "#14"), front.replace("10-5", "10-4")):
+            with self.assertRaises(AssertionError):
+                replay(cover=wrong)
+
+    def test_packet_statistics_verify_both_table_headings_and_preceding_games(self):
+        fixture = game("a", "2024-11-21T23:00:00Z", "PHI", "BOS")
+        before = {("a", "home"): (4, 9), ("a", "away"): (10, 5)}
+        cover = "Philadelphia 76ers (4-10) vs. Boston Celtics (10-5)\nSeason Game #14\nNovember 21, 2024\n" + "Player " * 100
+        page = ("Through November 19 (4-9) PHILADELPHIA 76ERS 2024-2025 REGULAR SEASON STATISTICS\n"
+                + "1 2 3 4 " * 40 + "\nThrough November 19 (10-5) BOSTON CELTICS 2024-2025 REGULAR SEASON STATISTICS\n"
+                + "5 6 7 8 " * 40)
+        source = dict(scope="packet_excerpt", raw_path="packet.pdf", source_page=2,
+                      header_checks={"manual_date_and_matchup_verified": True, "statistics_through": "2024-11-19"})
+        doc = dict(team="PHI", pages=1, tier="archive_proven", source=source)
+        selected = notes.packet_statistics(page, 2, fixture, before, "2024-11-19")
+        self.assertEqual(pregame.pdf_selection(source, selected), ("pdf_excerpt", selected))
+        with patch("validate_notes_v2.pdf_pages", return_value=[cover, page]):
+            validate_packet_excerpt(doc, selected, fixture, [fixture], before, CONFIG)
+            intervening = game("b", "2024-11-20T22:00:00Z", "BOS", "CLE")
+            with self.assertRaises(AssertionError):
+                validate_packet_excerpt(doc, selected, fixture, [intervening, fixture], before, CONFIG)
+            with self.assertRaises(AssertionError):
+                validate_packet_excerpt(dict(doc, tier="site_timestamped"), selected, fixture, [fixture], before, CONFIG)
+        for bad in (page.replace("4-9", "4-10"), page.replace("BOSTON CELTICS", "NEW YORK KNICKS"),
+                    page.replace("November 19", "November 21"), page + "\n" + page):
+            self.assertIsNone(notes.packet_statistics(bad, 2, fixture, before, "2024-11-19"))
 
     def test_scouting_sections_keep_the_matchup_without_site_furniture(self):
         def extract(team, *lines):
@@ -1719,6 +1803,41 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(row["available_utc"], self.cutoff)
         self.assertEqual(row["published_utc"], stamp("2024-12-17T16:00:00Z"))
         self.assertIsNone(parse("17:00:01"))
+
+    def test_previous_day_column_requires_pinned_text_revision_and_fixture_evidence(self):
+        raw, meta = self.local_page(day="2024/12/16")
+        raw = raw.replace(b"2024-12-17", b"2024-12-16").replace(b"<h2 ", b"<p ").replace(b"</h2>", b"</p>")
+        fixtures = {date(2024, 12, 16): [(self.cutoff, self.game)]}
+        link = "https://dailyknicks.com/articles-sitemap.xml?quarter_year=q4y2024"
+        revision = "2024-12-16T18:10:00Z"
+        detail = ("Both teams will rely on scoring in the paint. " * 30).strip()
+
+        def parse(when, modified=revision, pin=True, tip=None):
+            quote = self.lead.replace("on Tuesday night", when)
+            page = raw.replace(self.lead.encode(), quote.encode())
+            body = detail
+            if tip:
+                body += " Date/Time: Tuesday, Dec. 17 @ " + tip
+                page = page.replace(b"Game Preview", b"Injury report").replace(detail.encode(), body.encode())
+            review = dict(game_id="first", passage=quote, next_day=True)
+            if pin:
+                review["text_sha256"] = previews.digest((quote + "\n" + body).encode())
+            item = dict(meta, review=review)
+            if modified:
+                item["sitemap"] = self.sitemap_receipt(meta["url"], link, modified)
+            return previews.local_story(page, item, fixtures)
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            self.assertIsNone(previews.local_story(raw, meta, fixtures))
+            for when in ("tomorrow", "on Tuesday night", "on December 17"):
+                self.assertEqual(parse(when)[0], self.game)
+            for when in ("tonight", "soon", "on Wednesday night", "on December 18", "tomorrow, December 20"):
+                self.assertIsNone(parse(when))
+            self.assertIsNone(parse("tomorrow", pin=False))
+            self.assertIsNone(parse("tomorrow", None))
+            self.assertIsNone(parse("tomorrow", "2024-12-16T18:11:00Z"))
+            self.assertEqual(parse("tomorrow", tip="7 PM ET")[0], self.game)
+            self.assertIsNone(parse("tomorrow", tip="7 PM CT"))
 
     def test_reviewed_personnel_column_binds_the_full_text_and_matchup(self):
         raw, meta = self.local_page()

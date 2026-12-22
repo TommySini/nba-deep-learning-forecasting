@@ -16,7 +16,7 @@ replays, one at a time with backoff; CDN files), html (Knicks/Blazers posts), re
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import gzip
 import hashlib
@@ -32,6 +32,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 import zlib
+from zoneinfo import ZoneInfo
 
 from collect_pilot import Cache, ET, ROOT, iso, normalize_game, scoreboard_url, stamp, write_json
 from postgame_screen import postgame_flags
@@ -525,19 +526,11 @@ def header_checks(front, game, publisher, before, config):
     return reasons, checks
 
 
-def archived_cover_text(body):
-    """Read a complete first-page stream in team PDFs archived before their font tables.
-
-    Only the reviewed layout with one UTF-16BE text run per text object qualifies.
-    This deliberately makes no attempt to repair a stream that is itself cut off.
-    """
+def archived_text_stream(body, header):
+    """Decode the complete Flate stream at a reviewed PDF object header."""
     from pypdf.generic import ContentStream, DecodedStreamObject
-    header = re.match(
-        rb"%PDF-1\.4\n(?:%[^\n]*\n)*3 0 obj\n<</Type /Page\n/Parent 1 0 R\n"
-        rb"(?:(?!endobj|/Contents).){0,2048}/Contents 4 0 R>>\nendobj\n4 0 obj\n"
-        rb"<</Filter /FlateDecode /Length (\d+)>>\nstream\n", body, re.S)
     if not header:
-        raise ValueError("Unrecognized first page")
+        raise ValueError("Missing PDF stream header")
     end = header.end() + int(header[1])
     if not body.startswith(b"\nendstream\nendobj", end):
         raise ValueError("Incomplete cover stream")
@@ -563,10 +556,62 @@ def archived_cover_text(body):
         line = " ".join("".join(parts).split())
         if line:
             lines.append(line)
-    text = "\n".join(lines)
+    return page, "\n".join(lines)
+
+
+def archived_cover_text(body):
+    """Read a complete first-page stream in team PDFs archived before their font tables."""
+    header = re.match(
+        rb"%PDF-1\.4\n(?:%[^\n]*\n)*3 0 obj\n<</Type /Page\n/Parent 1 0 R\n"
+        rb"(?:(?!endobj|/Contents).){0,2048}/Contents 4 0 R>>\nendobj\n4 0 obj\n"
+        rb"<</Filter /FlateDecode /Length (\d+)>>\nstream\n", body, re.S)
+    _, text = archived_text_stream(body, header)
     if "PAGE 1" not in " ".join(text.upper().split())[:256]:
         raise ValueError("Missing page number")
     return "=== PDF PAGE 1 ===\n" + text
+
+
+def mavericks_excerpt(body, game, before):
+    """Recover the lineup, roster and current series from Dallas's 2019–20 layout.
+
+    The page streams hold the page numbers. The text is in separate, ordered
+    form objects. Stop before the preview of the following opponent on page 4.
+    """
+    if game["season"] != 2019 or "DAL" not in (game["home_abbr"], game["away_abbr"]):
+        raise ValueError("Wrong season or publisher")
+    forms = re.finditer(
+        rb"\n\d+ 0 obj\n<</Filter /FlateDecode /Type /XObject\n/Subtype /Form\n/FormType 1\n"
+        rb"/BBox \[0\.00 0\.00 576\.00 756\.00\]\n(?:(?!endobj).){1,2048}?/Length (\d+) >>\nstream\n", body, re.S)
+    pages = []
+    for number in (1, 2, 3):
+        obj = 2 * number + 2
+        page = re.search(
+            rb"\n%d 0 obj\n<</Type /Page\n/Parent 1 0 R\n(?:(?!endobj|/Contents).){0,2048}"
+            rb"/Contents %d 0 R>>\nendobj\n%d 0 obj\n<</Filter /FlateDecode /Length (\d+)>>\nstream\n"
+            % (obj - 1, obj, obj), body, re.S)
+        operators, label = archived_text_stream(body, page)
+        if (" ".join(label.split()) != f"2019-20 DALLAS MAVERICKS Game Notes PAGE {number}"
+                or re.findall(rb"/TPL(\d+) Do", operators) != [str(number).encode()]):
+            raise ValueError("Wrong Dallas page or template")
+        _, content = archived_text_stream(body, next(forms, None))
+        pages.append(f"=== PDF PAGE {number} ===\n{label}\n{content}")
+
+    first, roster, series = (" ".join(p.split()) for p in pages)
+    side, other = ("home", "away") if game["home_abbr"] == "DAL" else ("away", "home")
+    opponent = game[other + "_team"].upper()
+    record = before[game["game_id"], side]
+    visit = "VS." if side == "home" else "@"
+    heading = "DALLAS MAVERICKS (%d-%d) %s %s (%d-%d)" % (
+        *record, visit, opponent, *before[game["game_id"], other])
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ZoneInfo("America/Chicago"))
+    city = game["home_team"].rsplit(" ", 1)[0]
+    listing = f"{tip.month}/{tip.day}/{tip:%y} {city} {tip.hour % 12 or 12}:{tip:%M} {tip:%p}".lower()
+    if (heading not in first or f"Regular Season Game #{sum(record) + 1} " not in first
+            or "PROBABLE STARTERS" not in first or "HOW THE MAVERICKS WERE BUILT" not in roster
+            or "SERIES HISTORY VS. " + opponent.split()[-1] not in series
+            or f" {listing} " not in series.partition("SERIES HISTORY")[0].lower()):
+        raise ValueError("Dallas forms do not match the scheduled game")
+    return "\n\n".join(pages)
 
 
 def pdf_pages(raw_path):
@@ -602,6 +647,23 @@ def packet_excerpt(page, number, opponent=None):
     text = "\n".join(filter(None, lines))
     if len(text.split()) >= 150:
         return f"=== PDF PAGE {number} ===\n{text}"
+
+
+def packet_statistics(page, number, game, before, through):
+    """A comparison page must identify both teams and their actual entering records."""
+    day = date.fromisoformat(through)
+    if number <= 1 or not 0 < (date.fromisoformat(game["game_date_et"]) - day).days <= 7:
+        return
+    lines = [" ".join(line.split()) for line in page.splitlines() if line.strip()]
+    headings = set()
+    for side in ("home", "away"):
+        wins, losses = before[game["game_id"], side]
+        season = game["season"]
+        headings.add(f"Through {day:%B} {day.day} ({wins}-{losses}) {game[side + '_team'].upper()} "
+                     f"{season}-{season + 1} REGULAR SEASON STATISTICS")
+    tables = [line for line in lines if line.startswith("Through ")]
+    if len(tables) == 2 and set(tables) == headings and len(" ".join(lines).split()) >= 300:
+        return f"=== PDF PAGE {number} ===\n" + "\n".join(lines)
 
 
 def hawks_weekly_preview(page, game):

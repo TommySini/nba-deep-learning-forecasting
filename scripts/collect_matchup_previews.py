@@ -630,7 +630,10 @@ def local_story(raw, meta, fixtures, before=None):
     if review and (wordpress or thunder) and not (pinned and site == "raptorsrepublic"):
         return
     reviewed_excerpt = bool(review and fansided and not match[2])
-    if reviewed_excerpt and not meta.get("sitemap"):
+    advance = bool(review and review.get("next_day"))
+    if advance and not (fansided and pinned):
+        return
+    if (reviewed_excerpt or advance) and not meta.get("sitemap"):
         return
     if wordpress and site != "213hoops" and not match[2]:
         return
@@ -754,14 +757,16 @@ def local_story(raw, meta, fixtures, before=None):
     text = "\n".join(paragraphs)
     if pinned and digest(text.encode()) != review["text_sha256"]:
         raise ValueError("Reviewed column text changed")
-    if reviewed_excerpt:
-        # Newer permalinks omit the date. Pin the same-day entry in the
-        # publisher's quarterly sitemap as well as the reviewed passage.
+    if reviewed_excerpt or advance:
+        # Undated links and previews from the day before tip need a
+        # corroborating entry in the publisher's quarterly sitemap.
         day = published.astimezone(ET).date()
         quarter = f"q{(day.month + 2) // 3}y{day.year}"
         source = f"https://{match[1]}.com/articles-sitemap.xml?quarter_year={quarter}"
         revision = sitemap_revision(meta, re.escape(source))
         if not revision or revision.astimezone(ET).date() != day or modified < published:
+            return
+        if advance and revision != clocks[1][0]:
             return
         modified = max(modified, revision)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
@@ -793,6 +798,13 @@ def local_story(raw, meta, fixtures, before=None):
         elif reviewed_excerpt:
             if not (fixture_sentence(game, MARKETS[site], review["passage"], same_day=True)
                     or re.search(rf"\b{day:%A}, (?:{day:%B}|{day:%b}\.?) {day.day}\b", lead)):
+                return
+        elif advance:
+            # Advance injury lists include a separate date and time line.
+            day = date.fromisoformat(game["game_date_et"])
+            times = re.findall(rf"\bDate/Time: {day:%A}, (?:{day:%B}|{day:%b}\.?) {day.day} @ "
+                               r"(\d{1,2}(?::\d\d)? [AP]M [PMCE][DS]?T)\b", text, re.I)
+            if len(times) != 1 or not printed_tip_matches(game, "When: " + times[0]):
                 return
         elif not explicit_fixture_date(game, title, lead):
             return
@@ -1530,6 +1542,10 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     if not listing and not FORWARD.search(lead if market else title + " " + lead):
         return
     options = []
+    advance = bool(market and review and review.get("next_day"))
+    market_day = published.astimezone(ET).date()
+    if advance:
+        market_day += timedelta(days=1)
     for cutoff, game in fixtures.get(published.date(), ()):
         if not timedelta() <= cutoff - published <= timedelta(hours=54):
             continue
@@ -1537,7 +1553,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         # A preview can mention the next game in passing. A two-team
         # headline or capsule must identify this exact matchup.
         if market and (market not in ("NBA", game["home_abbr"], game["away_abbr"])
-                       or game["game_date_et"] != published.astimezone(ET).date().isoformat()):
+                       or game["game_date_et"] != market_day.isoformat()):
             continue
         if (listing or market or publisher == "FOX Sports") and strength != 2:
             continue
@@ -1564,6 +1580,17 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                 or quote not in " ".join(lead.split()) or not FORWARD.search(quote)):
             raise ValueError(f"Preview review disagrees with article {article_id}")
     if market:
+        if advance:
+            # The target date must be independently identifiable. The
+            # reviewed passage already names both teams and the matchup.
+            if (not title_date_matches(quote, game["game_date_et"])
+                    or re.search(r"\b(?:today|tonight|this evening)\b", quote, re.I)):
+                return
+            printed = re.search(rf"\b{day:%B} {day.day}\b", quote, re.I)
+            holiday = (day.month, day.day) == (12, 25) and "Christmas" in quote and "Christmas" in title
+            if not (printed or holiday or fixture_sentence(game, market, quote, same_day=False)
+                    or before and fixture_records(game, lead, before)):
+                return
         dated = title
         if publisher == "Raptors Republic":
             # “Feb. 10/13” is a day and two-digit year after a named month.
