@@ -55,6 +55,13 @@ def pdf_selection(raw, text):
     """Game programs can contain advertising and previews of other fixtures."""
     if raw.get("scope") == "weekly_calendar":
         return "matchup_preview", text
+    if raw.get("scope") == "matchup_pages":
+        number = raw["source_page"]
+        if (raw.get("raw_format") != "pdf_prefix" or raw.get("extraction") != "matchup_trace"
+                or type(number) is not int or number <= 1
+                or re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) != ["1", str(number)]):
+            raise ValueError("Missing cover or opponent section")
+        return "notes_section", text
     if raw.get("scope") == "opening_pages":
         # A complete lineup, roster and opponent section can survive
         # without the rest of the packet. Keep the original page numbers.

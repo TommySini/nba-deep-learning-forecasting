@@ -576,18 +576,23 @@ def header_checks(front, game, publisher, before, config):
     return reasons, checks
 
 
-def archived_text_stream(body, header):
+def archived_page_bytes(body, header):
     """Decode the complete Flate stream at a reviewed PDF object header."""
-    from pypdf.generic import ContentStream, DecodedStreamObject
     if not header:
         raise ValueError("Missing PDF stream header")
     end = header.end() + int(header[1])
-    if not body.startswith(b"\nendstream\nendobj", end):
-        raise ValueError("Incomplete cover stream")
+    if not body.startswith((b"\nendstream\nendobj", b"\r\nendstream\r\nendobj"), end):
+        raise ValueError("Incomplete page stream")
     decoder = zlib.decompressobj()
     page = decoder.decompress(body[header.end():end], 2**21)
     if not decoder.eof or decoder.unused_data:
-        raise ValueError("Invalid compressed cover")
+        raise ValueError("Invalid compressed page")
+    return page
+
+
+def archived_text_stream(body, header):
+    from pypdf.generic import ContentStream, DecodedStreamObject
+    page = archived_page_bytes(body, header)
     stream = DecodedStreamObject()
     stream.set_data(page)
     lines = []
@@ -619,6 +624,68 @@ def archived_cover_text(body):
     if "PAGE 1" not in " ".join(text.upper().split())[:256]:
         raise ValueError("Missing page number")
     return "=== PDF PAGE 1 ===\n" + text
+
+
+def archived_matchup_excerpt(body, number, bounds, opponent):
+    """Keep the cover and the reviewed lines of the current opponent's page.
+
+    In these Word exports the page tree and content streams precede the
+    missing cross-reference table. Verify both streams in the original bytes
+    before using MuPDF's glyph positions to preserve repeated letters/digits.
+    """
+    import pymupdf
+
+    def page_lines(page):
+        obj, = page.get_contents()
+        header = re.search(
+            rb"\r\n%d 0 obj\r\n<</Type/Page/Parent 2 0 R(?:(?!endobj|/Contents).){0,9600}/Contents %d 0 R"
+            rb"(?:(?!endobj).){0,900}>>\r\nendobj\r\n%d 0 obj\r\n<</Filter/FlateDecode/Length (\d+)>>\r\nstream\r\n"
+            % (page.xref, obj, obj), body, re.S)
+        if archived_page_bytes(body, header) != page.parent.xref_stream(obj):
+            raise ValueError("PDF repair changed an archived page")
+        chars, last = [], None
+        for span in page.get_texttrace():
+            if span["type"] != 0 or not span["opacity"]:
+                continue
+            for code, _, (_, y), _ in span["chars"]:
+                if last is not None and abs(y - last) > 2.5:
+                    chars.append("\n")
+                chars.append(chr(code))
+                last = y
+        text = unicodedata.normalize("NFKC", "".join(chars)).replace("\xad", "")
+        text = text.translate(str.maketrans("–—\uf0b7\uf0d8\uf0a7\uf0fc", "--•••✓"))
+        return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+
+    # A truncated tail triggers diagnostics about unrelated missing objects.
+    # Preserve the caller's logging preference and propagate extraction errors.
+    show_errors = pymupdf.TOOLS.mupdf_display_errors()
+    try:
+        pymupdf.TOOLS.mupdf_display_errors(False)
+        with pymupdf.open(stream=body, filetype="pdf") as pdf:
+            if type(number) is not int or not 1 < number <= len(pdf):
+                raise ValueError("Invalid opponent page")
+            cover, lines = page_lines(pdf[0]), page_lines(pdf[number - 1])
+    finally:
+        pymupdf.TOOLS.mupdf_display_errors(show_errors)
+    first, last = bounds
+    if type(first) is not int or type(last) is not int or not 1 <= first <= last <= len(lines):
+        raise ValueError("Invalid opponent section")
+    section = lines[first - 1:last]
+    if any(re.match(r"^NEXT (?:GAME DETAILS|OPPONENT(?! BREAKDOWN))", s) for s in section):
+        raise ValueError("Section includes the next opponent")
+    front, matchup = "\n".join(cover), "\n".join(section)
+    # Missing subset fonts in two Phoenix covers corrupt these fields.
+    # Omit the whole field, including the wrapped line of the player note.
+    front = re.sub(r"(?m)^KEY NOTE: [^\n]*\ufffd{2}[^\n]*\n[^\n]*\n(?=LAST GAME: )"
+                   r"|^LAST GAME INACTIVES: [^\n]*\ufffd{2}[^\n]*\n(?=PRONUNCIATIONS)", "", front)
+    if (len(front.split()) < 120 or len(matchup.split()) < 120
+            or not re.search(rf"\b{re.escape(normalized(opponent))}\b", normalized(matchup))):
+        raise ValueError("Missing cover or opponent notes")
+    text = f"=== PDF PAGE 1 ===\n{front}\n\n=== PDF PAGE {number} ===\n{matchup}"
+    if "\ufffd\ufffd" in text or any(not c.isprintable() and c != "\n" for c in text):
+        raise ValueError("Unreadable archived notes")
+    # A single lost separator in a list must not fuse adjacent words.
+    return text.replace("\ufffd", " ")
 
 
 def mavericks_excerpt(body, game, before):

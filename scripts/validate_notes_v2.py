@@ -14,7 +14,8 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qsl, urlsplit
 
 from collect_notes_v2 import (
-    CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, blocks_text, hawks_weekly_preview, load_history, working_history,
+    CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, archived_matchup_excerpt, blocks_text,
+    hawks_weekly_preview, load_history, working_history,
     header_checks, mavericks_excerpt, note_text, note_texts, packet_excerpt, packet_statistics, pdf_pages, post_game, read_rows,
     records_before, strip_html,
     team_for_slug, utc,
@@ -503,7 +504,16 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert hawks_weekly_preview(page, game) == (source["source_lines"], text)
             if source.get("raw_format") == "pdf_prefix":
                 assert len(body) == source["captured_bytes"] and body.startswith(b"%PDF")
-                if source["scope"] == "opening_pages":
+                if source["scope"] == "matchup_pages":
+                    assert d["pages"] == 2 and source["extraction"] == "matchup_trace"
+                    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+                    if d["tier"] == "archive_proven":
+                        assert len(body) < source["original_bytes"] == int(
+                            source["archived_response_headers"]["x-archive-orig-content-length"])
+                    other = "away" if d["team"] == game["home_abbr"] else "home"
+                    assert text == archived_matchup_excerpt(
+                        body, source["source_page"], source["section_lines"], nickname(game[other + "_team"]))
+                elif source["scope"] == "opening_pages":
                     assert d["team"] == "DAL" and d["pages"] == 3 and source["extraction"] == "utf16be_forms"
                     assert source["header_checks"]["manual_date_and_matchup_verified"] is True
                     assert d["tier"] == "site_timestamped"
@@ -521,7 +531,8 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                     assert source["cdx_digest"] and b"%%EOF" not in body[-2048:]
                     assert source["header_checks"]["manual_date_and_matchup_verified"] is True
                     assert source["header_checks"]["page"] == 1
-                    assert re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) == ["1"]
+                    pages = ["1", str(source["source_page"])] if source["scope"] == "matchup_pages" else ["1"]
+                    assert re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) == pages
                 else:
                     assert source["warc_truncated"] == "length" and len(body) < source["original_bytes"]
                 preview = (ROOT / source["preview_path"]).read_bytes()

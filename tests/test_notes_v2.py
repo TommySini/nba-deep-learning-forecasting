@@ -55,6 +55,39 @@ class NotesV2Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 notes.archived_cover_text(malformed)
 
+    def test_truncated_packet_retains_only_the_reviewed_opponent_section(self):
+        def page(obj, lines):
+            commands = b"BT /F1 10 Tf 36 740 Td " + b"".join(
+                b"(" + line + b") Tj 0 -14 Td " for line in lines) + b"ET"
+            stream = zlib.compress(commands)
+            return (b"%d 0 obj\r\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]"
+                    b"/Resources<</Font<</F1 9 0 R>>>>/Contents %d 0 R>>\r\nendobj\r\n"
+                    b"%d 0 obj\r\n<</Filter/FlateDecode/Length %d>>\r\nstream\r\n"
+                    % (obj, obj + 1, obj + 1, len(stream)) + stream + b"\r\nendstream\r\nendobj\r\n")
+
+        raw = (b"%PDF-1.5\r\n1 0 obj\r\n<</Type/Catalog/Pages 2 0 R>>\r\nendobj\r\n"
+               b"2 0 obj\r\n<</Type/Pages/Count 3/Kids[3 0 R 5 0 R 7 0 R]>>\r\nendobj\r\n"
+               b"9 0 obj\r\n<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>\r\nendobj\r\n"
+               + page(3, [b"Nets at Knicks"] + [b"Last game 111 points 44 rebounds"] * 22)
+               + page(5, [b"Schedule"])
+               + page(7, [b"CURRENT OPPONENT - KNICKS"] + [b"Knicks lead series 2 to 1"] * 22
+                      + [b"NEXT OPPONENT - BULLS"]))
+        text = notes.archived_matchup_excerpt(raw, 3, [1, 23], "Knicks")
+        self.assertIn("111 points 44 rebounds", text)
+        self.assertIn("=== PDF PAGE 3 ===", text)
+        self.assertNotIn("BULLS", text)
+        self.assertNotIn("Schedule", text)
+        source = dict(scope="matchup_pages", raw_format="pdf_prefix", extraction="matchup_trace", source_page=3)
+        self.assertEqual(pregame.pdf_selection(source, text), ("notes_section", text))
+        with self.assertRaises(ValueError):
+            pregame.pdf_selection(dict(source, source_page=2), text)
+        for number, lines, name in [(3, [1, 24], "Knicks"), (3, [1, 23], "Bulls"), (3, [0, 23], "Knicks"),
+                                    (3, [1, 25], "Knicks"), (1, [1, 23], "Knicks"), (2, [1, 1], "Knicks")]:
+            with self.assertRaises(ValueError):
+                notes.archived_matchup_excerpt(raw, number, lines, name)
+        with self.assertRaises(ValueError):
+            notes.archived_matchup_excerpt(raw.rsplit(b"endstream", 1)[0], 3, [1, 23], "Knicks")
+
     def test_dallas_forms_require_all_three_complete_pages_and_the_current_series(self):
         fixture = dict(season=2019, game_id="dal", home_abbr="DAL", away_abbr="MEM",
                        home_team="Dallas Mavericks", away_team="Memphis Grizzlies",
