@@ -162,6 +162,23 @@ class AvailabilityTest(unittest.TestCase):
         self.assertNotIn("0.12345", html)
         self.assertNotIn("Compute budget", html)
 
+    def test_preview_comparison_uses_token_totals_and_matched_reference(self):
+        coverage = {"total": 5, "shared": 4, "clipped_selections": 3,
+                    "old_tokens": 720, "eligible_tokens": 1800, "median_tokens": 360, "windows": 12}
+        panel = {"title": "Previews", "note": "Paired",
+                 "games": dict(zip(GROUPS, (5, 4, 5, 4))),
+                 "models": {"Ranked sentences · first 190 tokens": {"DEV with reports": .2},
+                            "Full article": {"DEV with reports": .19, "preview_delta": {
+                                "n": 4, "delta": -.01, "day_ci95": [-.02, .01]}}}}
+        study = {"summary": "", "method": "", "notes": [], "highlights": {}, "panels": [panel],
+                 "preview_validation": {"coverage": {"TRAIN": coverage, "DEV": coverage}}}
+        html = render_study(study)
+        self.assertIn("<td>4 / 5</td><td>360</td><td>3 / 4</td><td>40.0%</td>", html)
+        self.assertIn('<option value="preview_delta">Ranked sentences · first 190 tokens</option>', html)
+        panel["models"]["Full article"]["preview_delta"]["n"] = 3
+        with self.assertRaisesRegex(ValueError, "different DEV games"):
+            render_study(study)
+
     def test_pilot_panel_limits_display_to_matched_train_dev_cohorts(self):
         comparison = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}
         row = {"DEV with reports": .2, "TEST": .12345, "paired_delta": comparison}

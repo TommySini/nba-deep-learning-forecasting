@@ -51,7 +51,8 @@ def pilot_panel(panel, expanded=False):
     labels = panel.get("labels", {})
     columns = "".join(f"<th>{escape(labels.get(group, group))} ({counts[group]:,})</th>" for group in GROUPS)
     models = panel["models"]
-    references = {"network_delta": "Lineup network · no prices", "paired_delta": "Published stats",
+    references = {"network_delta": "Lineup network · no prices", "preview_delta": "Ranked sentences · first 190 tokens",
+                  "paired_delta": "Published stats",
                   "blend_delta": "Net rating blend + counts",
                   "previous_delta": "Blend + prior season", "market_delta": "Cutoff moneyline"}
     references = {key: label for key, label in references.items() if any(key in row for row in models.values())}
@@ -358,6 +359,28 @@ PAGE = PAGE_START + """<h1>NBA forecasting autoresearch</h1>
 """
 
 
+def preview_coverage(coverage):
+    """Keep article availability separate from the encoder's text budget."""
+    if not coverage:
+        return ""
+    rows = []
+    for split in ("TRAIN", "DEV"):
+        row = coverage[split]
+        shared = row["shared"]
+        clipped = row["clipped_selections"]
+        retained = row["old_tokens"] / row["eligible_tokens"]
+        rows.append(f'<tr><td>{split}</td><td>{shared:,} / {row["total"]:,}</td>'
+                    f'<td>{row["median_tokens"]:,}</td><td>{clipped:,} / {shared:,}</td>'
+                    f'<td>{retained:.1%}</td><td>{row["windows"]:,}</td></tr>')
+    return ('<h2>How much text reached MiniLM?</h2>'
+            '<p class="lede">The old method ranked up to 24 sentences and read 190 text tokens plus two special tokens. '
+            'The full reading covers all screened text in order, using one or more windows per article. '
+            'Token share compares the short reading with the full text across the same articles.</p>'
+            '<div class="wide"><table class="stack"><thead><tr><th>Split</th><th>Shared previews</th>'
+            '<th>Median tokens</th><th>Selections cut short</th><th>Old token share</th><th>Full reading windows</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+
+
 def render_study(study):
     """A standalone TRAIN/DEV scorecard using the dashboard's matched-cohort tables."""
     tiles = "".join(f'<div class="tile"><span class="label">{escape(label)}</span>'
@@ -368,7 +391,8 @@ def render_study(study):
     return (PAGE_START.format() + '<p class="meta">NBA FORECASTING &nbsp; / &nbsp; LOCAL EXPERIMENTS</p>'
             '<h1>What improves the forecast?</h1>'
             f'<p class="lede">{escape(study["summary"])}</p><div class="tiles">{tiles}</div>'
-            f'<h2>Findings</h2><ul class="lede">{notes}</ul><h2>Matched games</h2>'
+            f'<h2>Findings</h2><ul class="lede">{notes}</ul>'
+            f'{preview_coverage(study.get("preview_validation", {}).get("coverage"))}<h2>Matched games</h2>'
             '<p class="lede">Lower Brier scores are better. The last column shows the difference on the '
             'paired DEV games and a 95% interval from resampling game dates. Negative values favor the row. '
             'Use the selector in each table to change the comparison.</p>'

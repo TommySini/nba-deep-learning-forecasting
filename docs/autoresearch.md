@@ -60,6 +60,23 @@ All final base fits use the 13,208 paper TRAIN games. DEV has 1,794 games throug
 
 **Source tiers.** The December 22 snapshot yielded usable pregame prose on 12,865 TRAIN games and every DEV game. Keep all games by using a pregame statistical summary where prose is missing. Among 87 DEV games with two complete PDFs, both yielded selected prose on 63. Cleveland appears in 24 of 87 and Detroit in 21. The shared-preview correction scored 0.17101 on the 87 after searching DEV, yet scored 0.20675 overall. In a matched MiniLM check, adding the two team passages to the shared preview raised loss by 0.00557 on the 87. File availability reflects selection of games. Treat these comparisons as exploratory. Intervals resample dates 10,000 times and omit uncertainty from searching many settings. Publisher timestamps, screening and masking cannot rule out retrospective revisions or recall. Confirm any report advantage on future games.
 
+### Shared preview replication
+
+The first three scorecard tables use a later snapshot of independent and league matchup previews. Keep the earlier tables fixed for comparison. The working index added 208 training games. A separate local supplement contributed 18 more training articles and 12 development articles with publication and revision evidence by cutoff. It includes some short injury previews. Shared coverage reached 10,371 of 13,208 TRAIN games and 1,793 of 1,794 DEV games. Portland at Brooklyn on January 7, 2024 has team notes only. The broad fallback uses team previews, other team passages or injury text, leaving 237 TRAIN games and zero DEV games with statistics alone. Preserve these distinctions when the collector advances.
+
+The original MiniLM budget of 192 includes two special tokens. Ranking up to 24 sentences and reading only 190 text tokens clipped 1,791 of the 1,793 updated DEV selections. In the full reading, tokenize all screened, masked article prose in its original order and verify that the joined windows reproduce the entire token sequence. Pool normalized window embeddings by token count. A separate check overlaps adjacent windows by 48 tokens and divides each duplicated token's weight between windows. Screening removes price and result language. Extracted articles and available excerpts can still be incomplete.
+
+Fit ridge regression without an intercept to home-win outcomes minus earlier-season lineup predictions. Use 0.55 as a fixed starting probability for the first TRAIN season. Center article embeddings on available training articles, normalize them and give missing previews zero adjustment. Refit using only prior seasons for each evaluation season from 2015–16 to 2022–23. The 9,519 predictions form a historical check, with no new holdout. Fit on all 13,208 TRAIN games for DEV. Use no price labels in these models.
+
+| Model | Earlier games (9,519) | Earlier with both PDFs and preview (144) | All DEV (1,794) | DEV with both PDFs (87) |
+| --- | ---: | ---: | ---: | ---: |
+| Lineup network | 0.21497 | 0.20517 | 0.20411 | 0.18234 |
+| Ranked sentences, short reading | 0.21873 | 0.20676 | 0.20667 | 0.17158 |
+| Full screened article | 0.21831 | 0.20732 | 0.20624 | 0.17562 |
+| Full article with ridge penalty 128 | 0.21510 | 0.20427 | 0.20398 | 0.17950 |
+
+At the original penalty of 4, reading the entire article changed DEV Brier by −0.00043 versus the updated short reading (95% date interval −0.00372 to +0.00278). The strongest DEV setting after the sweep changed loss by −0.00013 versus statistics (−0.00092 to +0.00067). A weight estimated from earlier-season predictions retained only 4.9% of the full article correction. The 87-game result did not repeat on 144 comparable earlier games. Neither comparison establishes a benefit from PDF content, since the models use the preview alone. Keep the price-free lineup network as the benchmark.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
