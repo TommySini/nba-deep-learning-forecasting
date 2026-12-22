@@ -41,7 +41,7 @@ EXCLUDE = re.compile(
     r"four-point play: follow-up|helped fuel .{1,30} win|in (?:a |an )?(?:NBA Cup )?(?:win|loss) (?:versus|over|to)|"
     r"wrap[- ]?up(?! (?:the )?season series)|observations|summer league|pre[- ]?season|playoffs?|play-in|season preview|draft|"
     r"tickets?|promotions?|betting|odds|fantasy|all[- ]?star|final score|box score|podcast|popcorn machine|"
-    r"top (?:\w+ )?performers|Indiana Hoosiers|the fast break|watch part(?:y|ies)|celebrat(?:e|ion)|"
+    r"top (?:\w+ )?performers|turning back the clock|Indiana Hoosiers|the fast break|watch part(?:y|ies)|celebrat(?:e|ion)|"
     r"jerseys? to be|fan appreciation|broadcast team|"
     r"to honor|to unveil|giveaway|bobblehead night|broadcast of|donat(?:e|ion)|benefit|announces?|press release|"
     r"comes? up short|post[- ]?mortem|media availability|fan guide|ticket offer|game[ -]?day changes?|"
@@ -96,6 +96,11 @@ def wire_credit(row):
         return "STATS"
     if author in ("AP", "Associated Press") or re.search(r"\bAssociated Press\b|\(AP\)", text[:200]):
         return "Associated Press"
+    # The dated Spurs series names the posting editor in the CMS. Some
+    # installments omit the syndicated writer or the original credit line.
+    if row.get("publisher") == "SAS" and re.fullmatch(
+            r"Spurs (?:at|vs\.?|@) [\w .-]+ \d{1,2}/\d{1,2}/\d{2}(?: pg2)?", row.get("title", "")):
+        return "Syndicated preview"
 
 
 def story_blocks(item):
@@ -433,6 +438,13 @@ def preview_content(team, title, text):
     if re.search(r"\bKEY MOMENT\b", text) and re.match(
             r"^\w+ \d{1,2}, 20\d\d .{3,36} \d{2,3} .{3,36} \d{2,3}\b", " ".join(text[:160].split())):
         return False
+    # Rematch recaps may use "tonight" in a player quote and mention the
+    # next game in the closing paragraph. Check the opening for a result.
+    if (re.search(r"\b(?:vs|versus)\b", title, re.I) and not PREVIEW.search(title)
+            and re.search(r"\bwhen (?:they|the \w+) (?:downed|defeated|beat|lost to|fell to|outlasted|edged) "
+                          r".{1,50}\b\d{2,3}[-–]\d{2,3}\b|\b\d{2,3}[-–]\d{2,3}\b.{0,64} in front of "
+                          r"(?:a )?(?:\w+ )?crowd\b", " ".join(text[:650].split()), re.I)):
+        return False
     if team == "NOP" and re.search(r"^How to Watch|things to know about the Pelicans on", title, re.I):
         # These TV listings and daily digests include old box scores.
         return False
@@ -594,10 +606,16 @@ def match_article(games, team, reference, tags, path, title, opening, before):
             elif ("game notes" in title.lower() and "home_score" in game
                   and records == sorted(before[game["game_id"], side] for side in ("home", "away"))):
                 matches.append((game, "both_pregame_records"))
-        if not matches and PREVIEW.search(title):
+        if not matches:
             day = reference.astimezone(ET).date().isoformat()
-            matches = [(g, "printed_team_records") for g in upcoming
-                       if g["game_date_et"] == day and fixture_records(g, opening, before)]
+            for game in upcoming:
+                if game["game_date_et"] != day:
+                    continue
+                named = mentions_opponent(game, team, title)
+                if (named or PREVIEW.search(title)) and fixture_records(game, opening, before):
+                    matches.append((game, "printed_team_records"))
+                elif named and fixture_sentence(game, team, opening[:500], same_day=True):
+                    matches.append((game, "game_day_sentence"))
         return matches[0] if len(matches) == 1 else (None, None)
     # On back-to-backs a preview for the second game can appear before
     # the first game tips. Only a dated URL can bypass the nearer game.
@@ -700,6 +718,12 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
             return None
     kind, body = article_body(team, item)
+    if team == "POR" and kind == "notes_section":
+        # An apparent last win dated today or later is ambiguous, including
+        # back-to-backs when yesterday's local game ended after midnight UTC.
+        last = re.search(r"Last Portland win: (\d{1,2})/(\d{1,2})/(\d{4})$", body, re.M | re.I)
+        if last and f"{last[3]}-{int(last[1]):02}-{int(last[2]):02}" >= day:
+            body = (body[:last.start()].rstrip() + body[last.end():]).strip()
     rockets = team == "HOU" and title.lower().startswith("news and notes:")
     if rockets:
         # This column appends unrelated news and league ballots after the opening story.
@@ -750,11 +774,19 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     # A headline can describe the road trip or a rivalry without saying "preview".
     # Require a separate fixture check in addition to the named opponent and lead.
     labeled = kind in {"notes_section", "scouting_section"}
+    if basis == "game_day_sentence" and not (labeled and mentions_opponent(game, team, body)):
+        return None
+    # A generic headline can introduce an explicitly named opponent outlook or
+    # series history. Require agreement with the opening, and isolate the section.
+    section_fixture = (labeled and in_lead and (
+        section and (fixture_tag or same_day and (printed or LOOKAHEAD.search(opening)))
+        or (section or named or printed) and mentions_opponent(game, team, body)
+        and fixture_sentence(game, team, opening, same_day)))
     notes_match = labeled and (section or (same_day or fixture_tag) and mentions_opponent(game, team, body))
     detailed = len(SCOUTING.findall(body)) >= 4
     stated = (detailed and (rockets or named and fixture_tag)
               and fixture_sentence(game, team, body[:1500] if rockets else opening, same_day))
-    confirmed = (named and in_lead and (notes_match or printed and (labeled or detailed))) or stated
+    confirmed = section_fixture or (named and in_lead and (notes_match or printed and (labeled or detailed))) or stated
     if rockets and not stated:
         return None
     tip = datetime.fromisoformat(day)
@@ -779,7 +811,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         scene = (team == "PHI" and same_day and title.startswith("Game Preview")
                  and "Scene Setter:" in opening[:170] and LOOKAHEAD.search(opening))
         tagged = (tags or legacy or outlook or scene) and in_lead
-        if not shootaround and not (PREVIEW.search(title) and (tagged or printed or same_day and section)):
+        if not (shootaround or section_fixture or PREVIEW.search(title) and (tagged or printed or same_day and section)):
             return None
     dated_shootaround = (team == "NOP" and same_day and named
                          and re.search(r"^Shootaround(?: update)?: .*\(\d{1,2}/\d{1,2}/\d{2,4}\)", title, re.I)

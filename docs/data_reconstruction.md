@@ -72,7 +72,7 @@ Use `raw_path`, `url`, `archive_url`, `evidence`, `available_utc` and `cutoff_ut
 
 Some legacy NBA permalinks are broken or redirect to newer matchups. When `feed_url` is present, the raw file is a saved team feed page. Use the exact article permalink in `url` to select one item. Several articles may share the page checksum. Each item must pass the same fixture, publication time, revision time and outcome checks as a standalone article. Use only the indexed `text` for analysis. Other items on the page can contain results.
 
-Some pregame columns lead with team news. For these, look for a dedicated matchup section, both teams’ pregame records or a sentence that identifies the upcoming game and agrees with the team’s game tag. Exclude postgame columns even when the site dates them before tipoff.
+Some pregame columns lead with team news. For these, look for a dedicated matchup section, both teams’ pregame records or a sentence that identifies the upcoming game. When a game tag is stale, an explicit same-day matchup in the headline and opening can corroborate a labeled section naming the opponent. Exclude postgame columns even when the site dates them before tipoff. A recap of the first game in a back-to-back can mention the next meeting. Keep the pregame account of the second game separately.
 
 Rebuilding requires the processed data, raw sources and local `opponent_notes`, `historical_notes`, `recent_notes` and `prospective_notes` supplements. Keep the saved receipts, reviewed page text and `historical_notes/exclusions.jsonl` together. The latter suppresses only a specific wrong-game link by game ID, team and digest. The public release alone cannot reproduce these later captures or manual decisions. The following checks and rebuild work offline.
 
@@ -91,7 +91,7 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 
 Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one preview per game. Filter on `preview_kind` to distinguish league pages (`league`), sports news services and broadcasters (`wire`), and independent local coverage (`independent`). None contribute a team side.
 
-A team can republish wire copy. A credit in a byline, dateline or copyright notice identifies some of these stories. To catch uncredited copies, compare previews of the same game across sites. Treat them as shared when at least 85% of the smaller set of distinct seven-word phrases appear in both texts, with at least 50 phrases in each set. A shared preview cannot supply a team side. This comparison excludes dedicated notes and scouting sections.
+A team can republish wire copy. A credit in a byline, dateline or copyright notice identifies some of these stories. Treat the dated Spurs preview series as shared, including editions that name only the posting editor. To catch other uncredited copies, compare previews of the same game across sites. Treat them as shared when at least 85% of the smaller set of distinct seven-word phrases appear in both texts, with at least 50 phrases in each set. A shared preview cannot supply a team side. This comparison excludes dedicated notes and scouting sections.
 
 Rebuild the preview table after the team journals and before the team index. Without the preview table the index can check copies across team sites only. The current-season coverage CSV uses the same rule. Refresh it with `.venv/bin/python scripts/capture_pregame_notes.py --write-coverage`.
 
