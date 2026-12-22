@@ -1656,6 +1656,38 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(edited="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(override="2024-12-16T22:00:00Z"))
 
+    def test_bulls_preview_needs_both_clocks_and_the_right_game_number(self):
+        bulls = dict(self.game, home_abbr="CHI", home_team="Chicago Bulls")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, bulls)]}
+        url = "https://bullsbythehorns.com/celtics-bulls-preview/"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        page = f'''<link rel="canonical" href="{url}">
+            <meta property="og:url" content="{url}">
+            <meta property="og:site_name" content="Bulls By The Horns">
+            <meta property="article:section" content="Game Previews">
+            <meta property="article:published_time" content="2024-12-17T14:00:00+00:00">
+            <meta property="article:modified_time" content="2024-12-17T17:00:00+00:00">
+            <article class="hentry category-game-previews">
+            <h1 class="title">Game #1 Preview: Chicago Bulls vs Boston Celtics</h1>
+            <a rel="author">Local Writer</a><abbr class="date time published" title="2024-12-17T14:00:00-0500"></abbr>
+            <section class="entry"><p>Chicago will face Boston tonight. Defense, rebounds, turnovers and shooting
+            are the keys for the Bulls and Celtics.</p>
+            <p>Probable Starters</p><p>Chicago Bulls</p><p>PG: A point guard with five assists per game.</p>
+            </section><p>Other stories from later in the season.</p></article>'''
+
+        def parse(source):
+            return previews.local_story(source.encode(), meta, fixtures, notes.records_before([bulls]))
+
+        fixture, row = parse(page)
+        self.assertEqual(fixture, bulls)
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertIn("Probable Starters\nChicago Bulls\nPG:", row["text"])
+        self.assertNotIn("Other stories", row["text"])
+        self.assertIsNone(parse(page.replace("17:00:00", "17:00:01")))
+        self.assertIsNone(parse(page.replace("14:00:00-0500", "14:30:00-0500")))
+        self.assertIsNone(parse(page.replace("article:modified_time", "unrelated")))
+        self.assertIsNone(parse(page.replace("Game #1", "Game #2")))
+
     def test_signed_thunder_columns_preserve_lineups_and_exclude_rolling_links(self):
         game = dict(self.game, home_abbr="OKC", home_team="Oklahoma City Thunder")
         fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}

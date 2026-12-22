@@ -68,6 +68,7 @@ MARKETS = {
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
     "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR", "nothinbutnets": "BKN",
     "dailythunder": "OKC", "213hoops": "LAC", "cavaliersnation": "CLE",
+    "bullsbythehorns": "CHI",
     "atlallday": "ATL", "houseofhouston": "HOU", "tipofthetower": "TOR", "oldnorthbanter": "CHA",
     "empirewritesback": "NYK", "lasportshub": "LAL", "sportdfw": "DAL", "detroitjockcity": "DET",
     "goldengatesports": "GSW", "milehighmaniac": "DEN",
@@ -509,6 +510,38 @@ def thunder_column_lines(body):
             yield tag, "", content
 
 
+def bulls_column(page, url):
+    """This Chicago archive labels the same wall clock as UTC and with a local offset."""
+    article = re.findall(r'<article [^>]*\bcategory-game-previews\b[^>]*>(.*?)</article>', page, re.S)
+    pages = re.findall(r'<meta property="og:url" content="([^"]+)"', page)
+    if (len(article) != 1 or '<meta property="article:section" content="Game Previews"' not in page
+            or '<meta property="og:site_name" content="Bulls By The Horns"' not in page
+            or {u.replace("http://", "https://", 1) for u in pages} != {url}):
+        return
+    header, start, content = article[0].partition('<section class="entry">')
+    body, end, _ = content.partition("</section>")
+    title = re.findall(r'<h1 class="title">([^<]*\bPreview\b[^<]*)</h1>', header)
+    clock = re.findall(r'<abbr class="date time published" title="([^"]+)"', header)
+    if (not start or not end or len(title) != 1 or len(clock) != 1
+            or not re.search(r'rel="author">[^<\s][^<]*</a>', header)):
+        return
+    local = datetime.fromisoformat(clock[0])
+    if local.utcoffset() not in (timedelta(hours=-5), timedelta(hours=-6)):
+        return
+    times = []
+    for field in ("published", "modified"):
+        values = re.findall(rf'<meta property="article:{field}_time" content="([^"]+)"', page)
+        if len(values) != 1 or not values[0].endswith("+00:00"):
+            return
+        wall = datetime.fromisoformat(values[0])
+        if field == "published" and wall.replace(tzinfo=local.tzinfo) != local:
+            return
+        # Require all interpretations to clear cutoff, including Chicago's own DST rules.
+        times.append(max(wall, wall.replace(tzinfo=local.tzinfo),
+                         wall.replace(tzinfo=ZoneInfo("America/Chicago"), fold=1)).astimezone(UTC))
+    return html.unescape(title[0]).strip(), body, *times
+
+
 def local_story(raw, meta, fixtures, before=None):
     """Select dated editorial text. Keep site navigation and dynamically inserted headlines out."""
     url = meta["url"]
@@ -521,17 +554,25 @@ def local_story(raw, meta, fixtures, before=None):
         return
     schemas = (json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
                                                 page, re.S))
+    bulls = site == "bullsbythehorns"
     wordpress = site in ("raptorsrepublic", "213hoops", "cavaliersnation") or site in THUNDER_COLUMNS
     thunder = site == "dailythunder"
+    fansided = not (wordpress or thunder or bulls)
     review = meta.get("review")
     if review and (wordpress or thunder):
         return
-    reviewed_excerpt = bool(review and not match[2])
+    reviewed_excerpt = bool(review and fansided and not match[2])
     if reviewed_excerpt and not meta.get("sitemap"):
         return
     if wordpress and site != "213hoops" and not match[2]:
         return
-    if wordpress or thunder:
+    if bulls:
+        column = bulls_column(page, url)
+        if not column:
+            return
+        title, body, published, modified = column
+        publisher = "Bulls By The Horns"
+    elif wordpress or thunder:
         article = wordpress_article(page, url, schemas, site) if wordpress else thunder_article(page, url, schemas)
         if not article:
             return
@@ -551,12 +592,13 @@ def local_story(raw, meta, fixtures, before=None):
                 r"matchup breakdown|injury report|hosts?|faces?|takes? on|travels? to|"
                 r"(?:looks?|hopes?|aims?|seeks?) (?:to|for))\b", item["headline"], re.I):
             return
-    for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
-        times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
-        if len(times) != 1 or stamp(times[0]) != stamp(item[key]):
-            return
-    published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
-    title = html.unescape(item["headline"]).strip()
+    if not bulls:
+        for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
+            times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
+            if len(times) != 1 or stamp(times[0]) != stamp(item[key]):
+                return
+        published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+        title = html.unescape(item["headline"]).strip()
     if thunder:
         title = title.removesuffix(" - Daily Thunder")
     if (re.sub("[^a-z0-9]", "", publisher.lower()) != site.replace("-", "") or PICKS.search(title)
@@ -565,7 +607,7 @@ def local_story(raw, meta, fixtures, before=None):
                          r"highlights|takeaways|grades|lessons)\b", title, re.I)):
         return
     body = re.sub(r"<(figure|blockquote)\b.*?</\1>", "", body, flags=re.S)
-    if wordpress or thunder:
+    if not fansided:
         # Scheduled posts can have a last edit before they were first made public.
         modified = max(published, modified)
         if thunder:
@@ -591,8 +633,13 @@ def local_story(raw, meta, fixtures, before=None):
                 raise ValueError("Missing or repeated final paragraph of reviewed preview")
             lines = lines[:end[0] + 1]
     paragraphs = []
-    for tag, number, markup in lines:
+    for index, (tag, number, markup) in enumerate(lines):
         line = " ".join(strip_html(markup).split())
+        if bulls and (line == "Probable Starters" or (
+                re.fullmatch(r"[A-Z][a-z]+(?: [A-Z][a-z]+){1,3}:?", line)
+                and index + 1 < len(lines) and strip_html(lines[index + 1][2]).startswith("PG:"))):
+            paragraphs.append(line)
+            continue
         if thunder and re.match(r"^(?:View from the enemy|TV\b|Radio\b|Tip at|Sponsored by|\d[^@]{0,15}@)", line, re.I):
             continue
         # The old Toronto column ends with a separate betting section.
@@ -627,7 +674,12 @@ def local_story(raw, meta, fixtures, before=None):
                             publisher, url, url, title, text, review, market=MARKETS[site], before=before)
     if not story:
         return
-    if not (wordpress or thunder) and (not match[2] or "injury report" in title.lower()):
+    if bulls and (number := re.search(r"\bGame (?:Preview )?#(\d+)", title)):
+        side = "home" if story[0]["home_abbr"] == "CHI" else "away"
+        record = (before or {}).get((story[0]["game_id"], side))
+        if not record or int(number[1]) != sum(record) + 1:
+            return
+    if fansided and (not match[2] or "injury report" in title.lower()):
         # Recent FanSided links omit the game date. Look for the actual date
         # of this fixture, or verify the printed tip and both records.
         game = story[0]
