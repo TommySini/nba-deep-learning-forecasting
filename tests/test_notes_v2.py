@@ -92,7 +92,7 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(extract(first)[0], "matchup_preview")
         self.assertEqual(extract(first + ["Other section"] + second)[0], "matchup_preview")
 
-    def test_status_headline_requires_the_pelicans_two_team_column(self):
+    def test_pelicans_notes_require_both_team_sections_for_the_right_day(self):
         fixture = dict(game("no", "2024-12-02T23:00Z", "BOS", "CLE"),
                        home_abbr="NOP", home_team="New Orleans Pelicans")
         url = "https://www.nba.com/pelicans/news/shootaround"
@@ -110,6 +110,26 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(parse("DETROIT"))
         self.assertIsNone(parse("CLEVELAND", "2024-12-01"))
         self.assertFalse(articles.candidate_title("Starting guard ruled out vs Cavaliers"))
+
+    def test_prose_shootaround_needs_the_fixture_tag_and_a_detailed_matchup(self):
+        fixture = dict(game("no", "2024-12-02T23:00Z", "BOS", "CLE"),
+                       home_abbr="NOP", home_team="New Orleans Pelicans")
+        url = "https://www.nba.com/pelicans/news/shootaround"
+        item = dict(title="Pelicans shootaround: Center questionable", permalink=url,
+                    type="article", status="publish", date="2024-12-02T15:00Z", modified="2024-12-02T16:00Z")
+
+        def parse(tag="20241202/CLENOP", opponent="Cleveland", paragraphs=20):
+            item["taxonomy"] = {"games": {"1": tag}}
+            lead = f"New Orleans will host {opponent} tonight at the arena."
+            story = "The visitors will look to pressure the guards to force turnovers and score in transition."
+            item["contentExpanded"] = [dict(type="paragraph", text=p) for p in [lead] + [story] * paragraphs]
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("NOP", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        self.assertEqual(parse()["kind"], "matchup_preview")
+        self.assertIsNone(parse("20241202/BOSNOP"))
+        self.assertIsNone(parse(opponent="Boston"))
+        self.assertIsNone(parse(paragraphs=6))
 
     def test_brooklyn_column_needs_a_matching_scouting_heading_and_fixture_tag(self):
         fixture = dict(game("nets", "2024-12-02T23:00Z", "BOS", "CLE"),
@@ -340,6 +360,7 @@ class NotesV2Tests(unittest.TestCase):
         self.assertFalse(articles.title_date_matches(title, "2018-01-06"))
         self.assertTrue(articles.title_date_matches(title, "2018-01-15"))
         for title in ["Things to Know: Cavs at Boston 11-29-26", "Game Preview | Sixers (12-10, 7-6 away) at Boston",
+                      "Preview: Wizards face Raptors with Play-In seeding at stake",
                       "Game Notes: Celtics vs Sixers, Nov. 29, 2026", "Game Preview | Sixers 31/82"]:
             self.assertTrue(articles.candidate_title(title), title)
             self.assertTrue(articles.title_date_matches(title, "2026-11-29"), title)
@@ -403,10 +424,12 @@ class NotesV2Tests(unittest.TestCase):
         fixture = game("opening", "2024-11-01T23:00Z", "CLE", "BOS")
         url = "https://www.nba.com/celtics/news/road-trip"
 
-        def record(title="Road trip ends in Cleveland", home="Cavaliers (0-0)"):
-            text = f"Boston Celtics (0-0) at {home}. " + "The visitors rely on defense and rebounding to score points. " * 10
+        def record(title="Road trip ends in Cleveland", home="Cavaliers (0-0)", lead=None,
+                   day="2024-11-01", paragraphs=10):
+            text = (lead or f"Boston Celtics (0-0) at {home}. ") + (
+                "The visitors rely on defense and rebounding to score points. " * paragraphs)
             item = dict(title=title, permalink=url, status="publish", type="article",
-                        date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z",
+                        date=day + "T15:00Z", modified=day + "T16:00Z",
                         contentExpanded=[dict(type="paragraph", text=text)])
             with patch.object(articles, "article_state", return_value=item):
                 return articles.article_record("BOS", url, b"html", [fixture], notes.records_before([fixture]), 60)
@@ -416,21 +439,26 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record(home="Knicks (0-0)"))
         self.assertIsNone(record(title="Road trip ends in Chicago"))
         self.assertIsNone(record(title="Postgame quotes from Cleveland"))
+        lead = "Boston will face Cleveland tonight. "
+        self.assertEqual(record(lead=lead, paragraphs=24)["kind"], "matchup_preview")
+        self.assertIsNone(record(lead=lead, day="2024-10-31", paragraphs=24))
+        self.assertIsNone(record(lead=lead))
 
     def test_opponent_outlook_requires_a_fixture_in_the_lead(self):
         fixture = game("g", "2024-11-01T23:00Z", "BOS", "PHI")
         url = "https://www.nba.com/sixers/news/road-trip"
 
-        def record(title="Starting a road trip", opponent="Boston", weekday="Friday", stale=False, section=True):
-            blocks = [dict(type="paragraph", text=f"Philadelphia will face Boston on {weekday}. " +
-                           "The starters will look to win on defense and score in transition. " * 9)]
+        def record(title="Starting a road trip", opponent="Boston", weekday="Friday", stale=False, section=True,
+                   preface=None, published="2024-11-01T15:00Z"):
+            blocks = [dict(type="paragraph", text=preface or f"Philadelphia will face Boston on {weekday}. "),
+                      dict(type="paragraph", text="The starters force turnovers and score in transition. " * 12)]
             if section:
                 blocks.extend([dict(type="heading", text="Opponent Outlook"),
                                dict(type="paragraph", text=f"{opponent} relies on its perimeter shooting. " * 12),
                                dict(type="heading", text="Follow Along")])
             item = dict(title=title, permalink=url, status="publish", type="article", contentExpanded=blocks,
                         taxonomy={"games": {"1": "20241031/PHICLE"}} if stale else {},
-                        date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z")
+                        date=published, modified="2024-11-01T16:00Z")
             with patch.object(articles, "article_state", return_value=item):
                 return articles.article_record("PHI", url, b"html", [fixture], notes.records_before([fixture]), 60)
 
@@ -444,6 +472,12 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(record(title, stale=True)["match_basis"], "game_day_sentence")
         self.assertIsNone(record(title, stale=True, weekday="Thursday"))
         self.assertIsNone(record(title, stale=True, section=False))
+        preface = "Philadelphia (0-0) at Boston (0-0)"
+        previous = "2024-10-31T22:00Z"
+        self.assertEqual(record(preface=preface, published=previous)["kind"], "scouting_section")
+        self.assertIsNone(record(preface=preface, published="2024-10-31T21:59Z"))
+        self.assertIsNone(record(preface="Philadelphia (0-1) at Boston (0-0)", published=previous))
+        self.assertIsNone(record(preface=preface, published=previous, opponent="Cleveland"))
 
     def test_series_notes_omit_a_last_win_dated_on_or_after_the_game(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"),

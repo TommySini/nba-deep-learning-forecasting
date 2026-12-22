@@ -31,7 +31,7 @@ PREVIEW = re.compile(
     r"series notes|rival report|"
     r"what to (?:watch|know)|how to watch|what \d watch|key matchup|game (?:guide|capsule|primer)|sneak peek)\b", re.I)
 BULLS_COLUMN = re.compile(r"^Chuck(?:['’]s Daily Check In| Checks In)\b", re.I)
-PELICANS_COLUMN = re.compile(r"^Pelicans shootaround update\b", re.I)
+PELICANS_COLUMN = re.compile(r"^Pelicans shootaround\b", re.I)
 FIXTURE = re.compile(
     r"\b(?:vs\.?|versus|at|play|takes? on|hosts?|visits?|faces?|look to|head to|welcome|battle|"
     r"return home|squares? off|run it back|match[- ]?up|rematch with|clash|meet|travel to|set for|"
@@ -65,7 +65,7 @@ LOOKAHEAD = re.compile(
     r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (?:night|evening|afternoon) at \d{1,2})\b", re.I)
 NICKNAMES = {"CLE": ["Cavs"], "DEN": ["Nugs"], "DAL": ["Mavs"], "PHI": ["Sixers", "Philly"], "IND": ["Indy"],
              "MIN": ["Wolves"], "POR": ["Trailblazers"], "GSW": ["Dubs"], "LAC": ["Clips"],
-             "MEM": ["Grizz"], "WAS": ["Wiz"], "TOR": ["Raps"], "NOP": ["Pels"]}
+             "MEM": ["Grizz"], "WAS": ["Wiz"], "TOR": ["Raps"], "NOP": ["Pels"], "BOS": ["C’s", "C's"]}
 SITE = {"DAL": "mavs", "PHI": "sixers", "CHA": "hornets", "POR": "blazers"}
 SLUGS = {team: slug for slug, team in json.loads(CONFIG_PATH.read_text())["slugs"].items()}
 EXTRA_FEEDS = {"NYK": "category/game-notes", "POR": "tag/preview", "DEN": "category/game-preview",
@@ -416,15 +416,16 @@ def candidate_title(title, *, notes_column=False, fixture_hint=False):
     # Keep dated titles and team records distinct from headlines with final scores.
     title = re.sub(r"\(\d{1,2}[-–]\d{1,2}(?:, \d{1,2}[-–]\d{1,2} (?:away|home))?\)", "", title, flags=re.I)
     # Regular-season previews can discuss the playoff race or the All-Star break.
-    if PREVIEW.search(title):
-        title = re.sub(r"\b(?:all[- ]star break|playoff (?:race|push|picture|position(?:ing)?|spot|"
-                       r"hopes|berth|implications|hunt|seeding)|playoffs approaching)\b", "", title, flags=re.I)
+    if PREVIEW.search(title) or notes_column:
+        title = re.sub(r"\b(?:all[- ]star break|(?:playoff|play-in) (?:race|push|picture|position(?:ing)?|spots?|"
+                       r"hopes|berth|implications|hunt|seeding)|playoffs approaching|potential playoff preview|"
+                       r"on fan appreciation night)\b", "", title, flags=re.I)
     if "game preview" in title.lower():
         title = re.sub("^Get tickets to Timberwolves", "Timberwolves", title, flags=re.I)
     if "recap" in title.lower() and not re.search(r"recap.*\bpreview\b", title, re.I):
         return False
-    if notes_column and PELICANS_COLUMN.search(title):
-        # A player-status headline can lead into a full two-team notes column.
+    if notes_column:
+        # A player-status headline can lead into a separate, verified matchup section.
         return not EXCLUDE.search(title)
     if STATUS_ONLY.search(title) and not re.search(r"\bpreview\b|how to watch|game notes", title, re.I):
         return False
@@ -472,8 +473,9 @@ def section_names_opponent(game, team, kind, body):
         headings = re.findall(r"^ABOUT THE [A-Z0-9 .\-]{2,28}$", body, re.M)
         return len(headings) == 1 and mentions_opponent(game, team, headings[0])
     if kind == "scouting_section":
-        if body.startswith("Opponent Outlook"):
-            return mentions_opponent(game, team, body[:240])
+        # A matchup line with both records can precede this heading.
+        if outlook := re.search(r"(?im)^Opponent Outlook\b", body):
+            return mentions_opponent(game, team, body[outlook.end():outlook.end() + 240])
         headings = re.findall(r"^About the ([^:\n]{1,40})(?::|$)", body, re.I | re.M)
         return any(mentions_opponent(game, team, heading) for heading in headings)
     if kind != "notes_section":
@@ -748,8 +750,11 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                 body = other[0]
             else:
                 return None
-    if kind == "scouting_section" and not mentions_opponent(game, team, body.split("SCOUTING REPORT")[-1]):
-        return None
+    if kind == "scouting_section":
+        # A correct matchup line alone cannot vouch for a reused scouting paragraph.
+        scouting = re.split(r"(?im)^(?:SCOUTING REPORT|Opponent Outlook)\b", body)[-1]
+        if not mentions_opponent(game, team, scouting):
+            return None
     if kind == "matchup_preview" and (not preview_content(team, title, body)
                                       or not mentions_opponent(game, team, body)):
         return None
@@ -775,22 +780,21 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     same_day = reference.astimezone(ET).date().isoformat() == day
     section = section_names_opponent(game, team, kind, body)
     fixture_tag = tagged_game(game, team, tags)
-    printed = (same_day or fixture_tag) and fixture_records(game, opening, before)
-    # A headline can describe the road trip or a rivalry without saying "preview".
-    # Require a separate fixture check in addition to the named opponent and lead.
     labeled = kind in {"notes_section", "scouting_section"}
+    printed = ((same_day or fixture_tag or labeled and cutoff - reference <= timedelta(days=1))
+               and fixture_records(game, opening, before))
     if basis == "game_day_sentence" and not (labeled and mentions_opponent(game, team, body)):
         return None
     # A generic headline can introduce an explicitly named opponent outlook or
     # series history. Require agreement with the opening, and isolate the section.
+    stated_game = fixture_sentence(game, team, body[:1500] if rockets else opening, same_day)
     section_fixture = (labeled and in_lead and (
-        section and (fixture_tag or same_day and (printed or LOOKAHEAD.search(opening)))
-        or (section or named or printed) and mentions_opponent(game, team, body)
-        and fixture_sentence(game, team, opening, same_day)))
+        section and (fixture_tag or printed or same_day and LOOKAHEAD.search(opening))
+        or (printed or (section or named) and stated_game) and mentions_opponent(game, team, body)))
     notes_match = labeled and (section or (same_day or fixture_tag) and mentions_opponent(game, team, body))
     detailed = len(SCOUTING.findall(body)) >= 4
-    stated = (detailed and (rockets or named and fixture_tag)
-              and fixture_sentence(game, team, body[:1500] if rockets else opening, same_day))
+    stated = (detailed and stated_game and (rockets or named and (
+        fixture_tag or same_day and LOOKAHEAD.search(opening) and len(body.split()) >= 230)))
     confirmed = section_fixture or (named and in_lead and (notes_match or printed and (labeled or detailed))) or stated
     if rockets and not stated:
         return None
@@ -803,8 +807,12 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         preview_path and in_lead and (named or mentions_opponent(game, team, target.path.replace("-", " ")))
         and re.match(rf"Date:\s*(?:{tip:%A}, )?(?:{tip:%B}|{tip:%b}\.?) 0?{tip.day}, {tip.year}"
                      r"\s*(?:Tip[- ]Off )?Time:\s*\d", opening, re.I))
-    shootaround = team == "NOP" and same_day and PELICANS_COLUMN.search(title) and section
-    if not candidate_title(title, notes_column=shootaround, fixture_hint=thunder or confirmed):
+    # Earlier editions of the shootaround column put the matchup in prose.
+    # Require a dated fixture tag and a corroborating lead for these articles.
+    shootaround = (team == "NOP" and same_day and PELICANS_COLUMN.search(title)
+                   and (section or (kind == "matchup_preview" and fixture_tag and detailed and len(body.split()) >= 230
+                                    and (stated_game or printed))))
+    if not candidate_title(title, notes_column=shootaround or section_fixture, fixture_hint=thunder or confirmed):
         return None
     if team == "BKN" and kind == "matchup_preview" and section:
         section = fixture_tag
@@ -920,7 +928,8 @@ def discover(team, slug, start, end, index, *, upcoming=False):
 
     def wanted(day, title, permalink):
         thunder = team == "OKC" and urlsplit(permalink).path.startswith(("/thunder/preview/", "/thunder/news/preview_"))
-        if not (start <= day[:10] <= end and candidate_title(title, notes_column=team == "NOP", fixture_hint=True)):
+        column = (team == "NOP" and PELICANS_COLUMN.search(title)) or team in {"DAL", "LAC"}
+        if not (start <= day[:10] <= end and candidate_title(title, notes_column=column, fixture_hint=True)):
             return False
         games = index.get((team, datetime.fromisoformat(day[:10]).date()), [])
         return any(thunder or PREVIEW.search(title) or (team == "CHI" and BULLS_COLUMN.search(title))
