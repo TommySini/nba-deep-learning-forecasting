@@ -228,7 +228,7 @@ def printed_notes(team, blocks):
     if team == "IND":
         # Archived Drupal stories can be one block, including ticket offers.
         match = re.search(r"(?im)^[ \t]*Noteworthy:?[ \t]*\n(.+?)(?=^[ \t]*(?:Tickets|Last Meeting|"
-                          r"Broadcast Information|Injury Report|Promotions|Game Night Special)\b)",
+                          r"Broadcast Information|Injury Report|Promotions|Game Night Special|Quotable)\b)",
                           blocks_text(blocks), re.S)
         return "Noteworthy\n" + match[1].strip() if match else ""
     for i, block in enumerate(blocks):
@@ -564,8 +564,11 @@ def legacy_article(markup, url, captured, *, revision=False):
     field_pattern = r'<div class="[^"]*\bfield-name-body\b[^"]*">'
     tab = re.fullmatch(r"/warriors/gameday/(20\d{6})", path) if 'id="previewText"' in markup else None
     boston = re.fullmatch(r"/celtics/game_preview/preview-(20\d{6})-([A-Z]{6})\.html", path)
-    cavs = re.fullmatch(r"/cavaliers/news/gameday-preview-[\w-]+-\d{6}", path)
-    pacers = re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path) and 'id="left_side"' in markup
+    # Migrated editions use the same slugs but place the article in a
+    # single story field. The original layout also wrapped unrelated panels.
+    cavs = not revision and re.fullmatch(r"/cavaliers/news/gameday-preview-[\w-]+-\d{6}", path)
+    pacers = (not revision and re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path)
+              and 'id="left_side"' in markup)
     posted_day = None
     if tab:
         if (f'id="pid-gameday-{tab[1]}"' not in markup or f'id="pagecontainer" name="{tab[1]}"' not in markup
@@ -596,12 +599,24 @@ def legacy_article(markup, url, captured, *, revision=False):
         target = urlsplit(html.unescape(canonical))
         if target.hostname != "www.nba.com" or target.path.rstrip("/") != path:
             raise ValueError("Archived article has a different canonical URL")
-        if '<div class="node-body">' in markup and "field-name-body" not in markup:
-            field_pattern = r'<div class="node-body">'
-            posted, = re.findall(r"Posted:\s*([A-Za-z]{3}\.? \d{1,2}, 20\d\d)\s*<", markup)
+        # Two layouts display the fixture date instead of a byline date.
+        # Require same-day publication and the full NewsArticle metadata.
+        if revision and re.fullmatch(r"/blazers/gamedayhub/[\w-]+/\d{6}", path):
+            day, = re.findall(r'data-gameurl="(\d{8})/[A-Z]{3}POR"', markup)
+            posted_day = datetime.strptime(day, "%Y%m%d").date()
+        elif revision and re.fullmatch(r"/wizards/game-preview-[\w-]+-\d{6}", path):
+            day, = re.findall(r'<li>([A-Z][a-z]+ \d{1,2}, 20\d\d) - \d{1,2}:\d\d [ap]m</li>', markup)
+            posted_day = datetime.strptime(day, "%B %d, %Y").date()
         else:
-            posted, = re.findall(r'__post-date">Posted:\s*([A-Za-z]+ \d{1,2}, 20\d\d)<', markup)
-        posted_day = datetime.strptime(posted.replace(".", ""), "%b %d, %Y").date()
+            if '<div class="node-body">' in markup and "field-name-body" not in markup:
+                field_pattern = r'<div class="node-body">'
+                posted, = re.findall(r"Posted:\s*([A-Za-z]{3}\.? \d{1,2}, 20\d\d)\s*<", markup)
+            else:
+                posted, = re.findall(r'__post-date">Posted:\s*([A-Za-z]+ \d{1,2}, 20\d\d)<', markup)
+            posted_day = datetime.strptime(posted.replace(".", ""), "%b %d, %Y").date()
+        if (revision and path.startswith(("/blazers/gamedayhub/", "/wizards/game-preview-"))
+                and not path.endswith(posted_day.strftime("%m%d%y"))):
+            raise ValueError("Archived fixture date disagrees with the permalink")
         if not revision and not 0 <= (captured.date() - posted_day).days <= 7:
             raise ValueError("Stale article in archive")
     metadata = {}
@@ -652,11 +667,20 @@ def legacy_article(markup, url, captured, *, revision=False):
                 break
         else:
             raise ValueError("Incomplete archived article")
+    if path.startswith("/cavaliers/preview/"):
+        body = re.sub(r"(?m)^\s*Predict & Win:\s+Guess the score and win tickets!\s*$", "", body)
     if revision:
-        if path.startswith(("/cavaliers/preview/", "/cavaliers/news/preview-")):
+        if path.startswith(("/cavaliers/preview/", "/cavaliers/news/preview-", "/cavaliers/news/gameday-preview-")):
             body = re.split(r"(?m)^\s*Where to Catch the Action", body, maxsplit=1)[0]
-            body = re.sub(r"(?ms)^\s*(?:Cavs|Cavaliers) [^\n]+\n\s*From where to catch.*?Game Notes:\s*\n[^\n]*", "", body)
+            body = re.sub(r"(?ms)^\s*(?:BROADCAST INFO|Game Info)\s*\n.*?"
+                          r"(?=^\s*(?:Current|Probable) Starters/Status Update)", "", body)
+            body = re.sub(r"(?ims)^\s*(?:Cavs|Cavaliers) [^\n]+\n\s*From where to catch.*?Game Notes:\s*\n[^\n]*"
+                          r"(?:\nDiscuss Forum:\n[^\n]*)?", "", body)
             body = re.sub(r"(?m)^\s*Get Tickets:\s+Great seats are still available!\s*$", "", body)
+        if path.startswith("/wizards/game-preview-"):
+            body = re.split(r"(?m)^\s*The action kicks off at ", body, maxsplit=1)[0]
+        if path.startswith("/blazers/gamedayhub/"):
+            body = re.sub(r"(?m)^[^\n]{0,45}tip-off at [^\n]+Fans can also listen [^\n]*$", "", body)
         if path.startswith("/grizzlies/"):
             body = re.split(r"(?m)^\s*Grizzlies E-News\s*$", body, maxsplit=1)[0]
         if path.startswith("/clippers/"):
@@ -666,7 +690,7 @@ def legacy_article(markup, url, captured, *, revision=False):
                       r"|You can read more about the contest and find out how to buy tickets in our "
                       r"|For more news and notes on the team follow ).*$")
             body = re.sub(footer, "", body.rstrip())
-            body = re.sub(r"(?m)^\s*Where to (?:Watch|Listen):[^\n]*$", "", body)
+            body = re.sub(r"(?im)^\s*Where to (?:Watch|Listen)(?::| )[^\n]*$", "", body)
         if path.startswith("/kings/blog/preview-"):
             body = re.split(r"(?m)^\s*Broadcast Information\s*$", body, maxsplit=1)[0]
         if path.startswith(("/raptors/game-day-", "/raptors/gameday", "/raptors/gamepreview-")):
@@ -1185,6 +1209,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                                or target.path.startswith(("/bulls/gameday/keys-game-", "/bulls/news/keys-game-")))
             or team == "TOR" and target.path.startswith(("/raptors/gameday-", "/raptors/game-day-", "/raptors/gamepreview-"))
             or team == "SAC" and target.path.startswith("/kings/blog/preview-")
+            or team == "POR" and target.path.startswith("/blazers/gamedayhub/")
+            or team == "WAS" and target.path.startswith("/wizards/game-preview-")
             or team == "WAS" and target.path.startswith("/wizards/wizards-") and "-preview-" in target.path
         )
         date_format = "%m%d%y" if month_first else "%y%m%d"

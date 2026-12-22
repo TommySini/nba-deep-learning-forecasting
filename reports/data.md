@@ -22,13 +22,13 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 
 | Sources included | 2012–13 to 2025–26 (16,901 games) | 2026–27 through Dec 21 (435 games) |
 |---|---:|---:|
-| Full team PDFs | 3,111 / 328 | 216 / 140 |
-| Add team game notes and labeled notes sections | 5,805 / 927 | 278 / 150 |
-| Add labeled scouting sections | 6,838 / 1,215 | 278 / 150 |
-| Add reviewed reprints and excerpts | 6,929 / 1,298 | 278 / 150 |
-| Add team-site previews and pregame features | 11,442 / 3,425 | 307 / 165 |
+| Full team PDFs | 3,115 / 328 | 216 / 140 |
+| Add team game notes and labeled notes sections | 5,814 / 928 | 278 / 150 |
+| Add labeled scouting sections | 6,847 / 1,216 | 278 / 150 |
+| Add reviewed reprints and excerpts | 6,938 / 1,299 | 278 / 150 |
+| Add team-site previews and pregame features | 11,464 / 3,432 | 307 / 165 |
 
-League and wire previews cover 13,549 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 16,049 historical games and all 435 current games. Independent previews cover 503 more historical games, bringing editorial coverage to 16,552. Separately labeled statistical comparisons add 14 games for a total of 16,566. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 13,549 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 16,050 historical games and all 435 current games. Independent previews cover 502 more historical games, bringing editorial coverage to 16,552. Separately labeled statistical comparisons add 14 games for a total of 16,566. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 An optional `commercial_excerpt` category supplies basketball passages for 130 additional games, bringing coverage across all sources to 16,696. These excerpts come from betting publications. They are excluded from the editorial counts and should be filtered out for market-independent analysis.
 

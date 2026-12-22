@@ -1098,6 +1098,34 @@ class NotesV2Tests(unittest.TestCase):
             row = archived(path, posted="Dec 29")
             self.assertEqual(row["contentExpanded"][0]["text"], "Rotation update.")
 
+    def test_revised_team_pages_use_one_story_field_and_verify_the_fixture_date(self):
+        def read(path, date_field, story):
+            url = "https://www.nba.com" + path
+            published = "2016-04-06T15:00:00Z"
+            meta = dict(url=url, mainEntityOfPage=url, headline="Game Preview", author=["editor"],
+                        publisher={"name": "NBA.com/" + path.split("/")[1]}, dateCreated=published,
+                        datePublished=published, dateModified="2016-04-06T16:00:00Z")
+            meta["@type"] = "NewsArticle"
+            markup = (f'<title>Game Preview | NBA</title><link rel="canonical" href="{url}">'
+                      f'<script type="application/ld+json">{json.dumps(meta)}</script>{date_field}'
+                      f'<div id="left_side">Scoreboard<div class="field-name-body">{story}</div></div>')
+            return articles.legacy_article(markup, url, stamp("2019-01-01T01:00:00Z"), revision=True)
+
+        posted = '<span class="author-block__post-date">Posted: Apr 06, 2016</span>'
+        notes = read("/pacers/preview-pacers-bulls-160406", posted,
+                     "<h3>Noteworthy</h3><p>Road record.</p><h3>Quotable</h3><p>Unrelated quote.</p>")
+        self.assertEqual(articles.printed_notes("IND", articles.story_blocks(notes)), "Noteworthy\nRoad record.")
+        cavs = read("/cavaliers/news/gameday-preview-bulls-160406", posted,
+                    "<p>Game Summary</p><p>Game Info</p><p>Radio</p><p>Probable Starters/Status Update</p>"
+                    "<p>Rotation.</p><p>Where to Catch the Action</p><p>Tickets</p>")
+        self.assertEqual(cavs["contentExpanded"][0]["text"], "Game Summary\nProbable Starters/Status Update\nRotation.")
+        for path, field in (("/wizards/game-preview-wizards-vs-bulls-040616", "<li>April 6, 2016 - 7:00 pm</li>"),
+                            ("/blazers/gamedayhub/thunder/040616", '<i data-gameurl="20160406/OKCPOR"></i>')):
+            self.assertEqual(read(path, field, "Pregame")["posted_day"], "2016-04-06")
+            for slug, value in ((path, ""), (path, field * 2), (path[:-1] + "5", field)):
+                with self.assertRaises(ValueError):
+                    read(slug, value, "Pregame")
+
     def test_archived_columns_require_an_independent_matchup(self):
         fixture = game("g", "2024-11-01T23:00Z", "PHI", "CLE")
         before = {("g", "home"): (3, 1), ("g", "away"): (1, 3)}
