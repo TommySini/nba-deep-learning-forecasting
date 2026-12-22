@@ -97,7 +97,9 @@ A team can republish wire copy. A credit in a byline, dateline or copyright noti
 
 Rebuild the preview table after the team journals and before the team index. Without the preview table the index can check copies across team sites only. The current-season coverage CSV uses the same rule. Refresh it with `.venv/bin/python scripts/capture_pregame_notes.py --write-coverage`.
 
-For Field Level Media and FOX Sports, check both publication and revision times against the cutoff. Match the scheduled opponents to the headline and opening text, or to the matchup above a syndicated capsule. A reviewed passage and game ID in a Field Level Media receipt can resolve a mislabeled category or omitted weekday. For dated FOX previews, both the headline and the URL must give the scheduled date. A reused URL is evidence only for the saved edition.
+For Field Level Media and FOX Sports, check both publication and revision times against the cutoff. Match the scheduled opponents to the headline and opening text, or to the matchup above a syndicated capsule. A reviewed passage and game ID in a Field Level Media receipt can resolve a mislabeled category or omitted weekday. A reused URL is evidence only for the saved edition.
+
+For dated FOX previews, both the headline and the URL must give the scheduled date. For an unlabeled FOX story, require both teams in the URL as well as in the headline and opening. The Eastern publication date must be the game date. Check the opening for the scheduled weekday or Christmas and language describing the upcoming game.
 
 Modern NBA.com pages require an unstarted game, the scheduled matchup and tipoff, and a pregame capture. For older NBA.com pages, match the date and both clubs in the archived game URL and page title, then check the preview heading and opening. Extract only the preview paragraphs from a capture at or before cutoff. Other tabs can contain results. For either generation, check the archive timestamp and payload digest. For Common Crawl, also verify the WARC file, byte range and completeness.
 

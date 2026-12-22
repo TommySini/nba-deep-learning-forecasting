@@ -181,8 +181,9 @@ def fox_story(raw, meta, fixtures):
         return
     title, text = item["headline"].strip(), item["articleBody"].strip()
     dated = section == "fs/nba" and re.search(r" \([A-Z][a-z]{2} \d{2}, 20\d{2}\)$", title)
-    if not (dated or title.lower().endswith(" preview") or title.lower().startswith("preview:")
-            or "BOTTOM LINE:" in text[:350]):
+    labeled = (title.lower().endswith(" preview") or title.lower().startswith("preview:")
+               or "BOTTOM LINE:" in text[:350])
+    if section != "fs/nba" and not labeled:
         return
     if section == "fs/other":
         # Regional editions sometimes prefix the wire text with a TV listing.
@@ -190,14 +191,27 @@ def fox_story(raw, meta, fixtures):
         text = re.sub(r"^Game time:.{0,65}?TV:\s*(?:FOX Sports Florida|Sun Sports)\s*", "", text, flags=re.I)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
                             stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
-    if dated and story:
+    if story and (dated or not labeled):
         # FOX used the same dated format for previews and recaps. Never
         # carry the result of the first game forward to a rematch.
-        day = date.fromisoformat(story[0]["game_date_et"])
-        if (dated[0] != f" ({day:%b %d, %Y})" or not url.endswith(day.strftime("-%b-%d-%Y").lower())
-                or re.search(r"\b(?:beats?|defeats?|outlasts?|routs?|wins? over|final score|\d{2,3}[-–]\d{2,3})\b",
-                             title, re.I)):
+        game, row = story
+        day = date.fromisoformat(game["game_date_et"])
+        if re.search(r"\b(?:beats?|defeats?|outlasts?|routs?|wins? over|final score|\d{2,3}[-–]\d{2,3})\b",
+                     title, re.I):
             return
+        if dated:
+            if dated[0] != f" ({day:%b %d, %Y})" or not url.endswith(day.strftime("-%b-%d-%Y").lower()):
+                return
+        else:
+            # Some full previews ran under ordinary headlines. Require both teams in
+            # the URL as well as the headline and lead, and a same-day publication.
+            slug = url.rsplit("/", 1)[-1]
+            if (row["published_utc"].astimezone(ET).date() != day or team_mentions(game, slug.replace("-", " ")) != 2
+                    or re.search(r"-[a-z]{3}-\d{2}-20\d{2}$", slug) or not title_date_matches(title, day.isoformat())
+                    or not FORWARD.search(text[:1100])
+                    or re.search(r"\b(?:beats?|defeats?|outlasts?|routs?|edged|defeated|topped|outlasted|"
+                                 r"routed|fell to|won over|recap|highlights)\b", text[:100], re.I)):
+                return
     return story
 
 

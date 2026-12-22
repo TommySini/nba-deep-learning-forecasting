@@ -493,18 +493,22 @@ def legacy_article(markup, url, captured):
     path = urlsplit(url).path.rstrip("/")
     field_pattern = r'<div class="[^"]*\bfield-name-body\b[^"]*">'
     tab = re.fullmatch(r"/warriors/gameday/(20\d{6})", path) if 'id="previewText"' in markup else None
+    cavs = re.fullmatch(r"/cavaliers/news/gameday-preview-[\w-]+-\d{6}", path)
+    pacers = re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path) and 'id="left_side"' in markup
     posted_day = None
     if tab:
         if (f'id="pid-gameday-{tab[1]}"' not in markup or f'id="pagecontainer" name="{tab[1]}"' not in markup
                 or not title.startswith("Gameday: Warriors ")):
             raise ValueError("Mismatched archived game page")
         field_pattern = r'<div id="previewText"[^>]*>'
-    elif re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path) and 'id="left_side"' in markup:
+    elif cavs or pacers:
         canonical, = re.findall(r'<meta property="og:url" content="([^"]+)"', markup, re.I)
         target = urlsplit(html.unescape(canonical))
+        identifier = ("pid-news-" if cavs else "pid-") + path.split("/")[-1]
+        prefix = "GameDay Preview: Cavs " if cavs else "Game Preview: Pacers "
         if (target.hostname != "www.nba.com" or target.path.rstrip("/") != path
-                or f'id="pid-{path.split("/")[-1]}"' not in markup or not title.startswith("Game Preview: Pacers ")):
-            raise ValueError("Mismatched archived Pacers preview")
+                or f'id="{identifier}"' not in markup or not title.startswith(prefix)):
+            raise ValueError("Mismatched archived team preview")
         field_pattern = r'<div id="left_side">'
     else:
         canonical, = re.findall(r'<link\b[^>]*rel="canonical"\s+href="([^"]+)"', markup, re.I)
@@ -528,15 +532,20 @@ def legacy_article(markup, url, captured):
             metadata = item
     markup = re.sub(r"<(?:script|style)\b[^>]*/\s*>", " ", markup, flags=re.I)
     markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", markup, flags=re.I | re.S)
-    field, = re.finditer(field_pattern, markup, re.I)
-    depth = 1
-    for tag in re.compile(r"</?div\b[^>]*>", re.I).finditer(markup, field.end()):
-        depth += -1 if tag[0].startswith("</") else 1
-        if not depth:
-            body = strip_html(markup[field.end():tag.start()])
-            break
+    if cavs:
+        # Stop before broadcast details, ticket offers and the next opponent.
+        summary, = re.findall(r"<h3>Game Summary</h3>(.*?)<h3>Where to Catch the Action</h3>", markup, re.S)
+        body = strip_html(summary)
     else:
-        raise ValueError("Incomplete archived article")
+        field, = re.finditer(field_pattern, markup, re.I)
+        depth = 1
+        for tag in re.compile(r"</?div\b[^>]*>", re.I).finditer(markup, field.end()):
+            depth += -1 if tag[0].startswith("</") else 1
+            if not depth:
+                body = strip_html(markup[field.end():tag.start()])
+                break
+        else:
+            raise ValueError("Incomplete archived article")
     paragraphs = [s.strip() for s in body.splitlines() if s.strip()] if tab else [body]
     return dict(title=title.rsplit(" | ", 1)[0], permalink=url, status="publish", type="article",
                 date=metadata.get("datePublished"), modified=metadata.get("dateModified"),

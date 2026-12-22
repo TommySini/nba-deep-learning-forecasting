@@ -583,6 +583,21 @@ class NotesV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             articles.legacy_article(markup, url[:-1] + "6", captured)
 
+    def test_cleveland_summary_is_bounded_by_two_headings_on_the_same_preview(self):
+        url = "http://www.nba.com/cavaliers/news/gameday-preview-sixers-140107"
+        captured = stamp("2014-01-07T20:35:20Z")
+        markup = (f'<title>GameDay Preview: Cavs vs. 76ers</title><meta property="og:url" content="{url}">'
+                  '<body id="pid-news-gameday-preview-sixers-140107">Unrelated news'
+                  '<h3>Game Summary</h3><p>Philadelphia visits Cleveland tonight.</p>'
+                  '<h3>Key Matchup</h3><p>Rebounding.</p><h3>Where to Catch the Action</h3>Ticket offers')
+        story = articles.legacy_article(markup, url, captured)
+        text = articles.blocks_text(articles.story_blocks(story))
+        self.assertEqual(" ".join(text.split()), "Philadelphia visits Cleveland tonight. Key Matchup Rebounding.")
+        with self.assertRaises(ValueError):
+            articles.legacy_article(markup.replace("Where to Catch the Action", "Tickets"), url, captured)
+        with self.assertRaises(ValueError):
+            articles.legacy_article(markup.replace("pid-news-", "pid-"), url, captured)
+
     def test_archived_bulls_and_raptors_columns_use_month_day_year(self):
         def record(team, name, path, headline, digits):
             g = dict(game("g", "2021-02-17T23:00Z", "BOS", "CLE"), away_abbr=team, away_team=name)
@@ -1256,6 +1271,19 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(dict(dated, headline="Knicks host Celtics (Dec 18, 2024)")))
         self.assertIsNone(parse(dict(dated, headline="Knicks beat Celtics 110-100 (Dec 17, 2024)")))
         self.assertIsNone(parse(dict(dated, articleBody="The Knicks will play the Hawks on Tuesday.")))
+        self.assertIsNone(parse(dict(dated, headline="Knicks host Celtics")))
+
+        url = previews.FOX + "knicks-host-celtics-in-new-york"
+        meta.update(url=url, resolved_url=url)
+        page.update(url=url, **{"@id": url + "#webpage"})
+        feature = {**payload, "@id": url + "#article", "mainEntityOfPage": {"@id": page["@id"]},
+                   "headline": "Knicks host Celtics in New York", "articleBody": self.lead}
+        self.assertEqual(parse(feature)[0], self.game)
+        self.assertIsNone(parse(feature, dict(times, datePublished="2024-12-17T01:00:00Z")))
+        self.assertIsNone(parse(dict(feature, articleBody=self.lead.replace("Tuesday", "Wednesday"))))
+        self.assertIsNone(parse(dict(feature, articleBody="The Knicks defeated the Celtics. " + self.lead)))
+        self.assertIsNone(parse(dict(feature, headline="Knicks defeat Celtics")))
+        self.assertIsNone(parse(dict(feature, headline="Knicks host Hawks in Brooklyn")))
 
         url = previews.FOX_OTHER + "celtics-knicks-preview"
         meta.update(url=url, resolved_url=url)
