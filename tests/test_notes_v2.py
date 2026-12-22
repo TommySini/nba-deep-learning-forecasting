@@ -1250,6 +1250,35 @@ class MatchupPreviewTests(unittest.TestCase):
                              ("Reporter", ""), ("Game News", "Recaps"), ("e-shared-sec", "unrelated")):
                 self.assertIsNone(parse(page.replace(old, new)))
 
+    def test_dallas_entry_checks_revision_date_records_and_each_projected_position(self):
+        fixture = dict(self.game, home_abbr="DAL", home_team="Dallas Mavericks")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, fixture)]}
+        before = {("first", "away"): (10, 5), ("first", "home"): (9, 6)}
+        feed = previews.MAVS_BLOG + "feeds/posts/default/25?alt=json"
+        meta = dict(url=feed, resolved_url=feed, retrieved_at_utc=self.received.isoformat(),
+                    last_modified="Tue, 17 Dec 2024 15:30:00 GMT")
+        five = [p + ": Player Name" for p in ("PG", "SG", "SF", "PF", "C")]
+        body = "<br />".join(["Dallas Mavericks (9-6) vs. Boston Celtics (10-5)", "Tue. Dec. 17, 6:00 CST at the AAC",
+                             "Line: Mavs by 3", "Projected Starters", "Mavs", *five, "Celtics", *five,
+                             "Team Leaders", "PPG: Player, 20", "Notes", ("The Celtics will visit Dallas to face a new starting lineup. " * 5)])
+
+        def parse(markup=body, receipt=meta):
+            entry = {"id": {"$t": "tag:blogger.com,1999:blog-2714957488288259130.post-25"},
+                     "published": {"$t": "2024-12-17T09:00:00-06:00"},
+                     "updated": {"$t": "2024-12-17T09:30:00.012-06:00"},
+                     "title": {"$t": "Mavericks vs. Celtics: Game 16 Preview"},
+                     "link": [{"rel": "alternate", "href": previews.MAVS_BLOG + "2024/12/mavs-celtics.html"}],
+                     "author": [{"name": {"$t": "Writer"}}], "content": {"$t": markup}}
+            return previews.dallas_lineups(json.dumps({"entry": entry}).encode(), receipt, fixtures, before)
+
+        game, row = parse()
+        self.assertTrue(previews.substantial_preview(game, row))
+        self.assertNotRegex(row["text"], "Line:|PPG:")
+        self.assertIsNone(parse(receipt=dict(meta, last_modified="Wed, 18 Dec 2024 15:30:00 GMT")))
+        for original, changed in (("Dec. 17", "Dec. 16"), ("6:00", "6:30"), ("Tue.", "Thu."),
+                                  ("10-5", "10-6"), ("PG:", "SF:"), ("vs.", "at"), ("Notes", "Other")):
+            self.assertIsNone(parse(body.replace(original, changed, 1)))
+
     def test_pacific_columns_bind_each_post_to_its_local_clock_author_and_matchup(self):
         game_day = date(2024, 12, 17)
         fixture = dict(self.game, home_abbr="LAL", home_team="Los Angeles Lakers")
@@ -2104,6 +2133,34 @@ class MatchupPreviewTests(unittest.TestCase):
             shortened = dict(row, text=row["text"].replace(fragment, ""))
             self.assertFalse(previews.substantial_preview(fixture, shortened))
         self.assertFalse(previews.substantial_preview(fixture, dict(row, url=previews.FOX + "other-preview")))
+
+    def test_ap_rejects_incomplete_prior_season_records(self):
+        prior = dict(self.game, season=2023)
+        games = [prior, dict(prior, game_id="espn:401607495"), self.rematch]
+        text = "BOTTOM LINE: New York went 1-0 overall last season. Boston finished 0-1 overall."
+        self.assertTrue(previews.prior_totals_match(self.game, text, games))
+        for record in ("1-0", "0-1"):
+            self.assertFalse(previews.prior_totals_match(self.game, text.replace(record, "0-0"), games))
+        self.assertTrue(previews.prior_totals_match(self.game, text.replace("last season", "this year"), games))
+
+    def test_compact_ap_comparison_requires_reviewed_splits_and_two_injury_lists(self):
+        text = ("Boston vs. New York BOTTOM LINE: New York went 50-32 overall and 27-14 at home. "
+                "The Knicks averaged 7.5 steals and 4.3 blocks last season. "
+                "Boston finished 64-18 overall and 27-14 away. "
+                "The Celtics averaged 6.8 steals and 6.6 blocks last season. "
+                "INJURIES: Knicks: None listed. Celtics: Player: out (ankle).")
+        row = dict(text=text, url=previews.FOX_CAPSULE + "boston-faces-new-york", publisher="FOX Sports")
+        review = dict(game_id="first", text_sha256=previews.digest(text.encode()),
+                      prior_records={"NYK": ["50-32", "27-14"], "BOS": ["64-18", "27-14"]})
+        self.assertFalse(previews.substantial_preview(self.game, row))
+        self.assertTrue(previews.reviewed_comparison(self.game, row, review))
+        for bad in (None, {}, dict(review, game_id="rematch"), dict(review, text_sha256="other"),
+                    dict(review, prior_records={"NYK": ["50-31", "27-14"], "BOS": ["64-18", "27-14"]})):
+            self.assertFalse(previews.reviewed_comparison(self.game, row, bad))
+        for phrase in ("27-14 at home", "7.5 steals", "Celtics: ", "None listed.", "Boston finished"):
+            edited = text.replace(phrase, "")
+            updated = dict(review, text_sha256=previews.digest(edited.encode()))
+            self.assertFalse(previews.reviewed_comparison(self.game, dict(row, text=edited), updated))
 
     def test_fox_whole_hour_edition_excludes_the_clock_and_checks_the_earlier_cutoff(self):
         fixture = game("fixture", "2019-12-18T00:30:00Z", "NYK", "BOS", date="2019-12-17", season=2019)

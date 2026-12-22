@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import pyarrow.parquet as pq
 
 from capture_pregame_notes import DEST, fetch, preserve, slate_lock
-from collect_notes_v2 import CONFIG_PATH, cutoff_of, records_before, strip_html, utc
+from collect_notes_v2 import CONFIG_PATH, CUP_FINALS, cutoff_of, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
 from collect_recent_articles import (RESULT, SCOUTING, archive_time, fixture_records, fixture_sentence, mentions_opponent,
                                      reports_final, title_date_matches)
@@ -47,6 +47,7 @@ FUBO = "https://www.fubo.tv/news/"
 IHEART = "https://sports.iheart.com/content/"
 DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
+MAVS_BLOG = "https://mavsmadness.blogspot.com/"
 PACIFIC_FEEDS = {
     "https://www.forumblueandgold.com/wp-json/wp/v2/posts?": ("LAL", "Forum Blue & Gold"),
     "https://www.warriorsworld.net/wp-json/wp/v2/posts?": ("GSW", "Warriors World"),
@@ -220,6 +221,9 @@ def ap_capsule(story, before):
 
 def substantial_preview(game, row):
     text = row["text"]
+    if row["url"].startswith(MAVS_BLOG):
+        # The entry parser checks ten projected starters and the separate notes section.
+        return text.count("Projected Starters") == 1 and len(text.splitlines()) >= 16
     if row["url"].startswith(IHEART):
         # Each independently checked table has a heading and exactly five rows.
         return len(text.splitlines()) == 12
@@ -248,6 +252,49 @@ def substantial_preview(game, row):
         return (bool(injuries.strip()) and len(analysis.split()) >= 80 and team_mentions(game, analysis) == 2
                 and bool(SCOUTING.search(analysis)))
     return False
+
+
+def prior_totals_match(game, text, games):
+    """Some AP season summaries omit the final game, despite correct current standings."""
+    analysis = text.partition("BOTTOM LINE:")[2].partition("INJURIES:")[0]
+    if not re.search(r"\b(?:last season|season ago)\b", analysis):
+        return True
+    for side in SIDES:
+        team = game[side + "_abbr"]
+        city = game[side + "_team"].rsplit(" ", 1)[0].removesuffix(" Trail")
+        city = "Los Angeles" if city == "LA" else city
+        match = re.search(rf"\b{re.escape(city)} (?:went|finished) (\d+)-(\d+) overall\b", analysis)
+        if not match:
+            continue
+        played = [g for g in games if g["season"] == game["season"] - 1 and g["game_id"] not in CUP_FINALS
+                  and "home_score" in g and team in (g["home_abbr"], g["away_abbr"])]
+        wins = sum((g["home_abbr"] == team) == (g["home_score"] > g["away_score"]) for g in played)
+        if (wins, len(played) - wins) != tuple(map(int, match.groups())):
+            return False
+    return True
+
+
+def reviewed_comparison(game, row, review):
+    """Keep short AP comparisons only after checking each prior-season split against game logs."""
+    text = row["text"]
+    if (not row["url"].startswith(FOX_CAPSULE) or not review or review.get("game_id") != game["game_id"]
+            or review.get("text_sha256") != digest(text.encode())):
+        return False
+    analysis, _, injuries = text.partition("BOTTOM LINE:")[2].partition("INJURIES:")
+    # The AP lists the host first in both sections, even when the headline starts with the visitor.
+    for side in SIDES:
+        city, nickname = game[side + "_team"].rsplit(" ", 1)
+        parts = re.split(rf"\b{re.escape(city)} (?:went|finished) (?=\d+-\d+)", analysis)
+        injuries, label, status = injuries.rpartition(nickname + ": ")
+        if len(parts) != 2 or not label or not re.search(r": (?:day to day|out)\b|None listed\.", status):
+            return False
+        analysis, section = parts
+        records = re.findall(r"\b\d{1,2}-\d{1,2}\b", section)
+        if (len(records) < 2 or review.get("prior_records", {}).get(game[side + "_abbr"]) != records
+                or nickname not in section or "last season" not in section
+                or len(re.findall(r"\b\d+\.\d+\b", section)) < 2):
+            return False
+    return True
 
 
 def gazette_story(raw, meta, fixtures, before):
@@ -783,6 +830,49 @@ def regional_game(fixtures, before, title, listing, tip, published, available, t
 def preview_entry(game, publisher, url, title, text, published, available):
     return game, dict(publisher=publisher, evidence="publisher_revision", available_utc=available,
                       published_utc=published, url=url, article_id=url, title=title, text=text)
+
+
+def dallas_lineups(raw, meta, fixtures, before):
+    """Read the signed Blogger post itself, without the surrounding news or odds."""
+    entry = json.loads(raw)["entry"]
+    post = entry["id"]["$t"].removeprefix("tag:blogger.com,1999:blog-2714957488288259130.post-")
+    title = entry["title"]["$t"]
+    number = re.search(r"\bGame (\d+) Preview$", title)
+    published, modified = (stamp(entry[k]["$t"]) for k in ("published", "updated"))
+    links = [link["href"] for link in entry["link"] if link["rel"] == "alternate"]
+    if (not number or not post.isdigit() or meta["url"] != MAVS_BLOG + f"feeds/posts/default/{post}?alt=json"
+            or meta["url"] != meta["resolved_url"] or len(links) != 1 or not links[0].startswith(MAVS_BLOG)
+            or not entry["author"][0]["name"]["$t"] or not published <= modified <= stamp(meta["retrieved_at_utc"])
+            or modified.strftime("%a, %d %b %Y %H:%M:%S GMT") != meta["last_modified"]):
+        return
+    lines = [s for part in re.split(r"<br\s*/?>", entry["content"]["$t"]) if (s := " ".join(strip_html(part).split()))]
+    if len(lines) < 18 or "Projected Starters" not in lines or "Team Leaders" not in lines:
+        return
+    time_match = re.search(r"\b(\d{1,2}:\d\d)(?: (C[DS]?T))? at ", lines[1])
+    if not time_match:
+        return
+    tip = f"When: {time_match[1]} PM {time_match[2] or 'CT'}"
+    game = regional_game(fixtures, before, title, lines[0], tip, published, modified, "DAL")
+    if not game:
+        return
+    day = date.fromisoformat(game["game_date_et"])
+    side = "home" if game["home_abbr"] == "DAL" else "away"
+    if (int(number[1]) != sum(before[game["game_id"], side]) + 1
+            or not re.match(rf"(?:{day:%a}\w*\.+ )?{day:%b}\w*\.?\s*{day.day},", lines[1])
+            or (side == "home" and " at " in lines[0])):
+        return
+    starters = lines[lines.index("Projected Starters"):lines.index("Team Leaders")]
+    notes = next((lines[i:] for i, s in enumerate(lines) if s in ("Notes", "Of Note")), [])
+    if (len(starters) != 13 or starters[1] != "Mavs" or not mentions_opponent(game, "DAL", starters[7])
+            or len(" ".join(notes).split()) < 50):
+        return
+    for start in (2, 8):
+        for i, position in enumerate(("PG", "SG", "SF", "PF", "C")):
+            if not re.fullmatch(position + r": ?\S+ .+", starters[start + i]):
+                return
+    text = "\n".join(lines[:2] + starters + notes)
+    if not PICKS.search(text) and not PROMO.search(text):
+        return preview_entry(game, "Mavs Madness", links[0], title, text, published, modified)
 
 
 def denver_story(raw, meta, fixtures, before):
@@ -1360,6 +1450,9 @@ def preview_rows(games, config, syndicated=()):
             kind = "statistical"
             extract = radio_story if meta["url"].startswith(IHEART) else statistical_story
             matches = [extract(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(MAVS_BLOG):
+            kind = "statistical"
+            matches = [dallas_lineups(raw, meta, fixtures, before)]
         elif meta["url"].startswith(tuple(PACIFIC_FEEDS)):
             kind = "independent"
             matches = pacific_articles(raw, meta, fixtures, before)
@@ -1379,9 +1472,14 @@ def preview_rows(games, config, syndicated=()):
             game, row = match
             gid, text = game["game_id"], row["text"]
             cutoff = cutoff_of(game, config)
-            if (row["available_utc"] > cutoff or not substantial_preview(game, row) or not SCOUTING.search(text)
-                    or RESULT.search(text)):
+            if row["available_utc"] > cutoff or not SCOUTING.search(text) or RESULT.search(text):
                 continue
+            if not prior_totals_match(game, text, games):
+                continue
+            if not substantial_preview(game, row):
+                if not reviewed_comparison(game, row, meta.get("review")):
+                    continue
+                kind = "statistical"
             if "home_score" in game:
                 scored = dict(game, home_record_before=before[gid, "home"], away_record_before=before[gid, "away"])
                 if postgame_flags(text, scored) or any(reports_final(game, game[s + "_abbr"], text) for s in SIDES):
