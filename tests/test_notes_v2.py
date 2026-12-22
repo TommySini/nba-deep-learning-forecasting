@@ -1772,12 +1772,28 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(match, self.game)
         self.assertEqual(row["available_utc"], stamp("2024-12-17T16:00:00Z"))
         self.assertEqual(row["text"], "Boston matches up well on defense.\n" + self.lead)
+        review = dict(game_id=self.game["game_id"], passage=self.lead)
+        self.assertEqual(parse(review=review)[1]["text"], self.lead)
+        for change in (dict(game_id="another game"), dict(passage=self.lead[:-1])):
+            with self.assertRaisesRegex(ValueError, "reviewed opening"):
+                parse(review=review | change)
         self.assertEqual(parse(encoded=True)[1], row)
         self.assertIsNone(parse(late=True))
         self.assertIsNone(parse(replay_url=None))
         self.assertIsNone(parse(page.replace("Boston Celtics at New York Knicks", "New York Knicks at Boston Celtics")))
         self.assertIsNone(parse(page.replace("December 16", "December 15")))
         self.assertIsNone(parse(page.replace("shsParagraph1", "shsRecap1")))
+        edition = page.replace("<h2>Boston Celtics at New York Knicks</h2>", "")
+        self.assertIsNone(parse(edition))
+        edition = edition.replace("December 16, 2024</p>", "December 16, 2024</p><!--TITLE TEAMS: Celtics v Knicks-->")
+        self.assertEqual(parse(edition)[1], row)
+        for host in ("scores.calgarysun", "scores.edmontonsun", "scores.winnipegsun", "hosted.stats"):
+            source = url.replace("scores.ottawasun", host)
+            self.assertEqual(parse(edition, source=source)[1]["url"], source)
+        self.assertIsNone(parse(edition, source=url.replace("ottawasun", "unknown")))
+        self.assertIsNone(parse(edition, source=url.split("&")[0]))
+        self.assertIsNone(parse(edition.replace("Celtics v Knicks", "Knicks v Celtics")))
+        self.assertIsNone(parse(edition.replace("Celtics-Knicks", "Home team")))
         for source in (url + "&final=true", url.replace("vis=2", "vis=4"), url.replace("1718", "1818"),
                        url.replace("1718", "1702"), url.replace("home=18", "home=2")):
             self.assertIsNone(parse(source=source))

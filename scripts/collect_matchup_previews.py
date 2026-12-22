@@ -36,7 +36,8 @@ FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
 FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
 GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
 STATS_GAME = re.compile(
-    r"https?://(?:scores\.(?:ottawasun|torontosun|nbcsports)|stats\.(?:washingtonpost|nesn))\.com"
+    r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
+    r"|stats\.(?:washingtonpost|nesn)|hosted\.stats)\.com"
     r"(?::80)?/nba/preview\.asp\?g=(20\d{6})(\d{2})(?:&home=(\d{1,2})&vis=(\d{1,2}))?")
 # In the syndicated STATS feed the two-digit suffix is the home team's ID.
 STATS_TEAMS = {abbr: code for code, abbr in enumerate((
@@ -1167,23 +1168,44 @@ def stats_preview(raw, meta, fixtures):
     title = re.findall(r'<p class="shsHeadline">([^<]+)</p>', block)
     scouting = block.partition('<div class="shsHeadlineList">')[0]
     matchup = re.findall(r"<h2>([^<]+)</h2>", scouting)
-    if len(title) != 1 or len(matchup) != 1:
+    if len(title) != 1:
         return
     games = [g for cutoff, g in fixtures.get(captured.date(), ())
              if captured <= cutoff <= captured + timedelta(hours=48)
              and g["game_date_et"].replace("-", "") == key[1]
-             and STATS_TEAMS[g["home_abbr"]] == int(key[2])
-             and matchup[0].replace("Los Angeles Clippers", "LA Clippers") == f'{g["away_team"]} at {g["home_team"]}']
+             and STATS_TEAMS[g["home_abbr"]] == int(key[2])]
     if len(games) != 1:
         return
     game = games[0]
     if key[3] and (int(key[3]) != int(key[2]) or int(key[4]) != STATS_TEAMS[game["away_abbr"]]):
+        return
+    # Editions without a scouting list omit its heading. Verify the ordered
+    # nicknames printed in the story metadata and both team IDs in the URL.
+    labels = re.findall(r"<!--TITLE TEAMS: ([^<>]+)-->", page)
+    if labels:
+        names = ["Trail Blazers" if game[s + "_abbr"] == "POR" else game[s + "_team"].split()[-1]
+                 for s in ("away", "home")]
+        if labels != [" v ".join(names)]:
+            return
+    if matchup:
+        if (len(matchup) != 1 or matchup[0].replace("Los Angeles Clippers", "LA Clippers")
+                != f'{game["away_team"]} at {game["home_team"]}'):
+            return
+    elif not labels or not key[3] or team_mentions(game, title[0]) != 2:
         return
     day = date.fromisoformat(game["game_date_et"])
     if updated not in {f"{d:%B} {d.day}, {d.year}" for d in (day, day - timedelta(days=1))}:
         return
     notes = re.findall(r'<li class="shsBullet shsBullet\d+">(.*?)</li>', scouting, re.S)
     paragraphs = re.findall(r'<p class="shsParagraph\d+"[^>]*>(.*?)</p>', block, re.S)
+    if review := meta.get("review"):
+        # The separate scouting list can quote records from other seasons.
+        # A reviewed story-only selection starts at the complete opening paragraph.
+        if (not paragraphs or review.get("game_id") != game["game_id"]
+                or review.get("passage") != " ".join(strip_html(paragraphs[0]).split())
+                or team_mentions(game, review["passage"]) != 2):
+            raise ValueError("STATS article selection differs from its reviewed opening")
+        notes = []
     text = "\n".join(" ".join(strip_html(p).split()) for p in notes + paragraphs)
     if not paragraphs or team_mentions(game, text[:1200]) != 2:
         return
