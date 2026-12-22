@@ -775,9 +775,37 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record(taxonomy={"games": {"7": "20241101/PHICLE"}}))
         early = dict(date="2024-10-31T23:00Z", modified="2024-10-31T23:00Z")
         self.assertEqual(record(title="76ers at Celtics", **early)["text"], row["text"])
+        for lead_in in ("Friday's 7 p.m. game against Boston is the opener.",
+                        "Game No. 2 against Boston will tip off Friday.",
+                        "Boston and Philadelphia collide Friday."):
+            self.assertIsNotNone(record(opening=lead_in))
+        pair = ("Philadelphia’s matchup against Boston will be a rematch. "
+                "Everyone expects it will be a close game at the arena on Friday.")
+        self.assertIsNotNone(record(title="76ers prepare for Celtics", opening=pair, **early))
+        for invalid in (pair.replace("Friday", "Thursday"), pair.replace("Boston", "Denver"),
+                        pair.replace("Everyone", "The next trip starts soon. Everyone")):
+            self.assertIsNone(record(title="76ers prepare for Celtics", opening=invalid, **early))
+        self.assertIsNone(record(opening=pair, **early))
         self.assertEqual(record(**early, taxonomy={"games": {"7": "20241101/PHIBOS"}})["text"], row["text"])
         self.assertIsNone(record(title="76ers at Celtics", opening=lead.replace("Friday", "tonight"), **early))
         self.assertIsNone(record(title="76ers at Celtics", date="2024-10-30T23:00Z"))
+
+    def test_reviewed_records_require_the_dated_game_or_a_correct_closing_listing(self):
+        fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"),
+                       away_abbr="DAL", away_team="Dallas Mavericks")
+        before = {("g", "away"): (12, 11), ("g", "home"): (14, 9)}
+        listing = "DALLAS MAVERICKS (12-11) at BOSTON CELTICS (14-9)"
+        paragraph = "Friday's game pits the Mavericks (12-11) against the Celtics (14-9)."
+
+        def matches(selection):
+            return articles.reviewed_records(fixture, "DAL", selection, before, same_day=True)
+
+        self.assertTrue(matches("Scouting details\n" + listing))
+        self.assertTrue(matches(paragraph + "\nScouting details"))
+        self.assertFalse(matches(paragraph.replace("Friday", "Saturday")))
+        self.assertFalse(matches(listing.replace("12-11", "11-12")))
+        self.assertFalse(matches("BOSTON CELTICS (14-9) at DALLAS MAVERICKS (12-11)"))
+        self.assertFalse(matches(listing + "\nAn unrelated game"))
 
     def test_reviewed_notes_end_at_the_confirmed_section_boundary(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"), away_abbr="NOP",
@@ -794,6 +822,13 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(section(text + "\n" + end, ""))
         self.assertIsNone(section(text.replace("Boston Celtics", "visitors")))
         self.assertIsNone(section(text + "Buy tickets."))
+        update = ("Other notes from Friday’s shootaround at the arena:\n"
+                  "The Boston Celtics listed their guard as questionable on the injury report. "
+                  "The coach called him a game-time decision. " + "The team will check again before warmups. " * 7)
+        self.assertEqual(section(update), "notes_section")
+        self.assertIsNone(section(update, tagged=False))
+        self.assertIsNone(section(update.replace("Friday", "Sunday")))
+        self.assertIsNone(section(update.replace("game-time decision", "key player")))
 
     def test_story_removes_market_lines_but_keeps_basketball_numbers(self):
         lead = "Boston scores 114.5 points per game."
@@ -1033,6 +1068,30 @@ class NotesV2Tests(unittest.TestCase):
                 record(receipt=changes)
         with self.assertRaises(ValueError):
             record(posted="Oct 31")
+
+    def test_archived_http_page_can_cite_the_same_https_article(self):
+        def archived(path, posted="Dec 28", headline="Game  Day", suffix="", split=False):
+            url = "http://www.nba.com" + path
+            secure = url.replace("http:", "https:")
+            clock = "2017-12-29T05:18:59Z"
+            meta = {"@type": "NewsArticle", "url": secure + suffix,
+                    "mainEntityOfPage": url if split else secure + suffix, "headline": headline,
+                    "publisher": {"name": "NBA.com/" + path.split("/")[1]}, "author": ["editor"],
+                    "dateCreated": clock, "datePublished": clock, "dateModified": clock}
+            markup = (f'<title>Game Day | NBA</title><link rel="canonical" href="{secure}">'
+                      f'<script type="application/ld+json">{json.dumps(meta)}</script>'
+                      f'<span class="post__post-date">Posted: {posted}, 2017</span>'
+                      '<div class="field-name-body"><p>Rotation update. Watch more from the coach '
+                      '( mobile users click here ).</p><p>#WeTheNorth</p></div>')
+            return articles.legacy_article(markup, url, stamp("2019-01-01T01:00:00Z"), revision=True)
+
+        self.assertEqual(archived("/bulls/gameday/keys")["posted_day"], "2017-12-28")
+        for changes in ({"suffix": "-other"}, {"split": True}, {"posted": "Dec 29"}, {"headline": "Recap"}):
+            with self.assertRaises(ValueError):
+                archived("/bulls/gameday/keys", **changes)
+        for path in ("/raptors/gameday_122917", "/raptors/gameday122917", "/raptors/game-day-122917"):
+            row = archived(path, posted="Dec 29")
+            self.assertEqual(row["contentExpanded"][0]["text"], "Rotation update.")
 
     def test_archived_columns_require_an_independent_matchup(self):
         fixture = game("g", "2024-11-01T23:00Z", "PHI", "CLE")
