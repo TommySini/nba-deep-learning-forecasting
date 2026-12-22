@@ -575,6 +575,11 @@ def legacy_article(markup, url, captured, *, revision=False):
                 or not title.startswith("Gameday: Warriors ")):
             raise ValueError("Mismatched archived game page")
         field_pattern = r'<div id="previewText"[^>]*>'
+    elif not revision and re.fullmatch(r"/sixers/games/\d{6}-(?:vs|at)-[a-z-]+-preview", path):
+        if (f'id="pid-games-{path.split("/")[-1]}"' not in markup or not title.startswith("Game Night: ")):
+            raise ValueError("Mismatched Sixers game page")
+        field_pattern = (r'<div id="node-\d+" class="node odd full-node node-type-story">\s*'
+                         r'<div class="inner">\s*<div class="content clearfix">')
     elif boston:
         # The old Drupal pages have many content panels but only one credited story.
         posted_day = datetime.strptime(boston[1], "%Y%m%d").date()
@@ -1198,6 +1203,23 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not edition:
             return None
         kind, body, opening, key_notes, availability = edition
+    if legacy and not revision and team == "PHI" and target.path.startswith("/sixers/games/"):
+        # Use only the opponent section between the signed preview and the
+        # stats table, or the prior-season comparison below that table.
+        local = stamp(game["scheduled_start_utc"]).astimezone(ET)
+        marker = "vs" if game["home_abbr"] == team else "at"
+        when = f"{local:%A, %B} {local.day}, {local.strftime('%I:%M%p (%Z)').lstrip('0')} at "
+        text = "\n".join(line.strip() for line in body.splitlines() if line.strip())
+        if (not target.path.startswith(f"/sixers/games/{local:%y%m%d}-{marker}-")
+                or not text.startswith(when) or not mentions_opponent(game, team, title)):
+            return None
+        section = re.search(r"(?ms)^(?:The Enemy|Scouting [Tt]he [^\n]+)\n.+?(?=^Tale of the Tape$)", text)
+        if not section:
+            section = re.search(r"(?m)^When They Played Last Season\n(?:• [^\n]+\n){4}(?=Inside Practice$)", text)
+        if not section or len(section[0].split()) < 80 or not mentions_opponent(game, team, section[0]):
+            return None
+        kind, body = "scouting_section", section[0].strip()
+        opening = body[:1500]
     if legacy and not published and not dated_path(target.path, day):
         if not (item["posted_day"] == day and mentions_opponent(game, team, title)
                 and mentions_opponent(game, team, opening) and re.search(r"\btonight\b", opening, re.I)):

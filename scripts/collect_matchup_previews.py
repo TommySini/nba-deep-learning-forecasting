@@ -44,6 +44,10 @@ CHRON = "https://www.chron.com/sports/rockets/article/"
 SFGATE = "https://www.sfgate.com/warriors/article/"
 NBC = "https://www.nbcsports.com/nba/news/"
 DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
+CBS_PREVIEW = re.compile(
+    r"https?://www\.cbssports\.com(?::80)?/nba/gametracker/preview/"
+    r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview)?")
+CBS_TEAMS = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "PHO": "PHX", "SA": "SAS"}
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
     r"|stats\.(?:washingtonpost|nesn)|hosted\.stats)\.com"
@@ -2559,6 +2563,50 @@ def archived_fox_story(raw, meta, fixtures, before=None):
         return game, dict(row, evidence=evidence)
 
 
+def cbs_preview(raw, meta, fixtures):
+    """Keep the STATS story from a pre-cutoff GameTracker capture, excluding the rest of the page."""
+    url = meta["url"]
+    key = CBS_PREVIEW.fullmatch(url)
+    if not key or meta.get("review") or not (meta.get("replay_url") or meta.get("warc_url")):
+        return
+    captured, evidence = preview_receipt(raw, meta)
+    if captured > stamp(meta["retrieved_at_utc"]):
+        return
+    teams = [CBS_TEAMS.get(code, code) for code in key.groups()[2:]]
+    games = [g for cutoff, g in fixtures.get(captured.date(), ())
+             if captured <= cutoff <= captured + timedelta(hours=48)
+             and g["game_date_et"].replace("-", "") == key[2]
+             and [g["away_abbr"], g["home_abbr"]] == teams]
+    if len(games) != 1:
+        return
+    game, = games
+    local = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    # The older site declares ISO-8859-1 and uses Windows punctuation.
+    body = gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw
+    page = body.decode("cp1252")
+    title = f'NBA Preview - {game["away_team"]} at {game["home_team"]} - {local:%b %d, %Y} - CBSSports.com'
+    clock = local.strftime("%I:%M %p %Z").replace("PM", "P.M.").replace("AM", "A.M.")
+    if (re.findall(r"<title>([^<]+?)\s*</title>", page.replace("Los Angeles Clippers", "LA Clippers")) != [title]
+            or re.findall(r'<time class="gameTime"><b>Time:</b> ([^<]+)</time>', page) != [clock]):
+        return
+    stories = re.findall(r'<div class="storyCopy"(?: itemprop="articleBody")?>\s*'
+                         r'<!-- T\d+ for (\S+) -->\s*(.*?)</div>\s*</div>\s*'
+                         rf'<i>Copyright {local.year} by STATS LLC\.', page, re.S)
+    if len(stories) != 1 or stories[0][0] != key[1]:
+        return
+    story = stories[0][1].strip()
+    if not story.startswith("<p>") or not story.endswith("</p>"):
+        return
+    paragraphs = re.split(r"</p>\s*<p>", story[3:-4])
+    if any(re.search(r"<(?!/?a(?:\s|>))", p) for p in paragraphs):
+        return
+    text = "\n".join(" ".join(strip_html(p).split()) for p in paragraphs)
+    if team_mentions(game, text[:1500]) != 2:
+        return
+    return game, dict(publisher="STATS", evidence=evidence, available_utc=captured, published_utc=None,
+                      url=url, article_id=url, title=title, text=text)
+
+
 def stats_preview(raw, meta, fixtures, before=None):
     """Syndicated STATS matchup pages contain a dated story and a separate scouting list."""
     url = meta["url"]
@@ -2770,6 +2818,8 @@ def preview_rows(games, config, syndicated=()):
             matches = [gazette_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(NIGERIAN_VOICE):
             matches = [nbf_story(raw, meta, fixtures)]
+        elif CBS_PREVIEW.fullmatch(meta["url"]):
+            matches = [cbs_preview(raw, meta, fixtures)]
         elif STATS_GAME.fullmatch(meta["url"]):
             matches = [stats_preview(raw, meta, fixtures, before)]
         elif meta["url"].startswith((FUBO, IHEART)):

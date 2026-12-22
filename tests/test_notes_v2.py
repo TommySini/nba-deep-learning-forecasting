@@ -1126,6 +1126,34 @@ class NotesV2Tests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read(slug, value, "Pregame")
 
+    def test_sixers_game_night_needs_a_dated_pre_tip_capture_and_an_opponent_section(self):
+        fixture = game("g", "2024-12-18T00:00:00Z", "PHI", "BOS", date="2024-12-17")
+        url = "http://www.nba.com/sixers/games/241217-vs-boston-preview"
+        detail = "Boston relies on its frontcourt for rebounds. " * 15
+        page = ('<title>Game Night: Celtics vs. Sixers | Sixers</title>'
+                '<body id="pid-games-241217-vs-boston-preview">'
+                '<div id="node-123" class="node odd full-node node-type-story">'
+                '<div class="inner"><div class="content clearfix">'
+                '<p>Tuesday, December 17, 7:00PM (EST) at Wells Fargo Center</p><p>Tickets</p>'
+                f'<p>The Enemy</p><p>{detail}</p><p>Tale of the Tape</p><p>Dashboard</p></div></div></div>')
+
+        def parse(p, minute="00"):
+            raw = p.encode()
+            receipt = dict(replay_url=f"https://web.archive.org/web/2024121723{minute}00id_/" + url,
+                           memento_datetime=f"Tue, 17 Dec 2024 23:{minute}:00 GMT",
+                           cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return articles.article_record("PHI", url, raw, [fixture], notes.records_before([fixture]), 60,
+                                           archive=receipt)
+
+        result = parse(page)
+        self.assertEqual(result["kind"], "scouting_section")
+        self.assertEqual(result["text"], "The Enemy\n" + detail.strip())
+        self.assertIsNone(parse(page, "01"))
+        for changed in ("7:00PM", "Tuesday", "The Enemy", "Tale of the Tape", "Boston"):
+            self.assertIsNone(parse(page.replace(changed, "Wrong")))
+        with self.assertRaises(ValueError):
+            parse(page.replace("241217", "241218"))
+
     def test_archived_columns_require_an_independent_matchup(self):
         fixture = game("g", "2024-11-01T23:00Z", "PHI", "CLE")
         before = {("g", "home"): (3, 1), ("g", "away"): (1, 3)}
@@ -3207,6 +3235,32 @@ class MatchupPreviewTests(unittest.TestCase):
         before = {("first", "away"): (0, 0), ("first", "home"): (1, 0)}
         self.assertFalse(matches(self.lead + " The Knicks (1-0) are home."))
         self.assertTrue(matches(self.lead + " Boston opens its season against the Knicks (1-0)."))
+
+    def test_game_tracker_requires_a_timed_archive_and_complete_identified_wire_story(self):
+        url = "http://www.cbssports.com/nba/gametracker/preview/NBA_20241217_BOS@NY"
+        page = ('<title>NBA Preview - Boston Celtics at New York Knicks - Dec 17, 2024 - CBSSports.com </title>'
+                '<time class="gameTime"><b>Time:</b> 07:00 P.M. EST</time><div><div class="storyCopy">'
+                f'<!-- T1234 for NBA_20241217_BOS@NY --><p>{self.lead}</p><p>Boston’s guards return.</p>'
+                '</div></div><i>Copyright 2024 by STATS LLC.</i><p>Other games</p>')
+
+        def parse(body=page, minute="00", **changes):
+            raw = body.encode("cp1252")
+            meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
+                        replay_url=f"https://web.archive.org/web/2024121723{minute}00id_/" + url,
+                        memento_datetime=f"Tue, 17 Dec 2024 23:{minute}:00 GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.cbs_preview(raw, meta | changes, self.fixtures)
+
+        match, row = parse()
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["text"], self.lead + "\nBoston’s guards return.")
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertIsNone(parse(minute="01"))
+        self.assertIsNone(parse(replay_url=None))
+        for term in ("BOS@NY", "07:00", "Dec 17", "STATS LLC", "Boston Celtics at", "</p></div>"):
+            self.assertIsNone(parse(page.replace(term, "Wrong")))
+        with self.assertRaises(ValueError):
+            parse(cdx_digest="unrelated capture")
 
     def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
         url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"
