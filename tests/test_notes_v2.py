@@ -605,6 +605,27 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(match("The Celtics host Cleveland on Tuesday."), (None, None))
         self.assertEqual(match("The Celtics host Dallas on Friday."), (None, None))
 
+    def test_stale_broadcast_listing_needs_a_corroborating_game_day(self):
+        fixture = game("g1", "2024-11-01T23:00Z", "BOS", "CLE")
+        url = "https://www.nba.com/celtics/news/preview-cavaliers"
+        item = dict(title="Game Preview: Celtics vs. Cavaliers", permalink=url,
+                    type="article", status="publish", date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z")
+
+        def parse(day, listing):
+            parts = [f"The Celtics will host Cleveland on {day} night.",
+                     "The Cavaliers will rely on defense and rebounds against Boston. " * 12,
+                     f"Tipoff for {listing}'s game is set for 7 PM.", "More matchup notes follow."]
+            item["contentExpanded"] = [dict(type="paragraph", text=p) for p in parts]
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("BOS", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        text = parse("Friday", "Thursday")["text"]
+        self.assertNotIn("Thursday", text)
+        self.assertIn("More matchup notes", text)
+        self.assertIn("Tipoff", parse("Friday", "Friday")["text"])
+        self.assertIsNone(parse("Thursday", "Thursday"))
+        self.assertFalse(articles.candidate_title("Forward Comes Through In The Fourth Versus Cleveland"))
+
     def test_archived_wire_story_requires_the_dated_byline_and_matchup(self):
         url = "http://www.nba.com/celtics/game_preview/preview-20140317-BOSDAL.html"
         captured = stamp("2014-03-17T21:49:55Z")
@@ -1098,6 +1119,96 @@ class MatchupPreviewTests(unittest.TestCase):
         early = dict(matchup, scheduled_start_utc="2024-12-17T17:30:00Z")
         self.assertTrue(previews.printed_tip_matches(early, "When: 10:30 AM MST"))
 
+    def sitemap_receipt(self, url, link, revision):
+        path = previews.RAW / "sitemaps"
+        path.mkdir(exist_ok=True)
+        xml = f"<url><loc>{url}</loc><lastmod>{revision}</lastmod></url>".encode()
+        sha = previews.digest(xml)
+        (path / (sha + ".gz")).write_bytes(gzip.compress(xml))
+        return dict(url=link, resolved_url=link, sha256=sha, retrieved_at_utc=self.received.isoformat())
+
+    def test_heat_preview_requires_a_signed_column_both_records_and_the_annual_sitemap(self):
+        url = previews.HEAT + "game-news/celtics-heat-game-preview/"
+        link = previews.HEAT + "sitemap-posttype-post.2024.xml"
+        posted = "2024-12-17T02:41:00Z"
+        base = dict(datePublished=posted)
+        item = dict(base, headline="Miami Heat vs. Boston Celtics Game Preview", articleSection=["Game News"],
+                    publisher={"@id": previews.HEAT + "#organization"}, author={"name": "Reporter"},
+                    mainEntityOfPage={"@id": url}, **{"@id": url + "#article", "@type": "Article"})
+        web = dict(base, url=url, **{"@id": url, "@type": "WebPage"})
+        page = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                '<script type="application/ld+json">' + json.dumps({"@graph": [web, item]}) + '</script>'
+                '<div class="entry-content rbct clearfix"><p class="p1">The Miami Heat (16-9) will host the '
+                'Boston Celtics (18-7) at home.</p><p>' + 'Both teams rely on scoring in the paint. ' * 30 +
+                '[xyz-ihs snippet="Ad"]</p><p>Tipoff is set for 7:00 pm EST on Sun Sports.</p>'
+                '<div class="e-shared-sec entry-sec"><p>The home team won by a wide margin.</p>')
+        matchup = dict(self.game, home_team="Miami Heat", home_abbr="MIA")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, matchup)]}
+        before = {("first", "away"): (18, 7), ("first", "home"): (16, 9)}
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            def parse(body, source=link, revision=posted):
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
+                            sitemap=self.sitemap_receipt(url, source, revision))
+                return previews.heat_story(body.encode(), meta, fixtures, before)
+
+            fixture, row = parse(page)
+            self.assertEqual(fixture, matchup)
+            self.assertNotRegex(row["text"], "Sun Sports|xyz-ihs|won by")
+            self.assertIsNone(parse(page, source=link.replace("2024", "2025")))
+            self.assertIsNone(parse(page, revision="2024-12-17T23:01:00Z"))
+            for old, new in (("16-9", "17-9"), ("18-7", "18-8"), ("7:00 pm", "7:30 pm"),
+                             ("Reporter", ""), ("Game News", "Recaps"), ("e-shared-sec", "unrelated")):
+                self.assertIsNone(parse(page.replace(old, new)))
+
+    def test_radio_tables_bind_the_visible_matchup_and_precise_revision(self):
+        url = previews.IHEART + "2024-12-17-knicks-vs-celtics-injury-report-december-17/"
+        posted = int(stamp("2024-12-17T08:00:00Z").timestamp() * 1000)
+        changed = int(self.cutoff.timestamp() * 1000)
+        item = {"@type": "NewsArticle", "mainEntityOfPage": {"@id": url}, "publisher": {"name": "iHeart Sports"},
+                "headline": "Knicks vs. Celtics Injury Report – December 17", "datePublished": "2024-12-17T08:00:00Z",
+                "dateModified": "2024-12-17T23:00:00Z"}
+        header = (f'<link rel="canonical" type="" title="" href="{url}"><time class="card-date" dateTime="{posted}">'
+                  f'<script>["script-newsarticle",{json.dumps({"value": item})}]</script>'
+                  f'<script>{{"pub_start":{posted},"pub_until":9999999999999,"pub_changed":{changed}}}</script>'
+                  '<article class="content-detail-container"><p>The New York Knicks (12-3) host Boston Celtics (11-4).</p>'
+                  '<li><strong>When:</strong> Tuesday, December 17, 2024 at 7 p.m. ET</li>')
+        table = ('<table class="table"><tr>' + ''.join(f"<th>{k}</th>" for k in "Name PTS REB ASST STL BLK 3PM".split())
+                 + '</tr>' + ''.join(f"<tr><th>Player {name}</th>" + "<td>1.5</td>" * 6 + "</tr>"
+                                      for name in "ABCDE") + '</table>')
+        body = ''.join(f"<h3>{t}' Top Players (Last 20 Games)</h3>{table}" for t in ("Knicks", "Celtics"))
+        page = header + body + '<p>Tomorrow’s game and betting odds</p></article>'
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        before = {("first", "home"): (12, 3), ("first", "away"): (11, 4),
+                  ("second", "home"): (11, 5), ("second", "away"): (13, 3)}
+
+        def parse(source):
+            return previews.radio_story(source.encode(), meta, self.fixtures, before)
+
+        game, row = parse(page)
+        self.assertEqual(game, self.game)
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertEqual(row["text"].count("20 team games"), 2)
+        self.assertEqual(row["text"].count("Player "), 10)
+        self.assertNotIn("odds", row["text"])
+        for old, new in ((str(changed), str(changed + 1)), ("11-4", "11-3"), ("Tuesday", "Monday"),
+                         ("7 p.m.", "7:30 p.m."), ("Player B", "Player A"), ("3PM", "FTM"),
+                         ("Celtics' Top", "Knicks' Top"), ("1.5", "nan"), ("20 Games", "10 Games")):
+            with self.subTest(old=old):
+                self.assertIsNone(parse(page.replace(old, new, 1)))
+
+    def test_radio_team_comparisons_exclude_ranks_and_opposing_shooting_rates(self):
+        fields = [("", "Stat", "Rank"), ("Field Goal %", "45%", "22"), ("Opp. Field Goal %", "48%", "9")]
+        fields.extend((f"{prefix}{field} Per Game", "15.1", "25") for field in ("Rebounds", "Turnovers")
+                      for prefix in ("", "Opp. "))
+        rows = "".join("<tr>" + "".join(f"<td>{v}</td>" for v in row) + "</tr>" for row in fields)
+        body = "".join(f'<h3>{name}\' 2024-25 Stats</h3><table class="table">{rows}</table>'
+                       for name in ("Celtics", "Knicks"))
+        text = previews.radio_tables(body, self.game)
+        self.assertEqual(text.count("15.1"), 8)
+        self.assertNotRegex(text, "48%|Rank|22")
+        self.assertIsNone(previews.radio_tables(body.replace("2024-25", "2025-26"), self.game))
+        self.assertIsNone(previews.radio_tables(body.replace("Rebounds", "Steals"), self.game))
+
     def test_static_stats_require_matching_records_tip_and_sitemap_and_exclude_widgets(self):
         url = previews.FUBO + "nba/knicks-celtics/"
         published = "2024-12-17T13:15:00Z"
@@ -1117,15 +1228,8 @@ class MatchupPreviewTests(unittest.TestCase):
         raw = (header + body + "<div>Live results</div></article>").encode()
         before = {("first", "away"): (12, 3), ("first", "home"): (11, 4)}
         with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
-            path = Path(folder) / "sitemaps"
-            path.mkdir()
-
             def parse(response, revision=published):
-                xml = f"<url><loc>{url}</loc><lastmod>{revision}</lastmod></url>".encode()
-                sha = previews.digest(xml)
-                (path / (sha + ".gz")).write_bytes(gzip.compress(xml))
-                link = previews.FUBO + "post-sitemap4.xml"
-                source = dict(url=link, resolved_url=link, sha256=sha, retrieved_at_utc=self.received.isoformat())
+                source = self.sitemap_receipt(url, previews.FUBO + "post-sitemap4.xml", revision)
                 meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), sitemap=source)
                 return previews.statistical_story(response, meta, self.fixtures, before)
 
@@ -1299,15 +1403,10 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(previews.local_story(raw, meta, self.fixtures))
         with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
             path = Path(folder) / "sitemaps"
-            path.mkdir()
             link = "https://dailyknicks.com/articles-sitemap.xml?quarter_year=q4y2024"
 
             def listing(revision):
-                xml = f"<url><loc>{url}</loc><lastmod>{revision}</lastmod></url>".encode()
-                sha = previews.digest(xml)
-                (path / (sha + ".gz")).write_bytes(gzip.compress(xml))
-                source = dict(url=link, resolved_url=link, sha256=sha, retrieved_at_utc=self.received.isoformat())
-                return dict(meta, sitemap=source)
+                return dict(meta, sitemap=self.sitemap_receipt(url, link, revision))
 
             revision = "2024-12-17T18:15:00Z"
             saved = listing(revision)
@@ -1591,6 +1690,41 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(read(state, dict(story, storyType="recap")))
         self.assertIsNone(read(state, story, dict(meta, url=url.replace("bos", "phi"))))
 
+    def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
+        url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"
+        page = ('<div id="shsPreview"><p class="shsHeadline">Celtics-Knicks Preview</p>'
+                '<div class="shsBulletList"><h2>Boston Celtics at New York Knicks</h2>'
+                '<li class="shsBullet shsBullet1">Boston matches up well on defense.</li></div>'
+                '<div class="shsHeadlineList"><h2>NBA Headlines</h2><li>Other game recap</li></div>'
+                f'<p class="shsParagraph1" style="">{self.lead}</p>'
+                '<p id="shsStoryDate">Updated December 16, 2024</p>'
+                '<p class="shsParagraph2">Unrelated scores</p></div>')
+
+        def parse(markup=page, source=url, *, encoded=False, late=False, **changes):
+            raw = gzip.compress(markup.encode()) if encoded else markup.encode()
+            timestamp = "230001" if late else "160000"
+            clock = "23:00:01" if late else "16:00:00"
+            meta = dict(url=source, replay_url=f"https://web.archive.org/web/20241217{timestamp}id_/" + source,
+                        retrieved_at_utc=self.received.isoformat(), memento_datetime=f"Tue, 17 Dec 2024 {clock} GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.stats_preview(raw, meta | changes, self.fixtures)
+
+        match, row = parse()
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T16:00:00Z"))
+        self.assertEqual(row["text"], "Boston matches up well on defense.\n" + self.lead)
+        self.assertEqual(parse(encoded=True)[1], row)
+        self.assertIsNone(parse(late=True))
+        self.assertIsNone(parse(replay_url=None))
+        self.assertIsNone(parse(page.replace("Boston Celtics at New York Knicks", "New York Knicks at Boston Celtics")))
+        self.assertIsNone(parse(page.replace("December 16", "December 15")))
+        self.assertIsNone(parse(page.replace("shsParagraph1", "shsRecap1")))
+        for source in (url + "&final=true", url.replace("vis=2", "vis=4"), url.replace("1718", "1818"),
+                       url.replace("1718", "1702"), url.replace("home=18", "home=2")):
+            self.assertIsNone(parse(source=source))
+        with self.assertRaises(ValueError):
+            parse(cdx_digest="unrelated capture")
+
     def test_archived_new_orleans_tricode_is_specific_to_hornets_season(self):
         fixture = dict(self.game, season=2012, game_date_et="2012-11-20", scheduled_start_utc="2012-11-21T01:00Z",
                        home_abbr="NOP", home_team="New Orleans Hornets")
@@ -1652,6 +1786,45 @@ class MatchupPreviewTests(unittest.TestCase):
                         dict(warc_truncated="length"), dict(digest="wrong"), dict(timestamp="20241217140000")):
             with self.assertRaises(ValueError):
                 parse(page, **(warc | changes))
+
+    def test_cleveland_preview_matches_both_lineups_and_game_number(self):
+        cavs = game("first", "2024-12-18T00:00:00Z", "CLE", "BOS", date="2024-12-17")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, cavs)]}
+        records = {("first", "home"): (12, 3), ("first", "away"): (11, 4)}
+        meta = dict(url=previews.FOX_OTHER + "cavaliers-12-3-vs-celtics-11-4-game-16",
+                    retrieved_at_utc=self.received.isoformat())
+        headline = "Cavaliers (12-3) vs. Celtics (11-4)"
+        lineup = "C – One; PF – Two; SF – Three; SG – Four; PG – Five. Coach: Smith."
+        notes_text = "Both teams will rely on scoring in the paint. " * 12
+        body = ("OPENING TIPBoth teams will play tonight.VENUEQuicken Loans Arena"
+                "TIP-OFF7 p.m. ESTTELEVISIONFOX Sports Ohio HD"
+                f"PROJECTED STARTERSCavs{lineup}Celtics{lineup}NOTABLE{notes_text}Follow Sam Amico on Twitter")
+        item = dict(headline=headline + " - Game #16", articleBody=body,
+                    datePublished="2024-12-17T14:00:00Z", dateModified="2024-12-17T15:00:00Z")
+
+        def parse(**changes):
+            return previews.cleveland_preview(item | changes, meta, fixtures, records)
+
+        match, row = parse()
+        self.assertEqual(match, cavs)
+        self.assertIn("Celtics\nC – One", row["text"])
+        self.assertNotIn("Twitter", row["text"])
+        self.assertTrue(previews.substantial_preview(match, row))
+        self.assertIsNone(parse(headline=headline + " - Game #17"))
+        self.assertIsNone(parse(headline=headline.replace("vs.", "at")))
+        self.assertIsNone(parse(headline=headline.replace("11-4", "10-5")))
+        self.assertIsNone(parse(articleBody=body.replace("EST", "EDT")))
+        self.assertIsNone(parse(articleBody=body.replace("PG – Five", "PF – Five", 1)))
+        self.assertIsNone(parse(dateModified="2024-12-17T23:00:01Z"))
+
+        lineup = "C OnePF TwoSF ThreeSG FourPG Five"
+        body = ("Venue: Cleveland TV/Radio: 7 p.m. EST, FOX Sports Ohio/WTAM"
+                f"PROJECTED STARTERSBOSTON CELTICS (11-4){lineup}CLEVELAND CAVALIERS (12-3){lineup}"
+                f"Pregame notes:{notes_text}Twitter: @writer")
+        item.update(headline="Game #16 - " + headline, articleBody=body)
+        self.assertIn("CLEVELAND CAVALIERS (12-3)\nC One\nPF Two", parse()[1]["text"])
+        self.assertIsNone(parse(articleBody=body.replace("11-4", "10-5")))
+        self.assertIsNone(parse(articleBody=body.replace("PG Five", "", 1)))
 
     def test_fox_uses_the_article_revision_and_the_actual_capsule_matchup(self):
         url = previews.FOX + "celtics-knicks-preview"

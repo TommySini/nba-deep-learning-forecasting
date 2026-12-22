@@ -45,7 +45,7 @@ EXCLUDE = re.compile(
     r"top (?:\w+ )?performers|turning back the clock|Indiana Hoosiers|the fast break|watch part(?:y|ies)|celebrat(?:e|ion)|"
     r"jerseys? to be|fan appreciation|broadcast team|"
     r"to honor|to unveil|giveaway|bobblehead night|broadcast of|donat(?:e|ion)|benefit|announces?|press release|"
-    r"comes? up short|post[- ]?mortem|media availability|fan guide|ticket offer|game[ -]?day changes?|"
+    r"comes? up short|comes? through in the fourth|post[- ]?mortem|media availability|fan guide|ticket offer|game[ -]?day changes?|"
     r"game time (?:change|against)|what.s happening at|theme night|arena policies|road closures?|"
     r"lose(?:s)? (?:first|second) of (?:a )?back-to-back)\b|"
     r"\b[1-9]\d{1,2}, (?:[A-Za-z0-9]+ ){1,3}\d{2,3}\b|(?<![\d-])\d{2,3}[-–]\d{2,3}\b(?![-–]\d)", re.I)
@@ -777,9 +777,18 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         scouting = re.split(r"(?im)^(?:SCOUTING REPORT|Opponent Outlook)\b", body)[-1]
         if not mentions_opponent(game, team, scouting):
             return None
-    if kind == "matchup_preview" and (not preview_content(team, title, body)
-                                      or not mentions_opponent(game, team, body)):
-        return None
+    weekday = datetime.fromisoformat(day).strftime("%A")
+    if kind == "matchup_preview":
+        # Some editions retain the preceding game's broadcast listing. Drop
+        # that paragraph only when the preview itself names the correct day.
+        listing = re.search(r"(?im)^[ \t]*Tip[- ]?off for (\w+day)['’]s (?:game|matchup|contest) is "
+                            r"(?:(?:set|scheduled) )?for\b.*$", body)
+        if listing and listing[1].lower() != weekday.lower():
+            if not re.search(rf"\b{weekday}\b", body[:listing.start()], re.I):
+                return None
+            body = (body[:listing.start()] + body[listing.end():].lstrip("\n")).strip()
+        if not preview_content(team, title, body) or not mentions_opponent(game, team, body):
+            return None
     # Some teams pre-create an article and fill it with a recap without
     # advancing either timestamp. Only an isolated preview section is safe
     # on a page that also recaps the previous game.
@@ -859,7 +868,6 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         captured and kind == "scouting_section" and named and dated_path(target.path, day))
     # Evaluate an unlabeled story using the complete article even if only a
     # short, separately headed notes section will be included in the index.
-    weekday = datetime.fromisoformat(day).strftime("%A")
     forward = LOOKAHEAD.search(title + "\n" + opening) or re.search(
         rf"\bentering {weekday}['’]s (?:home |road |away )?game against\b", opening, re.I) or (
         fixture_tag and re.search(r"\b(?:shootaround update|NBA Cup group stage)\b", title, re.I)) or (
