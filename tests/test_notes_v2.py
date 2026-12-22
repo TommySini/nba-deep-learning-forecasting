@@ -674,6 +674,49 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record(preface="Philadelphia (0-1) at Boston (0-0)", published=previous))
         self.assertIsNone(record(preface=preface, published=previous, opponent="Cleveland"))
 
+    def test_feed_discovery_reads_headings_when_the_title_omits_the_fixture(self):
+        link = "https://www.nba.com/sixers/news/back-on-the-road"
+        game_day = "2024-11-01"
+        fixture = game("g", game_day + "T23:00Z", "BOS", "PHI")
+        blocks = [dict(type="heading", text="Opponent Outlook"),
+                  dict(type="paragraph", text="Boston relies on its perimeter shooting. " * 14),
+                  dict(type="heading", text="Follow Along")]
+        item = dict(permalink=link, title="A short trip", type="article", date=game_day, contentExpanded=blocks)
+        other = dict(item, permalink=link + "-other", contentExpanded=blocks[1:])
+
+        def read(url):
+            return json.dumps({"items": [item, other]}).encode(), {"resolved_url": url}
+
+        with patch.object(articles, "fetch", side_effect=read), patch.object(articles.time, "sleep"):
+            urls, failures, _ = articles.discover("PHI", "76ers", game_day, game_day,
+                                                  articles.game_index([fixture]), upcoming=True)
+        self.assertEqual((urls, failures), ([link], {}))
+
+    def test_reviewed_preview_requires_a_dated_game_and_a_substantive_exact_selection(self):
+        fixture = game("g", "2024-11-01T23:00Z", "BOS", "PHI")
+        url = "https://www.nba.com/sixers/news/starting-five"
+        lead = "Philadelphia will face the Boston Celtics Friday evening."
+        analysis = "The starters will need to force turnovers and score in transition. " * 22
+
+        def record(span=(2, 3), title="A different starting five", opening=lead, **changes):
+            blocks = [dict(type="paragraph", text=t) for t in ("By Writer", opening, analysis, "Related Content")]
+            item = dict(title=title, permalink=url, status="publish", type="article", contentExpanded=blocks,
+                        date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z") | changes
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("PHI", url, b"html", [fixture], notes.records_before([fixture]), 60,
+                                               reviewed_lines=list(span), retrieved="2026-01-01T00:00Z")
+
+        row = record()
+        self.assertEqual((row["match_basis"], row["lines"]), ("reviewed_selection", [2, 3]))
+        self.assertEqual(row["text"], lead + "\n" + analysis.strip())
+        for span in ((0, 3), (2, 2), (3, 3), (2, 4), (2, 5)):
+            self.assertIsNone(record(span))
+        self.assertIsNone(record(opening=lead.replace("Friday", "Saturday")))
+        self.assertIsNone(record(title="76ers vs. Cavaliers"))
+        self.assertIsNone(record(modified="2024-11-01T22:01Z"))
+        self.assertIsNone(record(date="2024-10-31T23:00Z"))
+        self.assertIsNone(record(taxonomy={"games": {"7": "20241101/PHICLE"}}))
+
     def test_series_notes_omit_a_last_win_dated_on_or_after_the_game(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"),
                        away_abbr="POR", away_team="Portland Trail Blazers")
@@ -690,6 +733,12 @@ class NotesV2Tests(unittest.TestCase):
             self.assertEqual(row["kind"], "notes_section")
             self.assertEqual("Last Portland win" in row["text"], keep)
             self.assertIn("21-18", row["text"])
+        for split, keep in (("11-10", True), ("11-11", False)):
+            blocks[2]["text"] = f"Overall: 21-18Home: 10-8 | Away: {split}Streak: Won 2"
+            with patch.object(articles, "article_state", return_value=item):
+                row = articles.article_record("POR", url, b"html", [fixture], notes.records_before([fixture]), 60)
+            self.assertEqual("Overall:" in row["text"], keep)
+            self.assertIn("Streak: Won 2", row["text"])
 
     def test_thunder_preview_path_requires_printed_date_and_opponent(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "CLE"),
@@ -1785,6 +1834,9 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertEqual([r["publisher"] for r in rows], ["Field Level Media"])
             self.assertEqual(rows[0]["text"], item["text"])
             self.assertIsNone(articles.wire_credit(dict(item, text="According to STATS LLC, the Knicks average 112.")))
+            self.assertIsNone(articles.wire_credit(dict(item, text="According to STATS/TSX, the Knicks average 112.")))
+            for credit in ("STATS/TSX -- The Knicks host Boston.", "Game preview. Copyright 2018 by STATS/TSX."):
+                self.assertEqual(articles.wire_credit(dict(item, text=credit)), "STATS / The Sports Xchange")
             self.assertIsNone(articles.wire_credit(dict(item, kind="notes_section")))
             self.assertEqual(articles.wire_credit(dict(item, text="Copyright 2013 by STATS LLC and Associated Press.")),
                              "STATS / Associated Press")

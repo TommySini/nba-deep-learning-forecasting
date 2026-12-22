@@ -94,6 +94,8 @@ def wire_credit(row):
         return "Data Skrive"
     if re.search(r"(?:^(?:By )?|Copyright \d{4} by )STATS LLC and Associated Press", text, re.I):
         return "STATS / Associated Press"
+    if re.search(r"(?:^STATS/TSX\s*[-–—]|Copyright \d{4} by STATS/TSX\b)", text, re.I):
+        return "STATS / The Sports Xchange"
     if author == "STATS LLC" or text.startswith("STATS LLC"):
         return "STATS"
     if author in ("AP", "Associated Press") or re.search(r"\bAssociated Press\b|\(AP\)", text[:200]):
@@ -750,15 +752,16 @@ def pregame_text(game, team, body, before, observed):
     return not reports_final(game, team, body) and not postgame_flags(body, scored)
 
 
-def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved, archive=None, api_url=None):
+def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved, archive=None, api_url=None,
+                    reviewed_lines=None):
     """A weekly column can give several games separate previews in the same edition."""
     if not weekly_url(team, url):
         row = article_record(team, url, raw, index, before, cutoff_minutes,
-                             archive=archive, retrieved=retrieved, api_url=api_url)
+                             archive=archive, retrieved=retrieved, api_url=api_url, reviewed_lines=reviewed_lines)
         if row:
             yield row
         return
-    if archive or api_url:
+    if archive or api_url or reviewed_lines is not None:
         return
     item = article_state(raw.decode())
     title = html.unescape(item["title"]).strip()
@@ -792,7 +795,56 @@ def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved,
                    sha256=digest, path=f"articles/{digest}.html.gz", text=body, lines=lines)
 
 
-def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None):
+def reviewed_selection(game, team, kind, title, opening, body, lines, tags, before):
+    """Replay a manually selected passage when a feature headline omits the matchup."""
+    parts = [s.strip() for s in body.splitlines() if s.strip()]
+    first, last = lines
+    if not 1 <= first <= last <= len(parts):
+        return
+    selected = html.unescape("\n".join(parts[first - 1:last])).replace("\xa0", " ")
+    if not mentions_opponent(game, team, selected) or not mentions_opponent(game, team, opening):
+        return
+    tagged = tagged_game(game, team, tags)
+    if tags and not tagged:
+        return
+    # A game tag includes the date and both teams. Without one, require a
+    # dated matchup sentence, both entering records or a printed matchup.
+    stated = fixture_sentence(game, team, opening, True)
+    listing = re.match(r"^Game Info:\s*New York Knicks vs\.? (.+)", opening, re.I) if team == "NYK" else None
+    records = fixture_records(game, opening, before)
+    if not (tagged or stated or records or listing and mentions_opponent(game, team, listing[1])):
+        return
+    if not mentions_opponent(game, team, title) and re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
+        # Some headlines pair two individual players instead of naming the teams.
+        duel = re.search(r"\b(\w+) vs\.? (\w+)\b.*\bmatchup\b", title, re.I)
+        if not (duel and all(re.search(rf"\b{p}\b", opening, re.I) for p in duel.groups())
+                or re.search(r"\b(?:Rivals|(?:League|West)['’]s Best)$", title, re.I)):
+            return
+    if kind == "matchup_preview":
+        # Reviews can omit bylines and unrelated roundups. The selected
+        # analysis must independently identify the upcoming game.
+        headline = re.sub(r"[‘’']50-50[’']", "", title)
+        lead = selected[:2100]
+        weekday = datetime.fromisoformat(game["game_date_et"]).strftime("%A")
+        prospect = LOOKAHEAD.search(lead) or re.search(rf"\b{weekday}\b", lead) or (
+            mentions_opponent(game, team, title) and FIXTURE.search(lead[:350]))
+        if (EXCLUDE.search(headline) or len(selected.split()) < 230 or len(SCOUTING.findall(selected)) < 4
+                or not mentions_opponent(game, team, lead) or not (
+                    fixture_sentence(game, team, lead, True) or fixture_records(game, lead, before)
+                    or tagged and prospect)):
+            return
+    elif kind not in {"notes_section", "scouting_section"} or not re.match(
+            r"^(?:What to know about the |(?:Series|Game|Trail Blazers|News and) Notes\b|"
+            r"Opponent Outlook\b|[A-Z .]+ \(\d{1,2}-\d{1,2},)", selected, re.I):
+        return
+    if re.search(r"\b(?:sportsbook|betting|buy tickets|enter to win|game recap|post[- ]?game updates|"
+                 r"power rankings roundup|related content)\b", title + "\n" + selected, re.I):
+        return
+    return selected
+
+
+def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None,
+                   reviewed_lines=None):
     """Reproduce the game assignment, eligible revision and fixed article body from original bytes."""
     captured = archive_time(url, raw, archive) if archive else None
     markup = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode()
@@ -823,7 +875,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         return None
     reference = published or captured
     tags = (item.get("taxonomy") or {}).get("games") or {}
-    opening = blocks_text([b for b in story_blocks(item) if b["type"] != "table"])[:1500]
+    opening = blocks_text([b for b in story_blocks(item) if b["type"] != "table"])
+    opening = opening[:2100 if reviewed_lines else 1500]
     game, basis = match_article(games, team, reference, tags, target.path, title, opening, before)
     if not game:
         return None
@@ -856,6 +909,12 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
             return None
     kind, body = article_body(team, item)
     if team == "POR" and kind == "notes_section":
+        # Omit the series table when its splits contradict its overall record.
+        record = re.search(r"Overall:\s*(\d+)-(\d+)\s*Home:\s*(\d+)-(\d+)\s*\|\s*Away:\s*(\d+)-(\d+)", body)
+        if record:
+            wins, losses, home_w, home_l, away_w, away_l = map(int, record.groups())
+            if (wins, losses) != (home_w + away_w, home_l + away_l):
+                body = body[:record.start()] + body[record.end():]
         # An apparent last win dated today or later is ambiguous, including
         # back-to-backs when yesterday's local game ended after midnight UTC.
         last = re.search(r"Last Portland win: (\d{1,2})/(\d{1,2})/(\d{4})$", body, re.M | re.I)
@@ -917,6 +976,14 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     # A theme headline alone cannot establish the fixture. Require the
     # same day's named opponent in a dedicated section or tagged opening.
     same_day = reference.astimezone(ET).date().isoformat() == day
+    if reviewed_lines is not None:
+        if (not same_day or archive or not retrieved or basis
+                or not published <= modified <= stamp(retrieved)):
+            return None
+        body = reviewed_selection(game, team, kind, title, opening, body, reviewed_lines, tags, before)
+        if not body:
+            return None
+        basis = "reviewed_selection"
     section = section_names_opponent(game, team, kind, body)
     fixture_tag = tagged_game(game, team, tags)
     labeled = kind in {"notes_section", "scouting_section"}
@@ -951,11 +1018,12 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     shootaround = (team == "NOP" and same_day and PELICANS_COLUMN.search(title)
                    and (section or (kind == "matchup_preview" and fixture_tag and detailed and len(body.split()) >= 230
                                     and (stated_game or printed))))
-    if not candidate_title(title, notes_column=shootaround or section_fixture, fixture_hint=thunder or confirmed):
+    if reviewed_lines is None and not candidate_title(
+            title, notes_column=shootaround or section_fixture, fixture_hint=thunder or confirmed):
         return None
     if team == "BKN" and kind == "matchup_preview" and section:
         section = fixture_tag
-    if not (named or column or thunder or rockets or shootaround and fixture_tag):
+    if not (named or column or thunder or rockets or shootaround and fixture_tag or reviewed_lines):
         if re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
             return None
         outlook = (same_day and kind == "scouting_section" and body.startswith("Opponent Outlook")
@@ -980,8 +1048,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         rf"\bentering {weekday}['’]s (?:home |road |away )?game against\b", opening, re.I) or (
         fixture_tag and re.search(r"\b(?:shootaround update|NBA Cup group stage)\b", title, re.I)) or (
         team == "BKN" and "/nets/news/" in target.path and dated_path(target.path, day) and FIXTURE.search(title))
-    if not preview and not (named and forward and in_lead
-                            and len(SCOUTING.findall(story_text(story_blocks(item)))) >= 4):
+    if not (preview or reviewed_lines or named and forward and in_lead
+            and len(SCOUTING.findall(story_text(story_blocks(item)))) >= 4):
         return None
     if "recap" in title.lower() and (kind != "notes_section" or
                                      not mentions_opponent(game, team, re.split("recap", title, flags=re.I)[-1])):
@@ -1003,6 +1071,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         row.update(archive=archive, captured_utc=iso(captured))
     if basis:
         row["match_basis"] = basis
+    if reviewed_lines is not None:
+        row["lines"] = reviewed_lines
     return row
 
 
@@ -1105,10 +1175,18 @@ def discover(team, slug, start, end, index, *, upcoming=False):
                 break
             items = data.get("items") or []
             for item in items:
-                if item.get("type") in {"article", "post"} and wanted(item["date"], item["title"] or "", item["permalink"]):
-                    urls.add(item["permalink"])
-                    if not upcoming and meta["resolved_url"] == url and not weekly_url(team, item["permalink"]):
-                        editions[item["permalink"]] = (raw, meta)
+                if item.get("type") not in {"article", "post"} or not item.get("permalink") or not item.get("date"):
+                    continue
+                link, day = item["permalink"], item["date"][:10]
+                if not wanted(day, item["title"] or "", link):
+                    # Feed pages already include the article. An unlabeled headline
+                    # can hide a standalone notes section or opponent outlook.
+                    if not (start <= day <= end and item.get("title") and index.get((team, datetime.fromisoformat(day).date()))
+                            and article_body(team, item)[0] in {"notes_section", "scouting_section"}):
+                        continue
+                urls.add(link)
+                if not upcoming and meta["resolved_url"] == url and not weekly_url(team, link):
+                    editions[link] = (raw, meta)
             if not items or items[-1]["date"][:10] < start or data.get("pageNext") != page + 1:
                 break
             page += 1
@@ -1129,9 +1207,10 @@ def validate_articles(directory, games, config):
             if row["kind"] == "reprinted_notes":
                 checked = reprinted_notes(row["publisher"], raw, index, before, config["cutoff_minutes"], row["lines"])
             else:
+                reviewed = row.get("lines") if row.get("match_basis") == "reviewed_selection" else None
                 entries = article_records(row["publisher"], row["url"], raw, index, before, config["cutoff_minutes"],
                                           archive=row.get("archive"), retrieved=row["retrieved_at_utc"],
-                                          api_url=row.get("api_url"))
+                                          api_url=row.get("api_url"), reviewed_lines=reviewed)
                 checked = next((entry for entry in entries if entry["game_id"] == row["game_id"]), None)
             if "lines" in row:
                 first, last = row["lines"]
