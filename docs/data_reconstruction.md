@@ -54,7 +54,11 @@ source-level validators require `--include-raw`. Fresh downloads already use the
 
 ## Working with the expanded pregame collection
 
-The maintainer checkout has a separate, local `data/supplements/pregame_notes.parquet`. It includes every scheduled side in the historical cohort and the current slates on disk, including missing sides. `season` is the starting year. The key is `(game_id, publisher)`. Filter on `kind` **before** counting games with both publishers. This example finds pairs with direct team notes through 2025–26.
+The maintainer checkout has a separate, local `data/supplements/pregame_notes.parquet`. It includes every scheduled side in the historical cohort and the current slates on disk, including missing sides. `season` is the starting year. The key is `(game_id, publisher)`. Filter on `kind` **before** counting games with both publishers. All three working tables carry a `schedule_scope` column. Use `release` to reproduce the 16,821 historical franchise games, `season_end` for the remaining 80 regular-season games, and `current` for 2026–27.
+
+The six extra dates are April 11, 12 and 14 in 2024, April 11 and 13 in 2025 and April 12 in 2026. The saved NBA schedules and final ESPN scoreboards live with their receipts under `data/supplements/historical_notes/scoreboards/`. Rebuilds cross-check the complete remaining regular-season schedule by date, away team, home team and UTC tipoff. Only normalized completed scores contribute to subsequent record checks. Outcomes and raw responses stay out of pregame text and the three working tables. These games have no published split.
+
+This example finds pairs with direct team notes on the published historical schedule.
 
 ```python
 from collections import Counter
@@ -62,7 +66,7 @@ import pyarrow.parquet as pq
 
 notes = pq.read_table("data/supplements/pregame_notes.parquet",
                       columns=["game_id", "publisher", "kind"],
-                      filters=[("season", "<", 2026), ("kind", "in", ["pdf", "game_notes", "notes_section"])])
+                      filters=[("schedule_scope", "=", "release"), ("kind", "in", ["pdf", "game_notes", "notes_section"])])
 pairs = [gid for gid, n in Counter(notes["game_id"].to_pylist()).items() if n == 2]
 ```
 
@@ -109,11 +113,13 @@ For AP listings in FOX Sports’ NBA articles and The Gazette’s sports archive
 
 For dated FOX previews, both the headline and the URL must give the scheduled date. For an unlabeled FOX story, require both teams in the URL as well as in the headline and opening. The Eastern publication date must be the game date. Check the opening for the scheduled weekday or Christmas and language describing the upcoming game.
 
-Modern NBA.com pages require an unstarted game, the scheduled matchup and tipoff, and a pregame capture. For older NBA.com pages, match the date and both clubs in the archived game URL and page title, then check the preview heading and opening. Extract only the preview paragraphs from a capture at or before cutoff. Other tabs can contain results. For either generation, check the archive timestamp and payload digest. For Common Crawl, also verify the WARC file, byte range and completeness.
+Modern NBA.com pages require an unstarted game, the scheduled matchup and tipoff, and a pregame capture. For older NBA.com pages, match the date and both clubs in the archived game URL and page title, then check the preview heading and opening. Extract only the preview paragraphs from a capture at or before cutoff. Other tabs can contain results. Keep original tracking parameters in archive receipts. For either generation, check the archive timestamp and payload digest. For Common Crawl, also verify the WARC file, byte range and completeness.
 
 Use independent previews from FanSided, Cavaliers Nation, Raptors Republic, Daily Thunder, 213 Hoops, Heartland Sports and Now That's Thunder Basketball only when no league or wire preview qualifies. Require a named author, both teams in the headline and the opening, and a matching club for regional outlets. Match the publication day in Eastern time to the game date and to the date in the canonical URL when present. Both publication and revision timestamps must match across the page metadata and be at or before cutoff. For a scheduled post edited before publication, use the later timestamp. For a dated FanSided column without a clear preview label or day reference, keep the reviewed game ID and a verbatim passage about the upcoming matchup in the source receipt. On replay, verify both teams in that passage and the headline, along with the match between the publication day, permalink date and fixture. For FanSided injury previews or links without a date, verify the exact fixture date in the two-team headline or an explicit meeting date in the opening. When the opening gives an Eastern tip or pregame records, require both records and the exact tip to match instead.
 
-Check labeled Eastern, Central and Pacific tip times in the opening against the schedule. Daily Thunder reuses titles, so verify that the article identifies the exact page and labels it as a preview. For Heartland Sports columns titled only with a game number and opponent, check the number against games already played and require a matching tip time and complete projected starting lineups for both teams. Exclude links to rolling packets.
+For Denver Stiffs, require a named author, both teams in the preview title, both records in the matchup line, a venue and a matching tip. Some imports report the original publication time as the last modification in the sitemap. Use the later of that value and the embedded editorial update time. Reject conflicting creation dates and any revision after cutoff. The two teams and records can identify a preview posted the night before a game. Keep only article paragraphs, excluding betting lines, score predictions, broadcast listings and embedded posts.
+
+Check labeled Eastern, Central, Mountain and Pacific tip times in the opening against the schedule. Daily Thunder reuses titles, so verify that the article identifies the exact page and labels it as a preview. For Heartland Sports columns titled only with a game number and opponent, check the number against games already played and require a matching tip time and complete projected starting lineups for both teams. Exclude links to rolling packets.
 
 Keep matchup analysis and omit embedded feeds, promotions, betting sections and reader polls. Require both teams in the title and lead. Check for a game-day reference in the title or body, or both teams’ exact pregame records.
 

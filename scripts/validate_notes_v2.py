@@ -14,7 +14,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qsl, urlsplit
 
 from collect_notes_v2 import (
-    CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, blocks_text, hawks_weekly_preview, load_history,
+    CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, blocks_text, hawks_weekly_preview, load_history, working_history,
     note_text, note_texts, pdf_pages, post_game, read_rows, records_before, strip_html, team_for_slug, utc,
 )
 from collect_pilot import stamp
@@ -359,7 +359,8 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
         raise ValueError("Rebuilding the pair index requires a separate supplement and frozen history directory")
     directory = Path(directory)
     config = json.loads(CONFIG_PATH.read_text())
-    history = load_history(config, directory=history_directory or directory)
+    history = (working_history(config, directory, history_directory) if history_directory is not None
+               else load_history(config, directory))
     games, before = {g["game_id"]: g for g in history}, records_before(history)
     approved = read_rows(directory / "approved.jsonl")
     from nba_dataset import resolve_source_path

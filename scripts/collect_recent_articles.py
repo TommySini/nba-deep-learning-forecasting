@@ -16,7 +16,7 @@ from urllib.parse import quote, urlsplit
 from xml.etree import ElementTree
 
 from capture_pregame_notes import DEST, atomic_save, fetch, preserve, slate_lock
-from collect_notes_v2 import CONFIG_PATH, MONTHS, REPLAY, blocks_text, load_history, records_before, strip_html, utc
+from collect_notes_v2 import CONFIG_PATH, MONTHS, REPLAY, blocks_text, records_before, strip_html, utc, working_history
 from collect_pilot import ET, iso, normalize_game, stamp
 from postgame_screen import DASH, postgame_flags
 from validate_notes_v2 import article_state, inline_text
@@ -1093,7 +1093,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     config = json.loads(CONFIG_PATH.read_text())
     directory = HISTORICAL if args.historical else DIRECTORY
-    games = load_history(config) if args.historical else season_games(directory, include_scheduled=True)
+    games = working_history(config, HISTORICAL) if args.historical else season_games(directory, include_scheduled=True)
     if args.validate:
         print(validate_articles(directory, games, config))
     else:

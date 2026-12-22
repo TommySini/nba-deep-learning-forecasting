@@ -20,17 +20,19 @@ A pre-cutoff archive capture or a supported publisher timestamp establishes avai
 
 The [local pregame index](../docs/data_reconstruction.md#working-with-the-expanded-pregame-collection) keeps the strongest eligible source for each team and game. Each column counts games with at least one source and games with both teams represented, in that order. Rows are cumulative. Coverage varies substantially by team and season.
 
-| Sources included | 2012–13 to 2025–26 (16,821 games) | 2026–27 through Dec 21 (435 games) |
+| Sources included | 2012–13 to 2025–26 (16,901 games) | 2026–27 through Dec 21 (435 games) |
 |---|---:|---:|
-| Full team PDFs | 3,076 / 319 | 215 / 140 |
-| Add team game notes and labeled notes sections | 5,448 / 874 | 277 / 150 |
-| Add labeled scouting sections | 6,456 / 1,127 | 277 / 150 |
-| Add reviewed reprints and excerpts | 6,573 / 1,212 | 277 / 150 |
-| Add team-site previews and pregame features | 10,754 / 2,799 | 306 / 165 |
+| Full team PDFs | 3,088 / 321 | 215 / 140 |
+| Add team game notes and labeled notes sections | 5,491 / 884 | 277 / 150 |
+| Add labeled scouting sections | 6,502 / 1,141 | 277 / 150 |
+| Add reviewed reprints and excerpts | 6,619 / 1,226 | 277 / 150 |
+| Add team-site previews and pregame features | 10,813 / 2,825 | 306 / 165 |
 
-League and wire previews cover 7,833 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 13,873 historical games and all 435 current games. Independent previews cover 902 more historical games, bringing editorial coverage to 14,775. Separately labeled statistical comparisons add 68 games for a total of 14,843. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 8,068 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 14,079 historical games and all 435 current games. Independent previews cover 873 more historical games, bringing editorial coverage to 14,952. Separately labeled statistical comparisons add 44 games for a total of 14,996. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
-The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 8,926 historical games and all 435 current games through Dec 21. Each current report is dated within 15 minutes of the cutoff. In 414 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
+The historical total includes 14,921 of the 16,821 games on the published schedule and 75 of 80 additional April games in 2024–26. The NBA and ESPN schedules agree on both teams and tip times for all 80. Twelve of those games have a full team packet, including two with both teams’ packets. All 80 have a separate league injury report. The `schedule_scope` field distinguishes `release`, `season_end` and `current` games.
+
+The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 9,006 historical games and all 435 current games through Dec 21. Each current report is dated within 15 minutes of the cutoff. In 414 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 
 Cover review identified 19 historical links to packets for other games (11 Oklahoma City, six New York, two Milwaukee). The working index omits those links. Four affected games have paired reports in the published forecast file, all in TRAIN. The original data, generated reports and published scores remain frozen. These new counts measure available sources, independently of the 396 reports in the final experiment.
 

@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 import zlib
 
-from collect_pilot import Cache, ET, ROOT, iso, stamp, write_json
+from collect_pilot import Cache, ET, ROOT, iso, normalize_game, scoreboard_url, stamp, write_json
 from postgame_screen import postgame_flags
 
 CONFIG_PATH = ROOT / "config/notes_v2.json"
@@ -127,6 +127,60 @@ def load_history(config, directory=None):
             if {game["home_abbr"], game["away_abbr"]} <= teams:  # drops All-Star and exhibition teams
                 games[game["game_id"]] = game
     return sorted(games.values(), key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+
+
+def working_history(config, supplement, directory=None):
+    """Join only corroborated season-end games to the local collection calendar."""
+    history = load_history(config, directory)
+    base = Path(supplement) / "scoreboards"
+    if not base.is_dir():
+        return history
+    receipts = json.loads((base / "manifest.json").read_bytes())
+
+    def read(key, url):
+        meta = receipts[key]
+        raw = gzip.decompress((base / (key + ".json.gz")).read_bytes())
+        if (meta["url"] != url or meta["resolved_url"] != url
+                or hashlib.sha256(raw).hexdigest() != meta["sha256"]):
+            raise ValueError(f"Invalid schedule receipt for {key}")
+        return json.loads(raw), stamp(meta["retrieved_at_utc"])
+
+    last, seen = {}, set()
+    for game in history:
+        last[game["season"]] = max(last.get(game["season"], ""), game["game_date_et"])
+        seen.add(game["game_id"])
+    # Match the complete remaining regular-season slate to the NBA calendar.
+    expected = {}
+    for year in (key for key in receipts if len(key) == 4):
+        league, _ = read(year, f"https://data.nba.com/data/10s/v2015/json/mobile_teams/nba/{year}/league/00_full_schedule.json")
+        for month in league["lscd"]:
+            for row in month["mscd"]["g"]:
+                if row["gid"].startswith("002") and row["gdte"] > last[int(year)]:
+                    if row["gcode"] in expected:
+                        raise ValueError(f"Duplicate NBA fixture {row['gcode']}")
+                    expected[row["gcode"]] = stamp(f"{row['gdtutc']}T{row['utctm']}:00Z")
+    extra = []
+    for day in sorted(key for key in receipts if len(key) != 4):
+        date = datetime.strptime(day, "%Y-%m-%d")
+        url = scoreboard_url(date)
+        board, received = read(day, url)
+        teams = set(config["slugs"].values())
+        for event in board["events"]:
+            game = normalize_game(event, url)
+            if (not game or game["game_date_et"] != day or game["season"] != date.year - 1
+                    or game["game_id"] in seen or game["home_abbr"] == game["away_abbr"]
+                    or not {game["away_abbr"], game["home_abbr"]} <= teams):
+                raise ValueError(f"Invalid or overlapping season-end game on {day}")
+            code = date.strftime("%Y%m%d/") + game["away_abbr"] + game["home_abbr"]
+            tip = stamp(game["scheduled_start_utc"])
+            if expected.pop(code, None) != tip or received <= tip:
+                raise ValueError(f"Unconfirmed season-end fixture {code}")
+            teams.difference_update((game["away_abbr"], game["home_abbr"]))
+            seen.add(game["game_id"])
+            extra.append(dict(game, schedule_scope="season_end"))
+    if expected or not extra:
+        raise ValueError("Incomplete season-end schedule")
+    return sorted(history + extra, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
 
 
 # The ESPN schedules include the championship. Its result never enters the

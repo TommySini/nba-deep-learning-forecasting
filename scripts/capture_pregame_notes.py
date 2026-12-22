@@ -19,7 +19,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from collect_notes_v2 import CONFIG_PATH, header_checks
-from collect_pilot import ABBR, ET, ROOT, iso, normalize_game, stamp
+from collect_pilot import ABBR, ET, ROOT, iso, normalize_game, scoreboard_url, stamp
 
 DEST = ROOT / "data/supplements/prospective_notes"
 CLIPPERS_MEDIA_ROOT = "1omK7D6gMxgZR3UKKCIY9UoCfVz-rfPAz"
@@ -75,10 +75,6 @@ def slate_header_flags(front, game, team, before, config):
             reasons.append("masthead_date_mismatch")
         break
     return reasons
-
-
-def scoreboard_url(day):
-    return "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day.strftime("%Y%m%d")
 
 
 def fetch(url, *, pdf=False):

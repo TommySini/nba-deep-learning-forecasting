@@ -35,9 +35,11 @@ FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
 FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
 GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
 FUBO = "https://www.fubo.tv/news/"
+DENVER = "https://www.denverstiffs.com/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
-LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
+LEGACY_GAME = re.compile(
+    r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html(?:\?(?:ls=[\w%:-]+(?:&left=true)?)?)?")
 # Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
     "soaringdownsouth": "ATL", "hardwoodhoudini": "BOS", "swarmandsting": "CHA",
@@ -72,8 +74,9 @@ PROMO = re.compile(
 SIDES = ("away", "home")
 TIP_TIME = re.compile(
     r"(?:When|Tip[ -]?off|Game time)\s*:\s*(?:(?P<day>\w+, \d\d \w+ 20\d\d) at )?"
-    r"(?P<hour>\d{1,2})(?::(?P<minute>\d\d))?\s*(?(day)(?:pm)?|p\.?m\.?)\s*(?P<zone>[PCE][DS]?T)", re.I)
-TIP_ZONES = {"E": ET, "C": ZoneInfo("America/Chicago"), "P": ZoneInfo("America/Los_Angeles")}
+    r"(?P<hour>\d{1,2})(?::(?P<minute>\d\d))?\s*(?(day)(?:pm)?|(?P<half>[ap])\.?m\.?)\s*(?P<zone>[PMCE][DS]?T)", re.I)
+TIP_ZONES = {"E": ET, "C": ZoneInfo("America/Chicago"),
+             "M": ZoneInfo("America/Denver"), "P": ZoneInfo("America/Los_Angeles")}
 FORWARD = re.compile(
     r"\b(?:will|when|look(?:s|ing)? (?:to|for)|hosts?|visits?|try|set to|aims?|faces?|meets?|travels?|"
     r"takes? on|welcomes?|seeks?|heads? to|plays?|chases?|attempts?|clash|hopes?|against|can|battle|"
@@ -527,20 +530,20 @@ def local_story(raw, meta, fixtures, before=None):
         return story
 
 
-def statistical_story(raw, meta, fixtures, before):
-    """Use the static matchup tables, with the publisher's dated sitemap as revision evidence."""
+def wordpress_revision(raw, meta, site):
+    """Require agreement between the archived sitemap, canonical page and article metadata."""
     url = meta["url"]
     page = raw.decode()
-    if (not url.startswith(FUBO + "nba/") or meta["resolved_url"] != url
+    if (not url.startswith(site) or meta["resolved_url"] != url
             or f'<link rel="canonical" href="{url}"' not in page):
         return
     source = meta["sitemap"]
-    if (not re.fullmatch(re.escape(FUBO) + r"post-sitemap\d*\.xml", source["url"])
+    if (not re.fullmatch(re.escape(site) + r"post-sitemap\d*\.xml", source["url"])
             or source["resolved_url"] != source["url"] or not re.fullmatch("[0-9a-f]{64}", source["sha256"])):
-        raise ValueError("Invalid statistical preview sitemap")
+        raise ValueError("Invalid preview sitemap")
     xml = gzip.decompress((RAW / "sitemaps" / (source["sha256"] + ".gz")).read_bytes())
     if digest(xml) != source["sha256"]:
-        raise ValueError("Corrupt statistical preview sitemap")
+        raise ValueError("Corrupt preview sitemap")
     dates = re.findall(rf"<loc>{re.escape(url)}</loc>\s*<lastmod>([^<]+)</lastmod>", xml.decode())
     if len(dates) != 1:
         return
@@ -550,8 +553,8 @@ def statistical_story(raw, meta, fixtures, before):
              for node in json.loads(schema).get("@graph", []) if "@id" in node}
     item, web = graph.get(url + "#article"), graph.get(url)
     if (not item or not web or item["@type"] != "NewsArticle" or web["@type"] != "WebPage"
-            or "NBA" not in item["articleSection"] or item["mainEntityOfPage"]["@id"] != url
-            or item["publisher"]["@id"] != FUBO + "#organization" or web["url"] != url):
+            or item["mainEntityOfPage"]["@id"] != url
+            or item["publisher"]["@id"] != site + "#organization" or web["url"] != url):
         return
     published = stamp(item["datePublished"])
     received = min(stamp(m["retrieved_at_utc"]) for m in (source, meta))
@@ -565,6 +568,65 @@ def statistical_story(raw, meta, fixtures, before):
             continue
         if [stamp(t) for t in times] != [value]:
             return
+    return page, item, published, modified, received
+
+
+def denver_story(raw, meta, fixtures, before):
+    """Imported Denver Stiffs pages also carry the original editor's revision clock."""
+    revision = wordpress_revision(raw, meta, DENVER)
+    if not revision:
+        return
+    page, item, published, modified, received = revision
+    title = html.unescape(item["headline"])
+    sections = item.get("articleSection")
+    labeled = "Game Previews" in sections if sections else meta["url"].startswith(DENVER + "preview-")
+    if (not labeled or not item.get("author", {}).get("name")
+            or not re.search(r"\bpreview\b", title, re.I)):
+        return
+    body = page.partition('class="post-content">')[2].partition("<aside")[0]
+    edits = re.findall(r'<!--\s*ImportComments=(\{[^\n]+\})\s*-->', body)
+    if len(edits) != 1:
+        return
+    history = json.loads(edits[0])
+    updated = stamp(history["updatedAt"])
+    if not stamp(history["createdAt"]) == published <= updated <= received:
+        return
+    available = max(modified, updated)
+    body = re.sub(r"<(blockquote|iframe|script)\b.*?</\1>", "", body.partition("<!--")[0], flags=re.S)
+    lines = []
+    for p in re.findall(r"<p(?: [^>]*)?>(.*?)</p>", body, re.S):
+        line = " ".join(strip_html(p).split())
+        if line.startswith("Prediction:"):
+            break
+        if line.lower().startswith(("how to watch", "how to listen", "tv:", "radio:",
+                                    "this content is no longer", "this page may be missing")):
+            continue
+        if line and not PICKS.search(line):
+            lines.append(line)
+    who = [line for line in lines if line.startswith("Who:")]
+    text = "\n".join(lines)
+    if (len(who) != 1 or not any(line.startswith("Where:") for line in lines)
+            or len(SCOUTING.findall(text)) < 2):
+        return
+    games = [g for cutoff, g in fixtures.get(published.date(), ())
+             if "home_score" in g and available <= cutoff <= published + timedelta(hours=40)
+             and "DEN" in (g["away_abbr"], g["home_abbr"]) and team_mentions(g, title) == 2
+             and fixture_records(g, who[0], before) and printed_tip_matches(g, text)]
+    if len(games) != 1:
+        return
+    return games[0], dict(publisher="Denver Stiffs", evidence="publisher_revision", available_utc=available,
+                          published_utc=published, url=meta["url"], article_id=meta["url"], title=title, text=text)
+
+
+def statistical_story(raw, meta, fixtures, before):
+    """Use the static matchup tables, with the publisher's dated sitemap as revision evidence."""
+    revision = wordpress_revision(raw, meta, FUBO)
+    if not revision:
+        return
+    page, item, published, modified, _ = revision
+    url = meta["url"]
+    if not url.startswith(FUBO + "nba/") or "NBA" not in item["articleSection"]:
+        return
     body = page.partition('class="entry-content single-post__content">')[2].partition("</article>")[0]
     title = html.unescape(item["headline"])
     day = published.astimezone(ET).date()
@@ -641,7 +703,8 @@ def printed_tip_matches(game, lead):
         label = clock["zone"].upper()
         tip = stamp(game["scheduled_start_utc"]).astimezone(TIP_ZONES[label[0]])
         if (clock["day"] and clock["day"] != tip.strftime("%A, %d %B %Y")
-                or len(label) == 3 and label != tip.tzname() or tip.hour < 12
+                or len(label) == 3 and label != tip.tzname()
+                or (clock["half"] or "P").upper() != tip.strftime("%p")[0]
                 or int(clock["hour"]) != (tip.hour % 12 or 12) or int(clock["minute"] or 0) != tip.minute):
             return False
         found = True
@@ -809,6 +872,9 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith(FUBO):
             kind = "statistical"
             matches = [statistical_story(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(DENVER):
+            kind = "independent"
+            matches = [denver_story(raw, meta, fixtures, before)]
         elif LOCAL.fullmatch(meta["url"]):
             kind = "independent"
             matches = [local_story(raw, meta, fixtures, before)]
@@ -861,7 +927,8 @@ def preview_rows(games, config, syndicated=()):
                              home_abbr=game["home_abbr"], game_date_et=date.fromisoformat(game["game_date_et"]),
                              cutoff_utc=cutoff, preview_kind="wire", reviewed=False, evidence=item["evidence"], article_id=item["url"],
                              text=text, text_sha256=digest(text.encode()), **{k: item[k] for k in fields})
-    return [selected[g["game_id"]] for g in games if g["game_id"] in selected]
+    return [dict(selected[g["game_id"]], schedule_scope=g.get("schedule_scope", "release"))
+            for g in games if g["game_id"] in selected]
 
 
 def main():

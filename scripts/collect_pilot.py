@@ -91,6 +91,10 @@ class Cache:
         return body, meta
 
 
+def scoreboard_url(day):
+    return "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day.strftime("%Y%m%d")
+
+
 def normalize_game(event, source):
     if event.get("season", {}).get("type") != 2:
         return None
@@ -151,7 +155,7 @@ def collect_games(cache, config, *, failure_path=None):
         day = datetime.fromisoformat(f'{year}-{config["history_start_month_day"]}')
         end = datetime.fromisoformat(max(w["end"] for w in windows if w["season"] == year))
         while day <= end:
-            url = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day.strftime("%Y%m%d") + "&limit=100"
+            url = scoreboard_url(day) + "&limit=100"
             body, meta = cache.get(url, "scoreboards", ".json")
             if body is None:
                 failures.append(meta)
@@ -331,6 +335,7 @@ def injury_rows(games, config):
                     continue
                 text = match["text"]
                 found[gid] = dict(game_id=gid, season=game["season"], game_date_et=date.fromisoformat(day),
+                                  schedule_scope=game.get("schedule_scope", "release"),
                                   matchup=match["matchup"], teams_with_rows=match["teams_with_rows"],
                                   report_time_utc=stamp(edition), available_utc=stamp(match["available_utc"]),
                                   retrieved_at_utc=stamp(meta["retrieved_at_utc"]), cutoff_utc=cutoff, url=url,

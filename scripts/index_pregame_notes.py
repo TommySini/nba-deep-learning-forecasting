@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 from pypdf import PdfReader
 
 from capture_pregame_notes import DEST, slate_lock, verified_pdfs
-from collect_notes_v2 import CONFIG_PATH, DATA, cutoff_of, load_history, note_text, note_texts, read_rows
+from collect_notes_v2 import CONFIG_PATH, DATA, cutoff_of, note_text, note_texts, read_rows, working_history
 from collect_pilot import ROOT, stamp
 from collect_recent_articles import DIRECTORY, HISTORICAL, report_rank, season_games, wire_credit
 from nba_dataset import resolve_source_path, write_table
@@ -24,7 +24,8 @@ INDEX = DEST.parent / "pregame_notes.parquet"
 
 def schedule(config):
     """Keep a row for each side even if neither team has an eligible source."""
-    games = load_history(config) + season_games(DIRECTORY, include_scheduled=True)
+    games = working_history(config, HISTORICAL)
+    games.extend(dict(g, schedule_scope="current") for g in season_games(DIRECTORY, include_scheduled=True))
     return sorted(games, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
 
 
@@ -234,6 +235,7 @@ def indexed_rows(games, candidates, config):
             if (gid, team) in sides:
                 raise ValueError(f"Duplicate scheduled team {gid} {team}")
             sides[gid, team] = dict(season=game["season"], game_id=gid, game_date_et=date.fromisoformat(game["game_date_et"]),
+                                    schedule_scope=game.get("schedule_scope", "release"),
                                     side=side, publisher=team, opponent=game[other + "_abbr"], cutoff_utc=cutoff_of(game, config))
     found, packets = {}, defaultdict(list)
     for row in candidates:

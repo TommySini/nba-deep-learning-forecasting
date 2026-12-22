@@ -875,6 +875,46 @@ class NotesV2Tests(unittest.TestCase):
         current = front.replace("TUESDAY , DECEMBER 1", "FRIDAY , DECEMBER 4")
         self.assertNotIn("masthead_date_mismatch", prospective.slate_header_flags(current, g, "CLE", before, CONFIG))
 
+    def test_season_end_games_need_exact_league_schedule_and_final_scoreboards(self):
+        previous = game("espn:5", "2025-04-10T22:00Z", "BOS", "NYK")
+        row = dict(gid="0022401230", gdte="2025-04-11", gcode="20250411/PORPHI",
+                   gdtutc="2025-04-12", utctm="01:00")
+        event = {"id": "6", "season": {"type": 2, "year": 2025}, "status": {"type": {"completed": True}},
+                 "competitions": [{"date": "2025-04-12T01:00Z", "competitors": [
+                     {"homeAway": s, "score": pts, "team": {"abbreviation": name, "displayName": name}}
+                     for s, pts, name in (("home", "99", "PHI"), ("away", "104", "POR"))]}]}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, "load_history", return_value=[previous]):
+            base = Path(directory) / "scoreboards"
+            self.assertEqual(notes.working_history(CONFIG, directory), [previous])
+            base.mkdir()
+            manifest = {}
+            def save(key, url, data):
+                raw = json.dumps(data).encode()
+                (base / (key + ".json.gz")).write_bytes(gzip.compress(raw))
+                manifest[key] = dict(url=url, resolved_url=url, retrieved_at_utc="2026-01-01T00:00Z",
+                                     sha256=hashlib.sha256(raw).hexdigest())
+                (base / "manifest.json").write_text(json.dumps(manifest))
+            url = prospective.scoreboard_url(date(2025, 4, 11))
+            save("2024", "https://data.nba.com/data/10s/v2015/json/mobile_teams/nba/2024/league/00_full_schedule.json",
+                 {"lscd": [{"mscd": {"g": [row]}}]})
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                notes.working_history(CONFIG, directory)
+            save("2025-04-11", url, {"events": [event]})
+            games = notes.working_history(CONFIG, directory)
+            sides = pregame.indexed_rows(games, [], CONFIG)
+            self.assertEqual([s["schedule_scope"] for s in sides], ["release"] * 2 + ["season_end"] * 2)
+            self.assertFalse(any("home_score" in s or "away_score" in s for s in sides))
+            save("2025-04-11", url, {"events": [dict(event, id="5")]})
+            with self.assertRaisesRegex(ValueError, "overlapping"):
+                notes.working_history(CONFIG, directory)
+            event["competitions"][0]["date"] = "2025-04-12T01:30Z"
+            save("2025-04-11", url, {"events": [event]})
+            with self.assertRaisesRegex(ValueError, "Unconfirmed"):
+                notes.working_history(CONFIG, directory)
+            (base / "2024.json.gz").write_bytes(gzip.compress(b"{}"))
+            with self.assertRaisesRegex(ValueError, "receipt"):
+                notes.working_history(CONFIG, directory)
+
     def test_final_scoreboard_requires_completed_matching_games_and_keeps_labels_separate(self):
         day = date(2026, 11, 23)
         teams = [{"homeAway": side, "score": score, "team": {"abbreviation": team, "displayName": team}}
@@ -1029,6 +1069,34 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(before["second", "away"], (1, 0))
         self.assertEqual(before["second", "home"], (0, 1))
         self.assertEqual(notes.records_before(games)["second", "away"], (2, 0))
+
+    def test_imported_preview_checks_the_original_edit_time_and_mountain_clock(self):
+        matchup = dict(self.game, home_team="Denver Nuggets", home_abbr="DEN")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, matchup)]}
+        before = {("first", "away"): (20, 5), ("first", "home"): (18, 7)}
+        item = dict(headline="Preview: Celtics at Nuggets", articleSection=["Game Previews"],
+                    author={"name": "Reporter"})
+        meta = dict(url=previews.DENVER + "preview-celtics-at-nuggets/")
+        posted = "2024-12-17T14:00:00Z"
+        updated = "2024-12-17T15:00:00Z"
+        page = ('<div class="post-content"><p>Who: Boston Celtics (20-5) at Denver Nuggets (18-7)</p>'
+                '<p>When: 5:00 PM MST</p><p>Where: Denver</p><p>Rebounds and points per game</p>'
+                '<p>Prediction: skip</p><!-- ImportComments='
+                + json.dumps(dict(createdAt=posted, updatedAt=updated)) + ' --></div>')
+
+        def parse(html):
+            revision = (html, item, stamp(posted), stamp(posted), self.received)
+            with patch.object(previews, "wordpress_revision", return_value=revision):
+                return previews.denver_story(b"", meta, fixtures, before)
+
+        _, row = parse(page)
+        self.assertEqual(row["available_utc"], stamp(updated))
+        self.assertNotIn("Prediction", row["text"])
+        for a, b in [(posted, updated), (updated, "2024-12-17T23:01:00Z"), ("ImportComments", "other"),
+                     ("18-7", "18-8"), ("5:00", "6:00"), ("MST", "MDT"), ("PM", "AM")]:
+            self.assertIsNone(parse(page.replace(a, b)))
+        early = dict(matchup, scheduled_start_utc="2024-12-17T17:30:00Z")
+        self.assertTrue(previews.printed_tip_matches(early, "When: 10:30 AM MST"))
 
     def test_static_stats_require_matching_records_tip_and_sitemap_and_exclude_widgets(self):
         url = previews.FUBO + "nba/knicks-celtics/"
@@ -1497,6 +1565,12 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(fixture, self.game)
         self.assertEqual(row["text"], self.lead)
         self.assertEqual(row["available_utc"], stamp("2024-12-17T16:00Z"))
+        for suffix in ("?", "?ls=iref:nbahpt6c", "?ls=iref%3Anbahpt6b&left=true"):
+            _, tagged = parse(page, url=url + suffix, replay_url=meta["replay_url"] + suffix)
+            self.assertEqual((tagged["text"], tagged["url"]), (row["text"], url + suffix))
+        self.assertIsNone(parse(page, url=url + "?tab=recap"))
+        with self.assertRaises(ValueError):
+            parse(page, url=url + "?")
         self.assertIsNone(parse(page, replay_url=None))
         self.assertIsNone(parse(page.replace("December 17", "December 16")))
         self.assertIsNone(parse(page.replace("Celtics-Knicks", "Celtics-Bulls")))
