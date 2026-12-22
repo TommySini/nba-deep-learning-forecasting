@@ -1279,6 +1279,88 @@ class MatchupPreviewTests(unittest.TestCase):
                                   ("10-5", "10-6"), ("PG:", "SF:"), ("vs.", "at"), ("Notes", "Other")):
             self.assertIsNone(parse(body.replace(original, changed, 1)))
 
+    def scouting_passages(self, first, extra=""):
+        a = self.lead + " " + "Boston has scored more points in the paint in recent games. " * 11 + extra
+        b = "New York will need to limit turnovers and control the defensive glass. " * 11
+        a, b = a.strip(), b.strip()
+        review = dict(game_id="first", passages=[[first, 0, len(a)], [first + 1, 0, len(b)]],
+                      text_sha256=previews.digest((a + "\n" + b).encode()))
+        return f"<p>{a}</p><p>{b}</p>", review
+
+    def test_commercial_passages_require_a_matching_byline_tip_and_basketball_only_text(self):
+        url = previews.MADDUX + "celtics-knicks-42/"
+        listing = "<p>Boston Celtics at New York Knicks<br>Time: 7 PM ET, Dec 17, 2024</p>"
+        page = (f'<link rel="canonical" href="{url}"><body class="postid-42">'
+                f'<span class="byline"><a href="{previews.MADDUX}author/writer/">Writer</a></span>'
+                '<time class="entry-date published updated" datetime="2024-12-17T10:00:00-05:00">').encode()
+        feed = previews.MADDUX + "wp-json/wp/v2/posts?include=42&per_page=20&_embed=author"
+        post = dict(id=42, slug="celtics-knicks", link=url, title={"rendered": "Boston betting odds"},
+                    date="2024-12-17T10:00:00", date_gmt="2024-12-17T15:00:00", modified="2024-12-17T10:00:00",
+                    modified_gmt="2024-12-17T15:00:00", author=27, categories=[133], type="post", status="publish")
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            (Path(folder) / "bylines").mkdir()
+
+            def parse(header=listing, source=page, extra="", **changes):
+                body, review = self.scouting_passages(1, extra)
+                raw = json.dumps([dict(post, content=dict(rendered=header + body, protected=False))]).encode()
+                sha = previews.digest(source)
+                (Path(folder) / "bylines" / (sha + ".gz")).write_bytes(gzip.compress(source))
+                by = dict(url=url, resolved_url=url, sha256=sha, retrieved_at_utc=self.received.isoformat())
+                meta = dict(url=feed, resolved_url=feed, bylines={"42": by}, reviews={url: dict(review, **changes)},
+                            retrieved_at_utc=self.received.isoformat())
+                return next(previews.wordpress_articles(raw, meta, self.fixtures, notes.records_before([self.game])), None)
+
+            game, row = parse()
+            self.assertEqual(game, self.game)
+            self.assertNotIn("odds", row["title"])
+            self.assertIsNone(parse(source=page.replace(b"byline", b"footer")))
+            self.assertIsNone(parse(source=page.replace(b"10:00", b"10:01")))
+            self.assertIsNone(parse(listing.replace("7 PM", "8 PM")))
+            self.assertIsNone(parse(listing.replace("Dec 17", "Dec 18")))
+            self.assertIsNone(parse(game_id="second"))
+            self.assertIsNone(parse(text_sha256="0" * 64))
+            for extra in ("Check the spread.", "My pick is New York.", "Boston is +120.", "They are 6-2 ATS.",
+                          "I think it adds up to an easy Boston win.", "Take Boston and the over."):
+                self.assertIsNone(parse(extra=extra))
+
+    def test_market_headings_stop_the_extract_even_if_a_later_paragraph_has_no_odds(self):
+        lines = ["Menu", "Mail", "Title", "Story Lines", "The teams meet tonight."]
+        for label in ("Picks and Betting Predictions", "Betting Trends", "Who will win tonight?"):
+            self.assertEqual(previews.column_paragraphs(lines + [label, "Expect a close game."], 2013), lines)
+        page = [""] * 6 + ["Matchup", "Standings", "Market", "Comment", "Player Spotlight", "Stats"]
+        self.assertEqual(previews.column_paragraphs(page, 2018)[6:], ["Matchup", "Standings", "", "", "", "Stats"])
+
+    def test_doc_sports_checks_the_full_listing_and_latest_possible_revision(self):
+        url = previews.DOCS + "free-picks/nba/boston-new-york.html"
+        link = previews.DOCS + "sitemap-0002.xml"
+        body, review = self.scouting_passages(5)
+        listing = ("<p>Our betting odds</p><p>Location</p><p>Writer - 12/17/2024</p>"
+                   "<p>Date: Tuesday, December 17, 2024</p><p>Knicks (0-0) host Celtics (0-0).</p>")
+        schema = {"@type": "NewsArticle", "publisher": {"name": "Doc Sports"}, "mainEntityOfPage": url,
+                  "author": {"@type": "Person", "name": "Writer"}, "datePublished": "2024-12-17T11:00CST",
+                  "dateModified": "2024-12-17T16:59CST", "headline": "Boston Celtics vs New York Knicks Picks",
+                  "description": "Game starts at 7:00 PM ET."}
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)), \
+                patch.object(previews, "ROOT", Path(folder)):
+            def save(revision="16:59", header=listing, **changes):
+                xml = self.sitemap_receipt(url, link, f"2024-12-17T{revision}:12-06:00")
+                head = json.dumps(dict(schema, **changes))
+                raw = (f'<script type="application/ld+json">{head}</script>' + header + body).encode()
+                meta = dict(url=url, resolved_url=url, sha256=previews.digest(raw), review=review,
+                            retrieved_at_utc=self.received.isoformat(), sitemap=xml)
+                return raw, meta
+
+            previews.store(*save())
+            row, = previews.preview_rows([self.game], CONFIG)
+            self.assertEqual(row["preview_kind"], "commercial_excerpt")
+            self.assertTrue(row["reviewed"])
+            self.assertNotRegex(row["text"] + row["title"], r"Picks|betting")
+            self.assertEqual(row["available_utc"], stamp("2024-12-17T22:59:59Z"))
+            for raw, meta in (save("16:58"), save("17:00", dateModified="2024-12-17T17:00CST"),
+                              save(header=listing.replace("0-0", "1-0")), save(header=listing.replace("17,", "18,")),
+                              save(description="Starts at 7:30 PM ET."), save(headline="Boston Celtics vs Miami Heat")):
+                self.assertIsNone(previews.docsports_article(raw, meta, self.fixtures, notes.records_before([self.game])))
+
     def test_pacific_columns_bind_each_post_to_its_local_clock_author_and_matchup(self):
         game_day = date(2024, 12, 17)
         fixture = dict(self.game, home_abbr="LAL", home_team="Los Angeles Lakers")
@@ -1298,7 +1380,7 @@ class MatchupPreviewTests(unittest.TestCase):
 
         def parse(text=body, **changes):
             post = dict(item, content=dict(rendered=text, protected=False)) | changes
-            return list(previews.pacific_articles(json.dumps([post]).encode(), meta, fixtures, before))
+            return list(previews.wordpress_articles(json.dumps([post]).encode(), meta, fixtures, before))
 
         [(match, row)] = parse()
         self.assertEqual(match, fixture)

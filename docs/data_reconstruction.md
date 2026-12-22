@@ -103,7 +103,7 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 
 ### Matchup previews
 
-Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one source per matchup. Filter on `preview_kind` to distinguish league pages (`league`), news services and broadcasters (`wire`), independent local coverage (`independent`) and statistical comparisons (`statistical`). None contribute a team side.
+Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one source per matchup. For editorial previews, filter `preview_kind` to `league`, `wire` and `independent`. The two fallback categories are statistical comparisons (`statistical`) and basketball passages from betting publications (`commercial_excerpt`), in that order. None contribute a team side.
 
 For previews that print each team's record, compare with the standings before the game. Keep the NBA Cup championship on the schedule and [omit its result from subsequent standings](https://www.nba.com/news/nba-cup-101). The frozen release still uses its original record calculation.
 
@@ -142,6 +142,10 @@ For Heat Nation's signed Game News previews, verify both records in the opening,
 Check labeled Eastern, Central, Mountain and Pacific tip times in the opening against the schedule. Daily Thunder reuses titles, so verify that the article identifies the exact page and labels it as a preview. For Heartland Sports columns titled only with a game number and opponent, check the number against games already played and require a matching tip time and complete projected starting lineups for both teams. Exclude links to rolling packets.
 
 For Mavs Madness, save the individual Blogger entry. Check its post ID, byline, permalink, publication and update times, including agreement with the server's last modification time to the second. Match Dallas’s game number, both entering records, date and Central tip. Keep the two projected lineups and notes with the listing, excluding markets and other tables. These short entries count as statistical sources.
+
+Use commercial excerpts only as a last resort. The receipt pins the game, paragraph numbers, character ranges and selected text hash. Keep complete basketball sentences from at least two passages totaling at least 230 words. Exclude odds, recommendations and promotions. Exposure to the publisher’s market views remains possible. For research independent of market commentary, exclude this category. Use only `text` for analysis. The original URLs, unfiltered pages and byline evidence are for provenance.
+
+For Maddux Sports, check the WordPress post and signed page together. Match the local and UTC timestamps, both teams in order, game day and printed tip. For Doc Sports, match the signed byline, headline and game listing. Early editions can identify the game by weekday in the opening and a dated byline. Check the revision against the publisher’s saved sitemap. The page labels times as CST even when the sitemap observes daylight time. Use the end of the later possible minute for availability. In the comparison templates, check the entering records in the original lead, including lines omitted from the excerpt. Use a neutral matchup label in place of the promotional headline.
 
 Keep matchup analysis and omit embedded feeds, promotions, betting sections and reader polls. Require both teams in the title and lead. Check for a game-day reference in the title or body, or both teams’ exact pregame records.
 

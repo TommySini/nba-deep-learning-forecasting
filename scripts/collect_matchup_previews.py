@@ -2,7 +2,7 @@
 import argparse
 import base64
 from collections import Counter, defaultdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 import gzip
 import hashlib
 import html
@@ -48,9 +48,12 @@ IHEART = "https://sports.iheart.com/content/"
 DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
 MAVS_BLOG = "https://mavsmadness.blogspot.com/"
-PACIFIC_FEEDS = {
+DOCS = "https://www.docsports.com/"
+MADDUX = "https://www.madduxsports.com/blog/"
+WORDPRESS_FEEDS = {
     "https://www.forumblueandgold.com/wp-json/wp/v2/posts?": ("LAL", "Forum Blue & Gold"),
     "https://www.warriorsworld.net/wp-json/wp/v2/posts?": ("GSW", "Warriors World"),
+    MADDUX + "wp-json/wp/v2/posts?": (None, "Maddux Sports"),
 }
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
@@ -82,6 +85,15 @@ PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predict
                    r"cover(?:ing)? (?:the )?spread|"
                    r"favou?rites? by|favou?red by|point (?:favou?rites?|underdogs?)|against the spread|"
                    r"over[ /–—-]*under|gambling|draftkings|fanduel|vegas (?:line|says|has))\b", re.I)
+MARKET = re.compile(
+    r"\b(?:ats|spreads?|underdogs?|favou?rites?|favou?red|oddsmakers?|bookmakers?|handicapp?\w*|"
+    r"bettors?|wager\w*|pick|against the number|cash|laying|covers?|covered|covering|totals?|money[- ]?lines?|"
+    r"O/U|free plays?|consensus|ML|vig|props?|dogs?|backers?|gambl\w*|casinos?|payout|fading|sports ?books?|"
+    r"parlays?|units?|bovada|5dimes?|bodog|maddux|docsports|doc.s sports|vegas|premium|bankroll|affiliate|"
+    r"click|purchase|guarantee|straight up|(?:I|we) (?:like|prefer|favor|expect|pick|take|think|predict)|"
+    r"posted line|the (?:over|under)|lean(?:ing)? toward|play remains|easy \w+ win|take \w+ and the|"
+    r"(?:will|should|likely) (?:win this|prevail|beat|defeat|win by)|value on the|"
+    r"(?-i:OVER|UNDER|OU|WINNER|SU))\b|[+$]|(?<![\w-])-\d", re.I)
 PROMO = re.compile(
     r"^(?:[#@—–]|next:|related:|more:)|https?://|\.com\b|\s@\w|\d{4}; [^;]+, [A-Z]{2}, (?:USA|Canada);|"
     r"\b(?:more from|read more|mandatory credit|photo(?:graph)? (?:credit|by|courtesy)|getty|USA today sports|"
@@ -951,11 +963,169 @@ def heat_story(raw, meta, fixtures, before):
         return preview_entry(game, "Heat Nation", meta["url"], title, text, published, modified)
 
 
-def pacific_articles(raw, meta, fixtures, before):
+def analysis_paragraphs(markup):
+    return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
+
+
+def overall_records(text):
+    return re.findall(r"\b(?:(?<!road )(?<!home )record of|record stands at|record to|(?:with a |at a )?mark of|"
+                      r"to this game at|to this one at) (\d+-\d+)\b", text, re.I)
+
+
+def commercial_excerpt(game, paragraphs, review, before):
+    """Replay only reviewed, complete sentences. No market language or recommendations."""
+    if not review or review["game_id"] != game["game_id"]:
+        return
+    lines = []
+    previous = (-1, 0)
+    for i, start, stop in review["passages"]:
+        if not 0 <= i < len(paragraphs) or (i, start) < previous:
+            return
+        paragraph = paragraphs[i]
+        if not 0 <= start < stop <= len(paragraph):
+            return
+        if start and not re.search(r'[.!?][”"]?\s+$', paragraph[:start]):
+            return
+        line = paragraph[start:stop]
+        if (len(line.split()) < 17 or not re.search(r'[.!?][”"]?$', line) or "\ufffd" in line
+                or (stop < len(paragraph) and not paragraph[stop].isspace())
+                or any(pattern.search(line) for pattern in (PICKS, PROMO, MARKET))):
+            return
+        lines.append(line)
+        previous = (i, stop)
+    text = "\n".join(lines)
+    if (len(lines) < 2 or len(text.split()) < 230 or team_mentions(game, text) != 2
+            or not FORWARD.search(text) or digest(text.encode()) != review["text_sha256"]):
+        return
+    records = overall_records(text)
+    expected = ["%d-%d" % before[game["game_id"], side] for side in SIDES]
+    if records and not (records == expected or len(records) == 1 and records[0] in expected):
+        return
+    return text
+
+
+def column_paragraphs(paragraphs, season):
+    """Keep offsets in the original article while excluding picks and trend sections."""
+    if 2017 <= season <= 2019:
+        labels = {"Player Spotlight", "Useful Team Statistics", "Advanced Statistics"}
+        return [s if i in (6, 7) or (i and paragraphs[i - 1] in labels) else ""
+                for i, s in enumerate(paragraphs)]
+    for i, paragraph in enumerate(paragraphs[3:], 3):
+        if (re.search(r"^(?:ATS Trends|Injuries to Watch|Read more articles|[^\n]{1,60}Pick:|"
+                      r"Who will win|Free NBA Picks|Get \$)|\b(?:Betting Trends|Betting Predictions)\b",
+                      paragraph, re.I)
+                or season <= 2013 and len(paragraph.split()) < 18 and PICKS.search(paragraph)
+                and "story" not in paragraph.lower() and "updated odds" not in paragraph.lower()):
+            return paragraphs[:i]
+    return paragraphs
+
+
+def docsports_article(raw, meta, fixtures, before):
+    """Bind a signed column to its sitemap revision, fixture and reviewed basketball passages."""
+    url = meta["url"]
+    if not url.startswith(DOCS + "free-picks/nba/") or meta["resolved_url"] != url:
+        return
+    revision = sitemap_revision(meta, re.escape(DOCS) + r"sitemap-\d{4}\.xml")
+    page = raw.decode()
+    schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    items = [json.loads(node) for node in schemas if '"datePublished"' in node]
+    if not revision or len(items) != 1:
+        return
+    item = items[0]
+    if (item["@type"] != "NewsArticle" or item["mainEntityOfPage"] != url
+            or item["publisher"]["name"] != "Doc Sports"
+            or item["author"]["@type"] != "Person" or not item["author"]["name"]
+            or not all(re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\dCST", item[key])
+                       for key in ("datePublished", "dateModified"))):
+        return
+    pub, mod = (datetime.fromisoformat(item[k][:-3]) for k in ("datePublished", "dateModified"))
+    # Pages say CST year-round, while sitemap offsets observe daylight time.
+    # Resolve availability to the end of the later possible minute.
+    central = TIP_ZONES["C"]
+    published = pub.replace(tzinfo=central).astimezone(UTC)
+    available = mod.replace(tzinfo=timezone(timedelta(hours=-6))).astimezone(UTC) + timedelta(seconds=59)
+    byline = f'{item["author"]["name"]} - {pub.month}/{pub.day}/{pub.year}'
+    if (byline not in " ".join(strip_html(page).split()) or pub > mod
+            or revision.astimezone(central).replace(tzinfo=None, second=0, microsecond=0) != mod
+            or not published <= revision <= available <= stamp(meta["retrieved_at_utc"])):
+        return
+    paragraphs = analysis_paragraphs(page)
+    title = html.unescape(item["headline"])
+    matches = []
+    for cutoff, g in fixtures.get(published.date(), ()):
+        if ("home_score" not in g or available > cutoff or cutoff - published > timedelta(hours=55)
+                or team_mentions(g, title) != 2 or not title_date_matches(title, g["game_date_et"])):
+            continue
+        day = date.fromisoformat(g["game_date_et"])
+        pattern = rf"^(?:Date: )?{day:%A}, {day:%B} {day.day}(?:, {day.year})?(?!\d|, 20\d\d)"
+        listing = next((s for s in paragraphs[:7] if re.match(pattern, s)), None)
+        if not listing:
+            # Early columns start with the dated byline and go directly into prose.
+            lead = " ".join(paragraphs[3:7])
+            if (g["season"] > 2013 or not paragraphs[2].endswith(byline) or title not in paragraphs[2]
+                    or re.match(r"^\w+day, ", lead) or (day - pub.date()).days not in (0, 1)
+                    or not (re.search(rf"\b{day:%A}\b", lead)
+                            or day == pub.date() and re.search(r"\b(?:tonight|this evening)\b", lead, re.I))):
+                continue
+        elif ":" in listing.removeprefix("Date: "):
+            clock = re.search(r"\b(\d{1,2}:\d\d *[AP]M)\b", listing, re.I)
+            if not clock or not printed_tip_matches(g, "When: " + clock[1] + " ET"):
+                continue
+        tips = re.findall(r"\b(\d{1,2}(?::\d\d)? *[AP]M *[EC][DS]?T)\b", item["description"], re.I)
+        if any(not printed_tip_matches(g, "When: " + t) for t in tips):
+            continue
+        # Check the original lead even when its lines are omitted from the extract.
+        expected = ["%d-%d" % before[g["game_id"], side] for side in SIDES]
+        lead = " ".join(paragraphs[3:9])
+        if 2015 <= g["season"] <= 2019 and overall_records(lead)[:2] != expected:
+            continue
+        if g["season"] >= 2020 and re.findall(r"\((\d+-\d+)\)", lead)[:2] != expected[::-1]:
+            continue
+        matches.append(g)
+    if len(matches) == 1:
+        game = matches[0]
+        selected = column_paragraphs(paragraphs, game["season"])
+        text = commercial_excerpt(game, selected, meta.get("review"), before)
+        if text:
+            label = f'{game["away_team"]} at {game["home_team"]}'
+            return preview_entry(game, "Doc Sports", url, label, text, published, available)
+
+
+def maddux_article(item, page, fixtures, before, review, published, modified):
+    """Match the heading and tip inside the article to a same-day game."""
+    dates = re.findall(rb'<time class="(?:entry-date published(?: updated)?|updated)" datetime="([^"]+)"', page)
+    if (not dates or [stamp(d.decode()) for d in dates] != list(dict.fromkeys((published, modified)))
+            or not re.search(rb'class="byline".{0,160}href="https://www\.madduxsports\.com/blog/author/[^"]+">[^<]+</a>', page)
+            or 133 not in item["categories"]):
+        return
+    markup = item["content"]["rendered"]
+    lead = re.sub(r"<(figure|aside|script|iframe|blockquote)\b.*?</\1>", "", markup, flags=re.S)
+    fields = [s for part in re.split(r"<br\b[^>]*>|</(?:p|h[1-6])>", lead[:2300]) if (s := " ".join(strip_html(part).split()))]
+    if len(fields) < 2:
+        return
+    title, listing = fields[:2]
+    sides = re.split(r" (?:at|vs\.?) ", title, flags=re.I)
+    listing = listing.replace("Eastern", "ET").replace("Central", "CT")
+    tip = re.search(r"\b(\d{1,2}(?::\d\d)? *p\.?m\.? *[CMEP][DS]?T)\b", listing, re.I)
+    day = published.astimezone(ET).date().isoformat()
+    if len(sides) != 2 or not tip or PICKS.search(title) or MARKET.search(title) or not title_date_matches(listing, day):
+        return
+    games = [g for cutoff, g in fixtures.get(published.date(), ())
+             if "home_score" in g and modified <= cutoff and g["game_date_et"] == day
+             and mentions_opponent(g, g["home_abbr"], sides[0]) and mentions_opponent(g, g["away_abbr"], sides[1])
+             and printed_tip_matches(g, "When: " + tip[1])]
+    if len(games) == 1:
+        text = commercial_excerpt(games[0], analysis_paragraphs(markup), review, before)
+        if text:
+            return preview_entry(games[0], "Maddux Sports", item["link"], title, text, published, modified)
+
+
+def wordpress_articles(raw, meta, fixtures, before):
     """Replay selected public WordPress posts without adjacent stories or comments."""
-    feed = next(base for base in PACIFIC_FEEDS if meta["url"].startswith(base))
-    team, name = PACIFIC_FEEDS[feed]
+    feed = next(base for base in WORDPRESS_FEEDS if meta["url"].startswith(base))
+    team, name = WORDPRESS_FEEDS[feed]
     site = feed.partition("/wp-json/")[0]
+    zone = TIP_ZONES["P"] if team else timezone(timedelta(hours=-5))
     items = json.loads(raw)
     ids = sorted({str(x["id"]) for x in items}, key=int)
     params = dict(include=",".join(ids), per_page=20, _embed="author")
@@ -965,18 +1135,19 @@ def pacific_articles(raw, meta, fixtures, before):
     for item in items:
         title = html.unescape(item["title"]["rendered"])
         if (item["status"] != "publish" or item["type"] != "post" or item["content"]["protected"]
-                or not item["author"] or not re.search(r"\bpreview\b", title, re.I) or PICKS.search(title)):
+                or not item["author"] or (team and (not re.search(r"\bpreview\b", title, re.I) or PICKS.search(title)))):
             continue
         # Use the API's local and GMT pairs. The old Warriors page template
         # labels UTC wall times as local time in its social metadata.
         published, modified = (stamp(item[k + "_gmt"] + "Z") for k in ("date", "modified"))
-        if any(t.astimezone(TIP_ZONES["P"]).replace(tzinfo=None) != datetime.fromisoformat(item[k])
+        if any(t.astimezone(zone).replace(tzinfo=None) != datetime.fromisoformat(item[k])
                for t, k in ((published, "date"), (modified, "modified"))):
             continue
         day = published.astimezone(ET).date()
         path = f"{day:%Y/%m/%d}/" if team == "LAL" else ""
         url = item["link"]
-        if url != f'{site}/{path}{item["slug"]}/' or not published <= modified <= stamp(meta["retrieved_at_utc"]):
+        suffix = "" if team else f'-{item["id"]}'
+        if url != f'{site}/{path}{item["slug"]}{suffix}/' or not published <= modified <= stamp(meta["retrieved_at_utc"]):
             continue
         if team == "LAL":
             authors = item["_embedded"]["author"]
@@ -994,11 +1165,15 @@ def pacific_articles(raw, meta, fixtures, before):
                 raise ValueError("Invalid byline checksum")
             page = gzip.decompress((RAW / "bylines" / (checksum + ".gz")).read_bytes())
             if digest(page) != checksum:
-                raise ValueError("Corrupt Warriors World byline")
+                raise ValueError("Corrupt WordPress byline")
             if (f'<link rel="canonical" href="{url}"'.encode() not in page
-                    or not re.search(rb"\bpostid-" + str(item["id"]).encode() + rb"\b", page)
-                    or not re.search(rb'class="cb-author cb-byline-element">[^<]*<i [^>]*></i>\s*'
-                                     rb'<a href="https://www\.warriorsworld\.net/author/[^"]+">[^<]+</a>', page)):
+                    or not re.search(rb"\bpostid-" + str(item["id"]).encode() + rb"\b", page)):
+                continue
+            if not team:
+                yield maddux_article(item, page, fixtures, before, meta.get("reviews", {}).get(url), published, modified)
+                continue
+            if not re.search(rb'class="cb-author cb-byline-element">[^<]*<i [^>]*></i>\s*'
+                             rb'<a href="https://www\.warriorsworld\.net/author/[^"]+">[^<]+</a>', page):
                 continue
         games = [g for cutoff, g in fixtures.get(published.date(), ())
                  if modified <= cutoff and "home_score" in g and g["game_date_et"] == day.isoformat()
@@ -1453,9 +1628,12 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith(MAVS_BLOG):
             kind = "statistical"
             matches = [dallas_lineups(raw, meta, fixtures, before)]
-        elif meta["url"].startswith(tuple(PACIFIC_FEEDS)):
-            kind = "independent"
-            matches = pacific_articles(raw, meta, fixtures, before)
+        elif meta["url"].startswith(DOCS):
+            kind = "commercial_excerpt"
+            matches = [docsports_article(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(tuple(WORDPRESS_FEEDS)):
+            kind = "commercial_excerpt" if meta["url"].startswith(MADDUX) else "independent"
+            matches = wordpress_articles(raw, meta, fixtures, before)
         elif meta["url"].startswith((DENVER, HEAT)):
             kind = "independent"
             extract = heat_story if meta["url"].startswith(HEAT) else denver_story
@@ -1488,7 +1666,7 @@ def preview_rows(games, config, syndicated=()):
             if texts.setdefault(key, gid) != gid:
                 raise ValueError(f"Same story matched different games at {gid}")
             # Keep editorial coverage ahead of fallback statistical tables.
-            tier = {"independent": 1, "statistical": 2}.get(kind, 0)
+            tier = {"independent": 1, "statistical": 2, "commercial_excerpt": 3}.get(kind, 0)
             rank = (tier, received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
                     -row["available_utc"].timestamp(), received)
             if gid not in found or rank < found[gid][0]:
