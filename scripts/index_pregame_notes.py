@@ -209,13 +209,14 @@ def articles(*, syndicated=False):
         for row, credit in journal_articles(directory, syndicated=syndicated):
             archive = row.get("archive")
             available = max(stamp(row[k]) for k in ("published_utc", "modified_utc", "captured_utc") if row.get(k))
-            evidence = "archive_proven" if archive else "site_timestamped"
+            proven = archive and not archive.get("publisher_revision")
+            evidence = "archive_proven" if proven else "site_timestamped"
             received = stamp(row["retrieved_at_utc"])
             if not archive and available <= received <= stamp(row["cutoff_utc"]):
                 evidence, available = "pregame_capture", received
             result = source(row["game_id"], row["publisher"], row["kind"], directory.name, evidence, available,
                             row["url"], directory / row["path"], row["sha256"], row["text"],
-                            archive and archive["replay_url"], lines=row.get("lines"))
+                            archive and (archive.get("warc_url") or archive["replay_url"]), lines=row.get("lines"))
             if row.get("api_url") and row["kind"] != "reprinted_notes":
                 result["feed_url"] = row["api_url"]
             if credit:

@@ -1,6 +1,5 @@
 """Collect and replay league, wire and independent previews separately from team notes."""
 import argparse
-import base64
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta, timezone
 import gzip
@@ -18,8 +17,8 @@ import pyarrow.parquet as pq
 from capture_pregame_notes import DEST, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, CUP_FINALS, cutoff_of, league_page, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
-from collect_recent_articles import (RESULT, SCOUTING, SLUGS, archive_time, fixture_records, fixture_sentence,
-                                     mentions_opponent, reports_final, title_date_matches)
+from collect_recent_articles import (RESULT, SCOUTING, SLUGS, archive_time, crawl_time, fixture_records,
+                                     fixture_sentence, mentions_opponent, reports_final, title_date_matches)
 from collect_rich_stats import NBA_ABBR
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
@@ -40,6 +39,8 @@ FOX_MSN = re.compile(r"https?://(?:msn|www)\.foxsports\.com(?::80)?/nba/story/([
                      r"(?:\?[^#]*)?")
 GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
 NIGERIAN_VOICE = "https://www.thenigerianvoice.com/sports/"
+CHRON = "https://www.chron.com/sports/rockets/article/"
+SFGATE = "https://www.sfgate.com/warriors/article/"
 NBC = "https://www.nbcsports.com/nba/news/"
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
@@ -1107,6 +1108,94 @@ def reviewed_paragraphs(lines, review, title):
         return text
 
 
+def chronicle_story(raw, meta, fixtures, before):
+    """Verify the free Houston and Bay Area scouting columns and their game boxes."""
+    url, review = meta["url"], meta.get("review")
+    houston = url.startswith(CHRON)
+    publisher = "Chron" if houston else "SFGATE"
+    section = "Sports/Rockets" if houston else "Sports/Golden State Warriors"
+    sitemap = r"https://www\.chron\.com/sitemap/web-20\d\d-\d\d\.xml" if houston else (
+        r"https://www\.sfgate\.com/sitemap/\d+-\d+\.xml")
+    page = raw.decode()
+    if (not review or meta["resolved_url"] not in (url, url.lower()) or f'<link rel="canonical" href="{url}"' not in page
+            or not re.search(r"-\d+\.php$", url)):
+        return
+    entries = [json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
+                                                page, re.S)]
+    stories = [v for v in entries if isinstance(v, dict) and v.get("@type") == "NewsArticle"]
+    if len(stories) != 1:
+        return
+    item = stories[0]
+    author = item["author"]
+    if isinstance(author, list) and len(author) == 1:
+        author = author[0]
+    if (item["publisher"]["name"] != publisher or item["articleSection"] != section
+            or item["url"] != url or item["mainEntityOfPage"] != url or item["isAccessibleForFree"] is not True
+            or not isinstance(author, dict) or author.get("@type") != "Person" or not author.get("name")):
+        return
+    title = html.unescape(item["headline"])
+    published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+    if not published <= modified <= stamp(meta["retrieved_at_utc"]) or sitemap_revision(meta, sitemap) != modified:
+        return
+    for key, t in (("published_time", published), ("modified_time", modified)):
+        dates = re.findall(rf'property="article:{key}" content="([^"]+)"', page)
+        if len(dates) != 1 or stamp(dates[0]) != t:
+            return
+    page = page.partition("<article ")[2].partition("</article>")[0]
+    # Galleries can include the final score. Keep visible paragraphs only
+    # when they occur in order in the publisher's own article body.
+    story = "".join(html.unescape(item["articleBody"]).split())
+    lines = []
+    for _, paragraph in re.findall(r"<(p|li)\b[^>]*>(.*?)</\1>", page, re.S):
+        line = " ".join(html.unescape(strip_html(paragraph)).split())
+        if len(line) < 4:
+            continue
+        _, found, rest = story.partition("".join(line.split()))
+        if found:
+            lines.append(line)
+            story = rest
+    text = reviewed_paragraphs(lines, review, title)
+    if not text or re.search(r"(?i)newsletter|betting line|TV/radio|on air:|staff writer|@sfchronicle|podcast", text):
+        return
+    # The papers print Central and Pacific time respectively, including away games.
+    team, zone = ("HOU", "C") if houston else ("GSW", "P")
+    clocks = re.findall(r"(?m)^(?:When/where|When|Time) *: (\d\d?(?::\d\d)? p\.m\.)(?: (\w+))?", text)
+    if len(clocks) != 1:
+        return
+    clock, weekday = clocks[0]
+    if houston:
+        if not re.fullmatch(r"(?:Scouting report|Preview): Rockets (?:at|vs\.) .+", title):
+            return
+        listing = title
+    else:
+        box = re.findall(r"^(?:Who|Records): (.+)$", text, re.M)
+        if len(box) != 1:
+            return
+        listing = box[0]
+    found = [g for cutoff, g in fixtures.get(published.date(), ())
+             if g["game_id"] == review["game_id"] and "home_score" in g
+             and team in (g["home_abbr"], g["away_abbr"]) and modified <= cutoff <= published + timedelta(hours=40)
+             and team_mentions(g, listing) == 2 and team_mentions(g, text) == 2]
+    if len(found) != 1:
+        return
+    game = found[0]
+    tip = stamp(game["scheduled_start_utc"]).astimezone(TIP_ZONES[zone])
+    if weekday and weekday not in (tip.strftime("%A"), zone + "T"):
+        return
+    if not printed_tip_matches(game, f"When: {clock} {zone}T"):
+        return
+    if houston:
+        if ("Toyota Center" in text[:180]) != (game["home_abbr"] == "HOU"):
+            return
+        records = re.findall(r"(?m)^So far *: (.+)$", text)
+        if records and (len(records) != 1 or not fixture_records(
+                game, re.sub(r"(\d{1,2}-\d{1,2})", r"(\1)", records[0]), before)):
+            return
+    elif not fixture_records(game, listing, before):
+        return
+    return preview_entry(game, publisher, url, title, text, published, modified)
+
+
 def brooklyn_story(raw, meta, fixtures, before):
     """Use The Brooklyn Game's signed matchup analysis without embedded tables or contests."""
     url, review = meta["url"], meta.get("review")
@@ -1822,7 +1911,6 @@ def published_story(fixtures, received, published, modified, publisher, url, art
 def preview_receipt(raw, meta):
     """Bind a preview to its original bytes and capture time."""
     if "warc_url" in meta:
-        available = stamp(meta["warc_date"])
         truncated = meta["warc_truncated"]
         if truncated:
             # Some MSN crawls stop in the comments. Later FOX crawls
@@ -1834,12 +1922,7 @@ def preview_receipt(raw, meta):
                    and re.search(rb"</body>\s*</html>\s*$", raw))
             if truncated != "length" or not (msn or fox):
                 raise ValueError("Incomplete archived preview")
-        if (available != utc(meta["timestamp"]) or not meta["filename"].startswith("crawl-data/")
-                or meta["warc_url"] != "https://data.commoncrawl.org/" + meta["filename"]
-                or meta["warc_offset"] != int(meta["offset"]) or meta["warc_length"] != int(meta["length"])
-                or base64.b32encode(hashlib.sha1(raw).digest()).decode() != meta["digest"]):
-            raise ValueError("Invalid Common Crawl preview receipt")
-        return available, "common_crawl"
+        return crawl_time(raw, meta), "common_crawl"
     if meta.get("replay_url"):
         return archive_time(meta["url"], raw, meta), "archive"
     return stamp(meta["retrieved_at_utc"]), "captured"
@@ -2054,8 +2137,9 @@ def msn_preview(page, url, filename, captured, evidence, fixtures, before):
 
 def fox_revision_times(page, canonical, title, day):
     """Verify the visible FOX byline against the original and revised timestamps."""
-    credit = f'filename="{canonical}" story-title="{title}" source=" ap"'
-    if (credit not in page or f'publish-date="{day:%B} {day.day}, {day.year}"' not in page
+    credit = f'filename="{canonical}" story-title="{title}" source='
+    if (not any(credit + value in page for value in ('" ap"', '"ap"'))
+            or f'publish-date="{day:%B} {day.day}, {day.year}"' not in page
             or f'<time datetime="{day}" pubdate>' not in page):
         return
     times = re.findall(r'<time class="byline-timestamp" itemprop="dateModified"([^>]*)>(.*?)</time>', page, re.S)
@@ -2119,7 +2203,7 @@ def fox_ap_revision(page, canonical, match, fixtures, before, captured, evidence
         dates = re.findall(r'"publish_date":\s*"([^"]+)"', page)
         revised = re.findall(r'<div class="story-timestamp">\s*Updated ([^<]+?)\s*</div>', page)
         path = f"/content/fsdigital/fscom/nba/story/{day:%Y/%m/%d}/{match[1]}-preview.html"
-        if (dates != [day.strftime("%m/%d/%Y")] or len(revised) != 1 or f"data-href='{path}'" not in page
+        if (len(revised) != 1 or f"data-href='{path}'" not in page
                 or '<h3 class="only_source">AP</h3>' not in page or '"source": "AP"' not in page
                 or page.count(f"<p>{revised[0]} </p>") != 2):
             return
@@ -2130,6 +2214,11 @@ def fox_ap_revision(page, canonical, match, fixtures, before, captured, evidence
         if not revised[0].endswith(" ET") or when.date() != day:
             return
         updated = when.replace(tzinfo=ET, fold=1, second=59, microsecond=999999).astimezone(UTC)
+        # The analytics date uses the Pacific calendar on some
+        # overnight posts. The story path and all three Eastern times must agree.
+        pacific = updated.astimezone(ZoneInfo("America/Los_Angeles"))
+        if dates not in ([day.strftime("%m/%d/%Y")], [pacific.strftime("%m/%d/%Y")]):
+            return
         published = None
         body, end, _ = page.partition('class="story-timestamp">')[2].partition('<div class="story-share-bar-top">')
         if not re.search(r"</p>\s*</p>\s*(?:</body>\s*)?</div>\s*$", body):
@@ -2340,7 +2429,7 @@ def availability_report(row):
 def preview_rows(games, config, syndicated=()):
     columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
                HEAVY: heavy_story, ON_SI: on_si_story, ESSENTIALLY: essentially_story, BROOKLYN: brooklyn_story,
-               NBC: nbc_story}
+               NBC: nbc_story, CHRON: chronicle_story, SFGATE: chronicle_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)
     for g in games:

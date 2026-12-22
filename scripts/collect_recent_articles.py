@@ -89,6 +89,7 @@ def wire_credit(row):
     author = row.get("byline")
     text = " ".join(row["text"].split())
     if ((author or "").lower() == "field level media"
+            or "by STATS/Field Level Media" in text
             or "by Field Level Media" in text[:200] or text.endswith("Field Level Media")):
         return "Field Level Media"
     if "Data Skrive" in text[-80:]:
@@ -555,7 +556,7 @@ def section_names_opponent(game, team, kind, body):
     return body.upper().startswith("SERIES NOTES") and mentions_opponent(game, team, body[:240])
 
 
-def legacy_article(markup, url, captured):
+def legacy_article(markup, url, captured, *, revision=False):
     """Read only the story field or the dated preview tab of an archived team page."""
     title, = re.findall(r"<title\b[^>]*>(.*?)</title>", markup, re.I | re.S)
     path = urlsplit(url).path.rstrip("/")
@@ -600,7 +601,7 @@ def legacy_article(markup, url, captured):
         else:
             posted, = re.findall(r'__post-date">Posted:\s*([A-Za-z]+ \d{1,2}, 20\d\d)<', markup)
         posted_day = datetime.strptime(posted.replace(".", ""), "%b %d, %Y").date()
-        if not 0 <= (captured.date() - posted_day).days <= 7:
+        if not revision and not 0 <= (captured.date() - posted_day).days <= 7:
             raise ValueError("Stale article in archive")
     metadata = {}
     for script in re.findall(r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', markup, re.I | re.S):
@@ -609,6 +610,25 @@ def legacy_article(markup, url, captured):
             if metadata:
                 raise ValueError("Ambiguous story metadata")
             metadata = item
+    author = {}
+    if revision:
+        publisher = "NBA.com/" + path.split("/")[1]
+        zone = ZoneInfo("America/Los_Angeles") if path.startswith("/lakers/") else ET
+        clocks = [metadata.get(key, "") for key in ("dateCreated", "datePublished", "dateModified")]
+        if (metadata.get("@type") != "NewsArticle" or not metadata.get("author")
+                or (metadata.get("publisher") or {}).get("name") != publisher
+                or metadata.get("url") != url or metadata.get("mainEntityOfPage") != url
+                or html.unescape(metadata.get("headline", "")).strip() != html.unescape(title.rsplit(" | ", 1)[0]).strip()
+                or not all(t and re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ", t) for t in clocks)
+                or not clocks[0] == clocks[1] <= clocks[2]
+                or stamp(clocks[1]).astimezone(zone).date() != posted_day):
+            raise ValueError("Inconsistent archived publisher revision")
+        # The byline script names the wire even when the CMS lists a posting editor.
+        credit = re.search(r'addByline\((?:[^()\n]*?,\s*)?"(STATS LLC|FIELD LEVEL MEDIA)"', markup, re.I)
+        if credit:
+            author["name"] = credit[1].upper()
+        markup = re.sub(r"<!--.*?-->|<blockquote\b[^>]*class=\"(?:instagram-media|twitter-tweet)\".*?</blockquote>",
+                        "", markup, flags=re.S | re.I)
     markup = re.sub(r"<(?:script|style)\b[^>]*/\s*>", " ", markup, flags=re.I)
     markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", markup, flags=re.I | re.S)
     if cavs:
@@ -625,15 +645,41 @@ def legacy_article(markup, url, captured):
                 break
         else:
             raise ValueError("Incomplete archived article")
+    if revision:
+        if path.startswith("/cavaliers/preview/"):
+            body = re.split(r"(?m)^\s*Where to Catch the Action", body, maxsplit=1)[0]
+            body = re.sub(r"(?ms)^\s*(?:Cavs|Cavaliers) [^\n]+\n\s*From where to catch.*?Game Notes:\s*\n[^\n]*", "", body)
+        if path.startswith("/grizzlies/"):
+            body = re.split(r"(?m)^\s*Grizzlies E-News\s*$", body, maxsplit=1)[0]
+        if path.startswith("/clippers/"):
+            body = re.sub(r"^\s*\d+:\d{2}pm PT\s*\|\s*Fox Sports Prime Ticket\s*\|\s*AM 570 LA Sports\s*", "", body)
+        body = "\n".join(line.strip() for line in body.splitlines() if line.strip() and not re.match(
+            r"(?:Watch:|Listen:|Broadcast info:|For the Grizzlies complete game notes,)", line.strip(), re.I)
+                          and not (path.startswith("/timberwolves/") and line.strip().lower() == "tickets"))
     paragraphs = [s.strip() for s in body.splitlines() if s.strip()] if tab else [body]
-    return dict(title=title.rsplit(" | ", 1)[0], permalink=url, status="publish", type="article",
+    return dict(author=author, title=title.rsplit(" | ", 1)[0], permalink=url, status="publish", type="article",
                 date=metadata.get("datePublished"), modified=metadata.get("dateModified"),
                 posted_day=posted_day.isoformat() if posted_day else None,
                 contentExpanded=[dict(type="paragraph", text=s) for s in paragraphs])
 
 
+def crawl_time(raw, meta):
+    """Check Common Crawl capture time, byte range and CDX payload digest."""
+    available = stamp(meta["warc_date"])
+    if (available != utc(meta["timestamp"]) or not meta["filename"].startswith("crawl-data/")
+            or meta["warc_url"] != "https://data.commoncrawl.org/" + meta["filename"]
+            or meta["warc_offset"] != int(meta["offset"]) or meta["warc_length"] != int(meta["length"])
+            or base64.b32encode(hashlib.sha1(raw).digest()).decode() != meta["digest"]):
+        raise ValueError("Invalid Common Crawl receipt")
+    return available
+
+
 def archive_time(url, raw, archive):
     """Bind an archived revision to both the original URL and the CDX payload digest."""
+    if archive.get("warc_url"):
+        if archive["url"] != url or archive["warc_truncated"] or archive.get("replay_url"):
+            raise ValueError("Wrong or incomplete Common Crawl article")
+        return crawl_time(raw, archive)
     replay = REPLAY.fullmatch(archive["replay_url"])
     captured = parsedate_to_datetime(archive["memento_datetime"])
     if (not replay or replay[2] != url or utc(replay[1]) != captured
@@ -901,12 +947,15 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     captured = archive_time(url, raw, archive) if archive else None
     markup = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode()
     legacy = captured and "__NEXT_DATA__" not in markup
+    revision = archive and archive.get("publisher_revision")
+    if revision and (not legacy or not retrieved or captured > stamp(retrieved)):
+        return None
     if api_url:
         item = feed_item(team, url, api_url, markup)
         if archive or not item:
             return None
     else:
-        item = legacy_article(markup, url, captured) if legacy else article_state(markup)
+        item = legacy_article(markup, url, captured, revision=revision) if legacy else article_state(markup)
     title = html.unescape(item["title"]).strip()
     site = SITE.get(team, SLUGS[team])
     target = urlsplit(url)
@@ -925,6 +974,10 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     times = [t for t in (published, modified, captured) if t]
     if any(t.tzinfo is None for t in times) or captured and max(times) > captured:
         return None
+    # A later archive can preserve a dated edition from before the site migration.
+    # Only the verified publication and edit clocks attest to its availability.
+    if revision:
+        times = [published, modified]
     reference = published or captured
     tags = (item.get("taxonomy") or {}).get("games") or {}
     opening = blocks_text([b for b in story_blocks(item) if b["type"] != "table"])
@@ -934,7 +987,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         return None
     cutoff = stamp(game["scheduled_start_utc"]) - timedelta(minutes=cutoff_minutes)
     day = game["game_date_et"]
-    if max(times) > cutoff or not title_date_matches(title, day):
+    if max(times) > cutoff or (revision and captured <= cutoff) or not title_date_matches(title, day):
         return None
     if team == "IND" and re.search(r"/preview-[^/]+-\d{6}/?$", target.path) and not dated_path(target.path, day):
         return None
@@ -942,10 +995,21 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     # yet to play at both identical timestamps. Require independent
     # evidence for an unchanged timestamp spanning another fixture.
     observed = retrieved and max(times) <= stamp(retrieved) <= cutoff
-    if not captured and not observed and published == modified:
+    if (not captured or revision) and not observed and published == modified:
         fixtures = games.get((team, reference.astimezone(UTC).date()), []) if isinstance(games, dict) else games
         if any(team in (g["away_abbr"], g["home_abbr"]) and g["game_id"] != game["game_id"]
                and reference < stamp(g["scheduled_start_utc"]) <= cutoff for g in fixtures):
+            return None
+    key_notes = revision and team == "MEM" and title.lower().startswith("bear necessities: key notes")
+    if revision:
+        same = reference.astimezone(ET).date().isoformat() == day
+        cavs = (team == "CLE" and re.fullmatch(r"/cavaliers/preview/\d{6}", target.path)
+                and dated_path(target.path, day) and title.endswith(" Game Preview"))
+        if (not mentions_opponent(game, team, opening) or not (PREVIEW.search(title) or key_notes)
+                or not (cavs or fixture_records(game, opening, before)
+                        or mentions_opponent(game, team, title) and (
+                            dated_path(target.path, day) or dated_header(opening, day)
+                            or fixture_sentence(game, team, opening[:600], same)))):
             return None
     if legacy and not published and not dated_path(target.path, day):
         if not (item["posted_day"] == day and mentions_opponent(game, team, title)
@@ -954,12 +1018,17 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     if legacy and re.search(r"(?:^|[-/])\d{6}/?$", target.path):
         # Use the series' convention, never whichever interpretation happens to match.
         month_first = (team == "CHI" and (BULLS_COLUMN.search(title)
-                                           or target.path.startswith("/bulls/gameday/keys-game-"))
+                                           or target.path.startswith(("/bulls/gameday/keys-game-", "/bulls/news/keys-game-")))
                        or team == "TOR" and target.path.startswith("/raptors/gameday-"))
         date_format = "%m%d%y" if month_first else "%y%m%d"
         if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
             return None
     kind, body = article_body(team, item)
+    if revision and team == "MIN":
+        # One home preview prints the right date, start and weekday twice
+        # but gives a different weekday in a series-history paragraph.
+        weekday = datetime.fromisoformat(day).strftime("%A")
+        body = re.sub(rf"(?m)^(?!{weekday} )\w+day will be the final meeting between [^\n]*\n", "", body)
     if team == "POR" and kind == "notes_section":
         # Omit the series table when its splits contradict its overall record.
         record = re.search(r"Overall:\s*(\d+)-(\d+)\s*Home:\s*(\d+)-(\d+)\s*\|\s*Away:\s*(\d+)-(\d+)", body)
@@ -1095,8 +1164,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                          and mentions_opponent(game, team, opening) and SCOUTING.search(body))
     spurs_wire = (team == "SAS" and same_day and named and in_lead and detailed
                   and kind == "matchup_preview" and SPURS_WIRE.fullmatch(title))
-    preview = PREVIEW.search(title) or column or shootaround or dated_shootaround or thunder or confirmed or spurs_wire or (
-        named and (section or labeled and printed)) or (
+    preview = PREVIEW.search(title) or key_notes or column or shootaround or dated_shootaround or thunder or (
+        confirmed or spurs_wire) or (named and (section or labeled and printed)) or (
         item.get("category") in ("Game Preview", "WU Game Preview")) or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))
     # Evaluate an unlabeled story using the complete article even if only a
@@ -1125,7 +1194,9 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     if api_url:
         row.update(api_url=api_url, path=f"articles/{digest}.json.gz")
     if archive:
-        row.update(archive=archive, captured_utc=iso(captured))
+        row["archive"] = archive
+        if not revision:
+            row["captured_utc"] = iso(captured)
     if basis:
         row["match_basis"] = basis
     if reviewed_lines is not None:
