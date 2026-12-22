@@ -397,7 +397,9 @@ class SpecialistTest(unittest.TestCase):
             research.specialist_reports(dict(self.packet, game_date="2022-12-11"), self.ask)
         with self.assertRaises(ValueError):
             research.specialist_reports(dict(self.packet, evidence={"H1": "moneyline", "A1": "safe"}), self.ask)
-        for bad in ("", "The final score was 98–97", "Check the moneyline"):
+        figure = "Put 13 turnovers per hundred on the betting slip. Away is betting on a switch."
+        self.assertEqual(research.pregame_prose(figure), figure)
+        for bad in ("", "The final score was 98–97", "Check the moneyline", "Betting line", "Odds of +125"):
             with self.assertRaises(ValueError):
                 research.specialist_reports(self.packet, lambda *_: bad)
         self.packet["source"]["home"] = [self.packet["tipoff"]]
