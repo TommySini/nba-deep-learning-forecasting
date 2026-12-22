@@ -35,17 +35,27 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 ## Reading the local pilot
 
-Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Compare forecasts within each panel. Choose the statistics model, the blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
+Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
 
 ```sh
 .venv/bin/python scripts/experiment_dashboard.py --pilot results/local_forecasting.json runs/experiments/dashboard.html
 ```
 
-**Which split to trust.** Keep the chronological comparison. As a check, train on all earlier seasons and score one season at a time from 2018–19 through 2023–24. On these 7,025 games the net-rating blend with observed injury counts scores 0.21960 versus 0.22235 for the published statistics model. Scoring the same games with three whole-season shuffles changes the blend by at most 0.00050. Training history length changes too. Refit every learned stage, including the writer, before interpreting shuffled report scores. For a new model, freeze the recipe and timestamp forecasts for future games. The published holdout stays separate.
+**Which split to trust.** Keep the chronological comparison. As a check, train on earlier seasons and score one season at a time from 2018–19 through 2023–24. Use whole-season shuffles to check sensitivity to training membership. Refit every learned stage, including the writer, before interpreting shuffled report scores. For a new model, freeze the recipe and timestamp forecasts for future games. The published holdout stays separate.
 
-**Which baseline to scale.** On 1,794 DEV games, the statistics model with net rating, rest and injury counts scores 0.21212 versus 0.21636 for the original. Counting absences by prior player impact brings it to 0.21155. On 1,789 games with prices the latter scores 0.21159 versus 0.20142 for the moneyline. The impact measure uses earlier box scores and incomplete name links. Keep it as a challenger until the links are validated.
+**Which baseline to scale.** Use the previous season's rating, updated with current net rating, rest and pregame injury counts. The table reports game-weighted Brier on three overlapping groups. Each shuffle uses six folds and covers the same 14,404 games.
 
-The three shuffled evaluations cover the same 14,404 games. The blend with counts scores 0.21485, 0.21485 and 0.21510 versus 0.21654, 0.21652 and 0.21699 for published stats. Adding reasons for absences plus probable and available status counts improves chronological DEV by 0.00065, but misses the shuffle criterion. Keep the three status counts.
+| Model | DEV, 1,794 games | Rolling, 7,025 games | Shuffles, seeds 230, 231, 232 |
+| --- | ---: | ---: | --- |
+| Published statistics network | 0.21636 | 0.22235 | 0.21654, 0.21652, 0.21699 |
+| Net rating blend + counts | 0.21212 | 0.21960 | 0.21485, 0.21485, 0.21510 |
+| Blend + prior season | 0.21032 | 0.21816 | 0.21314, 0.21314, 0.21337 |
+
+Starting the prior at half the previous rating improved DEV by 0.00121. Using the full previous rating on the margin half of the blend improved it by 0.00180 (95% interval 0.00024 to 0.00336). That choice also minimized rolling TRAIN Brier among fractions 0, 0.25, 0.5, 0.75 and 1. All variants were explored on DEV. In 865 rolling games where both teams had played fewer than ten times, the improvement was 0.00567. The 2020–21 season went the other way. The benefit on DEV survived excluding each team in turn.
+
+On 1,789 quoted DEV games the prior-season blend scores 0.21042 versus 0.20142 for the moneyline. Removing market smoothing from the training targets gives 0.21052. Weighting absences by prior player impact brings the smoothed model to 0.20969, with an uncertain advantage over counts alone. Keep that variant as a challenger until name links to earlier box scores are validated.
+
+Before adding last season's rating, including reasons for absences and probable and available status counts improved chronological DEV by 0.00065, but missed the shuffle criterion. Adding full-name mentions in previews failed to improve the player-impact model. Keep the three status counts.
 
 **How the team mix changes the answer.** Cleveland appears in 22 of the original 68 DEV report games. A correction using only home and away identities on top of stats scores 0.1537 there, versus 0.1572 with reports and 0.1628 for stats. On the other 1,726 games the identity correction makes stats worse (0.2213 versus 0.2185). The report change on 68 games is −0.00567 with a 95% interval of −0.01177 to +0.00139. This selected sample cannot support a league-wide claim.
 

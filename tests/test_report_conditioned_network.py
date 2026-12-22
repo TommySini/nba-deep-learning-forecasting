@@ -158,6 +158,11 @@ class AvailabilityTest(unittest.TestCase):
         html = pilot_panel(panel)
         self.assertIn('<option value="market_delta">Cutoff moneyline</option>', html)
         self.assertIn('<span data-ref="market_delta" hidden>+0.01000', html)
+        panel["models"]["Blend + prior season"] = {"DEV with reports": .21, "market_delta": change,
+                                                  "paired_delta": {**change, "delta": 0}}
+        panel["models"]["Published stats"]["previous_delta"] = {**change, "delta": 0}
+        panel["models"]["Cutoff moneyline"]["previous_delta"] = {**change, "delta": -.01}
+        self.assertIn('<option value="previous_delta">Blend + prior season</option>', pilot_panel(panel))
         change["n"] = 1
         with self.assertRaisesRegex(ValueError, "different DEV games"):
             pilot_panel(panel)

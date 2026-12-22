@@ -51,7 +51,7 @@ def pilot_panel(panel, expanded=False):
     columns = "".join(f"<th>{group} ({counts[group]:,})</th>" for group in GROUPS)
     models = panel["models"]
     references = {"paired_delta": "Published stats", "blend_delta": "Net rating blend + counts",
-                  "market_delta": "Cutoff moneyline"}
+                  "previous_delta": "Blend + prior season", "market_delta": "Cutoff moneyline"}
     references = {key: label for key, label in references.items() if any(key in row for row in models.values())}
     options = []
     for key, label in references.items():
