@@ -971,7 +971,9 @@ class MatchupPreviewTests(unittest.TestCase):
         <blockquote><p id="inline-text-3">A recent embedded quote from a different game.</p></blockquote>
         <p id="inline-text-4">Follow us on social media to get the latest news.</p>
         <p id="inline-text-5">These are the latest odds for the game.</p>
-        </div></article><p id="inline-text-6">The Knicks won the game by ten points.</p>'''.encode()
+        <p id="inline-text-6">December 1, 2023; Boston, MA, USA; Players warm up before tipoff.</p>
+        <p id="inline-text-7">Vegas has the Knicks as four point favorites here.</p>
+        </div></article><p id="inline-text-8">The Knicks won the game by ten points.</p>'''.encode()
         meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), sha256=previews.digest(raw))
         return raw, meta
 
@@ -986,6 +988,18 @@ class MatchupPreviewTests(unittest.TestCase):
                         {"headline": "Preview: Celtics at Knicks, picks and odds"}):
             with self.subTest(changes=changes):
                 self.assertIsNone(previews.local_story(*self.local_page(**changes), self.fixtures))
+
+    def test_independent_column_requires_game_day_or_printed_team_records(self):
+        def read(title):
+            raw, meta = self.local_page(headline=title)
+            return previews.local_story(raw.replace(b"on Tuesday night", b"at their arena"),
+                                        meta, self.fixtures, notes.records_before([self.game]))
+
+        self.assertIsNotNone(read("Gameday: Knicks host the Celtics"))
+        self.assertIsNone(read("Gameday: Knicks host the Celtics, Dec 16"))
+        self.assertIsNone(read("Celtics at Knicks: Three things to watch"))
+        self.assertIsNotNone(read("Celtics (0-0) at Knicks (0-0): Three things to watch"))
+        self.assertIsNone(read("Celtics (0-0) at Knicks (0-1): Three things to watch"))
 
     def test_scheduled_toronto_column_checks_both_clocks_and_omits_embeds(self):
         game = dict(self.game, home_abbr="TOR", home_team="Toronto Raptors")
@@ -1010,13 +1024,15 @@ class MatchupPreviewTests(unittest.TestCase):
             <meta property="article:modified_time" content="{override or edited}">
             <article><div class="entry-content" itemprop="text">
             <p>The Toronto Raptors will host the Boston Celtics tonight. Defense, shooting, turnovers and rebounds matter.</p>
-            <blockquote><p>Future news from an unrelated game in another season.</p></blockquote></div></article>'''
+            <blockquote><p>Future news from an unrelated game in another season.</p></blockquote>
+            <p>The Pick</p><p>The line for this game opened at five points.</p></div></article>'''
             return previews.local_story(raw.encode(), meta, fixtures)
 
         fixture, row = parse()
         self.assertEqual(fixture, game)
         self.assertEqual(row["available_utc"], stamp(published))
         self.assertNotIn("Future", row["text"])
+        self.assertNotIn("five points", row["text"])
         self.assertIsNone(parse(edited="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(override="2024-12-16T22:00:00Z"))
 
@@ -1103,6 +1119,16 @@ class MatchupPreviewTests(unittest.TestCase):
         # A mention of the next opponent cannot turn a Hawks headline into a Knicks preview.
         self.assertIsNone(parse(dict(payload, headline="Hawks-Celtics Preview", articleBody=self.lead)))
         self.assertIsNone(parse(dict(payload, articleSection="fs/other")))
+
+        url = previews.FOX + "knicks-host-celtics-dec-17-2024"
+        meta.update(url=url, resolved_url=url)
+        page.update(url=url, **{"@id": url + "#webpage"})
+        dated = {**payload, "@id": url + "#article", "mainEntityOfPage": {"@id": page["@id"]},
+                 "headline": "Knicks host Celtics (Dec 17, 2024)", "articleBody": self.lead}
+        self.assertEqual(parse(dated)[0], self.game)
+        self.assertIsNone(parse(dict(dated, headline="Knicks host Celtics (Dec 18, 2024)")))
+        self.assertIsNone(parse(dict(dated, headline="Knicks beat Celtics 110-100 (Dec 17, 2024)")))
+        self.assertIsNone(parse(dict(dated, articleBody="The Knicks will play the Hawks on Tuesday.")))
 
         url = previews.FOX_OTHER + "celtics-knicks-preview"
         meta.update(url=url, resolved_url=url)

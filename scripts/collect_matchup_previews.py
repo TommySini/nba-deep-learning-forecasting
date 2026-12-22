@@ -17,7 +17,8 @@ import pyarrow.parquet as pq
 from capture_pregame_notes import DEST, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, cutoff_of, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
-from collect_recent_articles import RESULT, SCOUTING, archive_time, mentions_opponent, reports_final
+from collect_recent_articles import (RESULT, SCOUTING, archive_time, fixture_records, mentions_opponent,
+                                     reports_final, title_date_matches)
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
 from notes_snapshot import digest, stamp
@@ -43,14 +44,16 @@ MARKETS = {
     "pelicandebrief": "NOP", "dailyknicks": "NYK", "thunderousintentions": "OKC",
     "orlandomagicdaily": "ORL", "thesixersense": "PHI", "valleyofthesuns": "PHX",
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
-    "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR",
+    "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR", "nothinbutnets": "BKN",
 }
-PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|"
-                   r"favou?rites? by|favou?red by|over[ /–—-]*under|gambling|draftkings|fanduel)\b", re.I)
+PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|moneyline|"
+                   r"favou?rites? by|favou?red by|point (?:favou?rites?|underdogs?)|against the spread|"
+                   r"over[ /–—-]*under|gambling|draftkings|fanduel|vegas (?:line|says|has))\b", re.I)
 PROMO = re.compile(
-    r"^(?:[#@—–]|next:|related:|more:)|https?://|\.com\b|\b(?:more from|read more|mandatory credit|"
-    r"photo(?:graph)? (?:credit|by)|getty|USA today sports|image credit|facebook|twitter|instagram|"
-    r"fansided|follow (?:us|me)|stay tuned|social media|voice heard|write for|looking for writers|"
+    r"^(?:[#@—–]|next:|related:|more:)|https?://|\.com\b|\s@\w|\d{4}; [^;]+, [A-Z]{2}, (?:USA|Canada);|"
+    r"\b(?:more from|read more|mandatory credit|photo(?:graph)? (?:credit|by|courtesy)|getty|USA today sports|"
+    r"US ?PRESSWIRE|image credit|facebook|twitter|instagram|fansided|follow (?:us|me|along)|podcast|"
+    r"stay tuned|social media|voice heard|write for|looking for writers|"
     r"add new talent|join (?:us|our)|contributors?|comments?|newsletter|subscribe|game thread|"
     r"check out|watch online|livestream|let us know|click here|sign up)\b|\b[a-z]{4,}\.[a-z]{3,}\b", re.I)
 SIDES = ("away", "home")
@@ -172,14 +175,25 @@ def fox_story(raw, meta, fixtures):
             or any(page[k] != item[k] for k in ("datePublished", "dateModified"))):
         return
     title, text = item["headline"].strip(), item["articleBody"].strip()
-    if not (title.lower().endswith(" preview") or title.lower().startswith("preview:") or "BOTTOM LINE:" in text[:350]):
+    dated = section == "fs/nba" and re.search(r" \([A-Z][a-z]{2} \d{2}, 20\d{2}\)$", title)
+    if not (dated or title.lower().endswith(" preview") or title.lower().startswith("preview:")
+            or "BOTTOM LINE:" in text[:350]):
         return
     if section == "fs/other":
         # Regional editions sometimes prefix the wire text with a TV listing.
         text = re.sub(r"^(?:TV:|Streaming live).{0,150}?FOX SPORTS GO\s*", "", text, flags=re.I | re.S)
         text = re.sub(r"^Game time:.{0,65}?TV:\s*(?:FOX Sports Florida|Sun Sports)\s*", "", text, flags=re.I)
-    return published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
-                           stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
+    story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
+                            stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
+    if dated and story:
+        # FOX used the same dated format for previews and recaps. Never
+        # carry the result of the first game forward to a rematch.
+        day = date.fromisoformat(story[0]["game_date_et"])
+        if (dated[0] != f" ({day:%b %d, %Y})" or not url.endswith(day.strftime("-%b-%d-%Y").lower())
+                or re.search(r"\b(?:beats?|defeats?|outlasts?|routs?|wins? over|final score|\d{2,3}[-–]\d{2,3})\b",
+                             title, re.I)):
+            return
+    return story
 
 
 def republic_article(page, url, schemas):
@@ -204,7 +218,7 @@ def republic_article(page, url, schemas):
         return item, publisher["name"], body
 
 
-def local_story(raw, meta, fixtures):
+def local_story(raw, meta, fixtures, before=None):
     """Select dated editorial paragraphs only. Lists can contain dynamically inserted future headlines."""
     url = meta["url"]
     match = LOCAL.fullmatch(url)
@@ -231,13 +245,15 @@ def local_story(raw, meta, fixtures):
         if (not end or not item["author"].get("name") or item["mainEntityOfPage"]["@id"] != url
                 or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page
                 or f'<meta property="article:modified_time" content="{item["dateModified"]}"' not in page
-                or not re.search(r"\bpreview\b", item["headline"], re.I)):
+                or not re.search(r"\b(?:preview(?:ing)?|game[ -]?day|keys to|things to watch|what to watch|"
+                                 r"scouting report)\b", item["headline"], re.I)):
             return
     published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
     title = html.unescape(item["headline"]).strip()
     if (re.sub("[^a-z0-9]", "", publisher.lower()) != match[1] or PICKS.search(title)
             or published.astimezone(ET).strftime("%Y/%m/%d") != match[2]
-            or re.search(r"\b(?:draft|series|preseason|recap|postgame|playoffs?|stream|week)\b", title, re.I)):
+            or re.search(r"\b(?:draft|series|preseason|recap|postgame|playoffs?|stream|week|game thread|"
+                         r"highlights|takeaways|grades|lessons)\b", title, re.I)):
         return
     body = re.sub(r"<(figure|blockquote)\b.*?</\1>", "", body, flags=re.S)
     if republic:
@@ -249,8 +265,9 @@ def local_story(raw, meta, fixtures):
     paragraphs = []
     for tag, number, markup in lines:
         line = " ".join(strip_html(markup).split())
-        if republic and re.search(r"@\w|\bfollow along\b|\bpodcast\b", line, re.I):
-            continue
+        # The old Toronto column ends with a separate betting section.
+        if republic and re.match(r"^(?:(?:my|the) picks?|the lines?|averages say|vegas|blake says)\b", line, re.I):
+            break
         if tag == "h2" and (int(number) > 3 or len(line.split()) < 11):
             continue
         if (len(line.split()) < 7 or publisher.lower() in line.lower() or PROMO.search(line) or PICKS.search(line)
@@ -261,11 +278,11 @@ def local_story(raw, meta, fixtures):
     if len(SCOUTING.findall(text)) < 4:
         return
     return published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
-                           publisher, url, url, title, text, market=MARKETS[match[1]])
+                           publisher, url, url, title, text, market=MARKETS[match[1]], before=before)
 
 
 def published_story(fixtures, received, published, modified, publisher, url, article_id, title, text,
-                    review=None, *, market=None):
+                    review=None, *, market=None, before=None):
     """A later revision cannot move an article forward to a different game."""
     if not published <= modified <= received:
         return
@@ -307,8 +324,12 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                 or quote not in " ".join(lead.split()) or not FORWARD.search(quote)):
             raise ValueError(f"Preview review disagrees with article {article_id}")
     elif market:
-        if not re.search(rf"\b(?:{day:%A}|{day:%B} {day.day}|tonight|today|this (?:evening|afternoon))\b",
-                         text[:1600], re.I):
+        if not title_date_matches(title, game["game_date_et"]):
+            return
+        reference = re.search(rf"\b(?:{day:%A}|{day:%B} {day.day}|tonight|today|this (?:evening|afternoon))\b",
+                              text[:1600], re.I)
+        if not (reference or re.search(r"\bgame[ -]?day\b", title, re.I)
+                or before and fixture_records(game, title + "\n" + lead, before)):
             return
     elif day.strftime("%A") not in (listing or lead) and not (day.month == 12 and day.day == 25 and "Christmas" in lead):
         return
@@ -405,7 +426,7 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith((FOX, FOX_OTHER)):
             matches = [fox_story(raw, meta, fixtures)]
         elif LOCAL.fullmatch(meta["url"]):
-            matches = [local_story(raw, meta, fixtures)]
+            matches = [local_story(raw, meta, fixtures, before)]
         else:
             matches = [league_story(raw, meta, codes)]
         for match in matches:
