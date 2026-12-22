@@ -2,6 +2,7 @@
 import base64
 import gzip
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import sys
@@ -2108,6 +2109,30 @@ class MatchupPreviewTests(unittest.TestCase):
             previews.capture_upcoming([dict(self.game, scheduled_start_utc="2024-12-18T01:00:00Z")], CONFIG)
             get.assert_called_once_with(previews.NBA + "/games?date=2024-12-17")
 
+    def test_unavailable_preview_does_not_block_the_rest_of_the_slate(self):
+        def page(**props):
+            data = json.dumps({"props": {"pageProps": props}})
+            return f'<script id="__NEXT_DATA__">{data}</script>'.encode()
+
+        slate = (page(selectedDate="2024-12-17") + b'<a href="/game/bos-vs-nyk-0022400001"></a>'
+                 b'<a href="/game/cle-vs-phi-0022400002"></a>')
+        other = game("other", "2024-12-18T01:00:00Z", "PHI", "CLE", date="2024-12-17")
+        good = page(story={"storyType": "preview"}), {"retrieved_at_utc": "2024-12-17T18:00:00Z"}
+        bad = previews.HTTPError("url", 502, "Bad Gateway", {}, BytesIO())
+        with patch.object(previews, "INDEX", Path("/missing")), patch.object(previews, "datetime") as clock, \
+                patch.object(previews.time, "sleep"), patch.object(previews, "store") as save, \
+                patch.object(previews, "fetch", side_effect=[(slate, {}), bad, bad, good]) as get, \
+                patch.object(previews.sys, "stderr") as log:
+            clock.now.return_value = stamp("2024-12-17T18:00:00Z")
+            previews.capture_upcoming([self.game, other], CONFIG)
+            self.assertEqual(get.call_count, 4)
+            self.assertEqual(get.call_args_list[1], get.call_args_list[2])
+            self.assertIn("502", str(log.write.call_args_list))
+            save.assert_called_once_with(*good)
+        with patch.object(previews, "fetch", side_effect=previews.HTTPError("url", 429, "Limited", {}, BytesIO())):
+            with self.assertRaises(previews.HTTPError):
+                previews.fetch_upcoming("url")
+
     def test_near_identical_previews_cannot_manufacture_two_team_reports(self):
         body = " ".join(f"word{i}" for i in range(200))
         first = dict(publisher="BOS", kind="matchup_preview", text=body, byline="Staff")
@@ -2140,6 +2165,10 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertEqual(rows[0]["text"], item["text"])
             self.assertIsNone(articles.wire_credit(dict(item, text="According to STATS LLC, the Knicks average 112.")))
             self.assertIsNone(articles.wire_credit(dict(item, text="According to STATS/TSX, the Knicks average 112.")))
+            story = "The Knicks host the Celtics tonight. " * 10
+            self.assertEqual(articles.wire_credit(dict(item, text=story + "\nby\xa0The Associated Press")),
+                             "Associated Press")
+            self.assertIsNone(articles.wire_credit(dict(item, text=story + "As reported by The Associated Press.")))
             for credit in ("STATS/TSX -- The Knicks host Boston.", "Game preview. Copyright 2018 by STATS/TSX."):
                 self.assertEqual(articles.wire_credit(dict(item, text=credit)), "STATS / The Sports Xchange")
             self.assertIsNone(articles.wire_credit(dict(item, kind="notes_section")))
@@ -2721,6 +2750,49 @@ class MatchupPreviewTests(unittest.TestCase):
         for change in (dict(title="Roster changes"), dict(text="He is questionable with an injury."),
                        dict(text="Ankle soreness and a knee injury."), dict(publisher="Other")):
             self.assertFalse(previews.availability_report(row | change))
+
+    def test_reuters_wire_isolates_the_story_and_checks_the_india_time_revision(self):
+        url = previews.DEVDISCOURSE + "123-knicks-host-celtics"
+        title = "Knicks host Celtics"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        article = {"@type": "NewsArticle", "author": {"name": "Reuters"},
+                   "mainEntityOfPage": {"@id": url}, "publisher": {"name": "Devdiscourse"},
+                   "datePublished": "2024-12-17T18:00:00&#x2B;05:30",
+                   "dateModified": "2024-12-18T04:30:00&#x2B;05:30",
+                   "headline": title + " | Sports-Games"}
+        page = (f'<link rel="canonical" href="{url}"><h1 class="title">{title}</h1>'
+                f'<script type="application/ld&#x2B;json">{json.dumps(article)}</script>'
+                '<meta name="article:author" content="Reuters">'
+                f'<meta itemprop="datePublished" content="{article["datePublished"]}">'
+                f'<meta itemprop="dateModified" content="{article["dateModified"]}">'
+                '<a href="/reuters-stories">Reuters</a>'
+                '<span>Updated: 18-12-2024 04:30 IST | Created: 17-12-2024 18:00 IST</span>'
+                f'<section class="article-cont"><p>{self.lead}</p><p>Boston (16-8) has won three.</p>'
+                '<p>The Knicks (12-12) will be at home. --Field Level Media</p>'
+                '<p>(This story has not been edited by Devdiscourse staff and is auto-generated from a syndicated feed.)</p>'
+                '</section><p>Final score 110-100.</p>')
+
+        def parse(source, **changes):
+            before = {("first", "away"): (16, 8), ("first", "home"): (12, 12)}
+            return previews.reuters_story(source.encode(), meta | changes, self.fixtures, before)
+
+        match, row = parse(page)
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertEqual(row["publisher"], "Field Level Media")
+        self.assertEqual(row["text"], self.lead + "\nBoston (16-8) has won three.\nThe Knicks (12-12) will be at home.")
+        self.assertEqual(parse(page.replace(" --Field Level Media", ""))[1]["publisher"], "Reuters")
+        draft = parse(page.replace("has won three", "has two second-round picks"))
+        self.assertIn("two second-round picks", draft[1]["text"])
+        self.assertIsNone(parse(page.replace("has won three", "has two free picks")))
+        self.assertIsNone(parse(page, resolved_url=url + "-other"))
+        for old, new in (("04:30:00", "04:30:01"), ("18:00 IST", "19:00 IST"), ("05:30", "05:00"),
+                         ("16-8", "15-8"), ("12-12", "12-13"), ("Reuters</a>", "Staff</a>"),
+                         ("syndicated feed", "edited draft"), ("Tuesday", "Friday"),
+                         ('"author":', '"staff":'), ('"NewsArticle"', 'invalid'),
+                         ("</section>", ""), ("<p>Boston", "<p><a>Boston</a>"),
+                         (title + "</h1>", "Bulls host Celtics</h1>")):
+            self.assertIsNone(parse(page.replace(old, new)), old)
 
     def test_nbf_issue_must_match_the_fixture_and_the_credited_article(self):
         url = previews.NIGERIAN_VOICE + "123/celtics-at-knicks.html"

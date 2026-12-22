@@ -7,6 +7,7 @@ import hashlib
 import html
 import json
 import re
+import sys
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -42,6 +43,7 @@ NIGERIAN_VOICE = "https://www.thenigerianvoice.com/sports/"
 CHRON = "https://www.chron.com/sports/rockets/article/"
 SFGATE = "https://www.sfgate.com/warriors/article/"
 NBC = "https://www.nbcsports.com/nba/news/"
+DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
     r"|stats\.(?:washingtonpost|nesn)|hosted\.stats)\.com"
@@ -169,6 +171,21 @@ def collect_wire(after, before):
         time.sleep(4)
 
 
+def fetch_upcoming(url):
+    """Retry transient NBA errors once, leaving unpublished games for the next capture."""
+    for attempt in range(2):
+        try:
+            return fetch(url)
+        except HTTPError as exc:
+            if exc.code not in (404, 500, 502, 503, 504):
+                raise
+            exc.close()
+            if exc.code == 404 or attempt:
+                print(f"Skipped {url} (HTTP {exc.code})", file=sys.stderr)
+                return None
+            time.sleep(5)
+
+
 def capture_upcoming(games, config):
     by_day = defaultdict(dict)
     now = datetime.now(UTC)
@@ -184,7 +201,10 @@ def capture_upcoming(games, config):
         if now < cutoff <= now + timedelta(hours=36) and captured.get(game["game_id"]) != cutoff:
             by_day[game["game_date_et"]][game["away_abbr"] + game["home_abbr"]] = cutoff
     for day, pairs in by_day.items():
-        raw, _ = fetch(NBA + "/games?date=" + day)
+        schedule_page = fetch_upcoming(NBA + "/games?date=" + day)
+        if not schedule_page:
+            continue
+        raw, _ = schedule_page
         if league_page(raw).get("selectedDate") != day:
             raise ValueError(f"Unexpected NBA schedule for {day}")
         for path in sorted(set(re.findall(r'href="(/game/[a-z0-9-]+)"', raw.decode()))):
@@ -195,7 +215,10 @@ def capture_upcoming(games, config):
             if not cutoff or datetime.now(UTC) >= cutoff:
                 continue
             time.sleep(2)
-            raw, meta = fetch(NBA + path + "/preview")
+            preview = fetch_upcoming(NBA + path + "/preview")
+            if not preview:
+                continue
+            raw, meta = preview
             story = league_page(raw).get("story") or {}
             if story.get("storyType") == "preview" and stamp(meta["retrieved_at_utc"]) <= cutoff:
                 store(raw, meta)
@@ -1936,6 +1959,85 @@ def preview_receipt(raw, meta):
     return stamp(meta["retrieved_at_utc"]), "captured"
 
 
+def wire_screen_text(text):
+    """Ignore common basketball phrases only while checking wire copy for ads."""
+    return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from)\b",
+                  "", text, flags=re.I)
+
+
+def reuters_story(raw, meta, fixtures, before):
+    """Verify Reuters syndication, the article identity and both Indian Standard Time stamps."""
+    url = meta["url"]
+    if not re.fullmatch(re.escape(DEVDISCOURSE) + r"\d+-[a-z0-9-]+", url) or meta.get("resolved_url") != url:
+        return
+    page = raw.decode()
+    schemas = re.findall(r'<script type="application/ld(?:&#x2B;|\+)json">(.*?)</script>', page, re.S)
+    try:
+        items = [item for item in map(json.loads, schemas) if isinstance(item, dict)
+                 and item.get("@type") == "NewsArticle"]
+    except json.JSONDecodeError:
+        return
+    headers = re.findall(r'<h1 class="title">([^<]+)</h1>', page)
+    bodies = re.findall(r'<section class="article-cont">(.*?)</section>', page, re.S)
+    if len(items) != 1 or len(headers) != 1 or len(bodies) != 1:
+        return
+    article, title = items[0], html.unescape(headers[0]).strip()
+    if (not all(isinstance(article.get(k), dict) for k in ("mainEntityOfPage", "publisher", "author"))
+            or article["mainEntityOfPage"].get("@id") != url or f'<link rel="canonical" href="{url}"' not in page
+            or article["publisher"].get("name") != "Devdiscourse" or article["author"].get("name") != "Reuters"
+            or html.unescape(article.get("headline", "")) != title + " | Sports-Games"
+            or '<meta name="article:author" content="Reuters"' not in page
+            or '<a href="/reuters-stories">Reuters</a>' not in page):
+        return
+    clocks = []
+    for field in ("datePublished", "dateModified"):
+        value = article.get(field)
+        if re.findall(rf'<meta itemprop="{field}" content="([^"]+)"', page) != [value]:
+            return
+        try:
+            clock = datetime.fromisoformat(html.unescape(value))
+        except ValueError:
+            return
+        if clock.utcoffset() != timedelta(hours=5, minutes=30):
+            return
+        clocks.append(clock)
+    published, revised = clocks
+    visible = f"Updated: {revised:%d-%m-%Y %H:%M} IST | Created: {published:%d-%m-%Y %H:%M} IST"
+    if re.findall(r"<span>(Updated: [^<]+)</span>", page) != [visible]:
+        return
+    body = bodies[0]
+    if not re.fullmatch(r"\s*(?:<p>[^<>]+</p>\s*)+", body):
+        return
+    paragraphs = analysis_paragraphs(body)
+    if len(paragraphs) < 4 or paragraphs.pop() != (
+            "(This story has not been edited by Devdiscourse staff and is auto-generated from a syndicated feed.)"):
+        return
+    text = "\n".join(paragraphs)
+    credit = "--Field Level Media"
+    publisher = "Field Level Media" if text.endswith(credit) else "Reuters"
+    text = text.removesuffix(credit).rstrip()
+    # Quotes often credit reporters on social media. Exclude links and
+    # promotional text without discarding a plain attribution.
+    if PICKS.search(wire_screen_text(title + "\n" + text)) or re.search(
+            r"https?://|\b(?:subscribe|click here|follow us|sign up|read more)\b", text, re.I):
+        return
+    review = meta.get("review")
+    result = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published.astimezone(UTC),
+                             revised.astimezone(UTC), publisher, url, url, title, text, review)
+    if not result:
+        return
+    game, row = result
+    if team_mentions(game, title) != 2 or team_mentions(game, text[:800]) != 2:
+        return
+    if review and not (team_mentions(game, review["passage"]) == 2
+                       and any(fixture_sentence(game, game[s + "_abbr"], text, False) for s in SIDES)):
+        return
+    for side in SIDES:
+        if any(record != before.get((game["game_id"], side)) for record in named_records(game, side, text)):
+            return
+    return game, row
+
+
 def news_article(page, meta, canonical, publisher):
     """Verify the identity of a single NewsArticle at its publisher."""
     schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
@@ -2067,6 +2169,18 @@ def prior_game_evidence(game, team, record, text, fixtures, revised):
     return any(score.search(p) and mentions_opponent(previous, team, p) for p in text.splitlines())
 
 
+def named_records(game, side, text):
+    """Find records printed directly after the team's name, city or nickname."""
+    city, nickname = game[side + "_team"].rsplit(" ", 1)
+    labels = [nickname]
+    if game[side + "_abbr"] not in ("LAC", "LAL"):
+        labels.append(city.removesuffix(" Trail"))
+    elif {game["home_abbr"], game["away_abbr"]} != {"LAC", "LAL"}:
+        labels.extend(["Los Angeles", "LA"])
+    pattern = r"\b(?:" + "|".join(map(re.escape, labels)) + r") \((\d{1,2})-(\d{1,2})\)"
+    return [tuple(map(int, r)) for r in re.findall(pattern, text)]
+
+
 def msn_fixture(game, header, text, before, fixtures=None, revised=None):
     """Check the GameTrax box or independently corroborate both clubs in the story."""
     refs = re.findall(r'/nba/headToHeadTeamResults\?statsId1=(\d+)&statsId2=(\d+)&gameId=(\d{10})"', header)
@@ -2085,16 +2199,9 @@ def msn_fixture(game, header, text, before, fixtures=None, revised=None):
     # The AP often describes one team at length before naming the
     # second record. Match each parenthesis to the team directly before it.
     for side in SIDES:
-        city, nickname = game[side + "_team"].rsplit(" ", 1)
-        labels = [nickname]
-        if game[side + "_abbr"] not in ("LAC", "LAL"):
-            labels.append(city.removesuffix(" Trail"))
-        elif {game["home_abbr"], game["away_abbr"]} != {"LAC", "LAL"}:
-            labels.extend(["Los Angeles", "LA"])
-        pattern = r"\b(?:" + "|".join(map(re.escape, labels)) + r") \((\d{1,2})-(\d{1,2})\)"
-        records = re.findall(pattern, text)
+        records = named_records(game, side, text)
         expected = before.get((game["game_id"], side))
-        if any(tuple(map(int, record)) != expected for record in records):
+        if any(record != expected for record in records):
             return False
         if not records and not box:
             if team_mentions(game, text[:800]) != 2 or not prior_game_evidence(
@@ -2106,10 +2213,7 @@ def msn_fixture(game, header, text, before, fixtures=None, revised=None):
 def ap_text(body):
     paragraphs = []
     for paragraph in analysis_paragraphs(body):
-        # Screen for advertising without dropping discussion of draft
-        # picks or what the team needs from a player. Preserve the prose.
-        check = re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from)\b",
-                       "", paragraph, flags=re.I)
+        check = wire_screen_text(paragraph)
         if paragraph and not PICKS.search(check) and not PROMO.search(check):
             paragraphs.append(paragraph)
     return "\n".join(paragraphs)
@@ -2520,6 +2624,8 @@ def preview_rows(games, config, syndicated=()):
             matches = [fox_story(raw, meta, fixtures, before)]
         elif FOX_ARCHIVE.fullmatch(meta["url"]) or FOX_MSN.fullmatch(meta["url"]):
             matches = [archived_fox_story(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(DEVDISCOURSE):
+            matches = [reuters_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(GAZETTE):
             matches = [gazette_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(NIGERIAN_VOICE):

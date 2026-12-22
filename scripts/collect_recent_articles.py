@@ -100,7 +100,8 @@ def wire_credit(row):
         return "STATS / The Sports Xchange"
     if author == "STATS LLC" or text.startswith("STATS LLC"):
         return "STATS"
-    if author in ("AP", "Associated Press") or re.search(r"\bAssociated Press\b|\(AP\)", text[:200]):
+    if (author in ("AP", "Associated Press") or re.search(r"\bAssociated Press\b|\(AP\)", text[:200])
+            or re.search(r"(?im)^\s*by\s+(?:the\s+)?associated press\.?\s*\Z", row["text"])):
         return "Associated Press"
     # The dated Spurs series names the posting editor in the CMS. Some
     # installments omit the syndicated writer or the original credit line.
@@ -661,8 +662,15 @@ def legacy_article(markup, url, captured, *, revision=False):
             body = re.sub(r"(?m)^\s*Where to (?:Watch|Listen):[^\n]*$", "", body)
         if path.startswith("/raptors/gameday-"):
             body = re.sub(r"(?m)^[^\n]*pic\.twitter\.com/\w+\s*\n— Toronto Raptors \(@Raptors\)[^\n]*$", "", body)
+        if path.startswith("/raptors/game-day-"):
+            body = body.replace(" ( mobile users click here )", "")
         if path.startswith("/warriors/gameday/"):
             body = re.sub(r"(?m)^\s*(?:FIND TICKETS|RADIO:[^\n]*)\s*$", "", body)
+        if path.startswith("/heat/news/"):
+            body = re.sub(r"(?m) +Get your tickets now to the Road Rally[^\n]*$", "", body)
+            body = re.sub(r"(?m)^\s*For live in-game updates [^\n]*on Twitter\.\s*$", "", body)
+        if path.startswith("/sixers/news/"):
+            body = re.sub(r"^\s*[^\n]*\| TV: [^\n]*\| Radio: [^\n]*\|\s*TICKETS\s*\n", "", body)
         body = "\n".join(line.strip() for line in body.splitlines() if line.strip() and not re.match(
             r"(?:Watch:|Listen:|Broadcast info:|For the Grizzlies complete game notes,)", line.strip(), re.I)
                           and not (path.startswith("/timberwolves/") and line.strip().lower() == "tickets"))
