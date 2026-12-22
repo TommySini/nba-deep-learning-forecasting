@@ -1,9 +1,84 @@
 import copy
+from datetime import datetime, timedelta, timezone
+import hashlib
+from pathlib import Path
+import sys
 import unittest
+from unittest.mock import patch
 
+import numpy as np
 import torch
 
-from scripts.train_report_conditioned_network import Forecaster, fine_tune_reports
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from run_experiment import injury_difference, injury_features, score
+from train_report_conditioned_network import Forecaster, fine_tune_reports, injury_coefficients
+
+
+class AvailabilityTest(unittest.TestCase):
+    def setUp(self):
+        tip = datetime(2024, 11, 12, 23, tzinfo=timezone.utc)
+        cutoff = tip - timedelta(hours=1)
+        self.game = dict(game_id="g", game_date_et=tip.date(), scheduled_start_utc=tip,
+                         home_team="Home Team", away_team="Away Team", home_abbr="H", away_abbr="A")
+        self.report = dict(game_id="g", game_date_et=tip.date(), matchup="A@H", cutoff_utc=cutoff,
+                           available_utc=cutoff, report_time_utc=cutoff,
+                           teams_with_rows=["Away Team", "Home Team"])
+
+    def row(self, text):
+        return dict(self.report, text=text, text_sha256=hashlib.sha256(text.encode()).hexdigest())
+
+    def test_extracts_status_column_in_either_order(self):
+        home = ("Home Team Smith, James Out Injury/Illness - Foot; Out "
+                "Ramos Jr., Jose Available - Green, Moe Out G League - Two-Way")
+        away = ("Away Team Allen, Sam Doubtful Injury/Illness - Not Available; Injury "
+                "Taylor, Joe Questionable Injury/Illness - Ankle")
+        for text in (home + " " + away, away + " " + home):
+            np.testing.assert_array_equal(injury_difference(self.game, self.row(text)), [1, -1, -1])
+
+    def test_one_side_or_no_parseable_row_is_not_zero_absences(self):
+        row = self.row("Home Team Lee, Kim Out Rest")
+        row["teams_with_rows"] = ["Home Team"]
+        self.assertIsNone(injury_difference(self.game, row))
+        incomplete = self.row("Away Team Missing Home Team Lee, Kim Out Rest")
+        self.assertIsNone(injury_difference(self.game, incomplete))
+
+    def test_checks_actual_tipoff_both_timestamps_matchup_and_hash(self):
+        row = self.row("Home Team Lee, Kim Out Rest Away Team Gray, Sam Available -")
+        late = row["cutoff_utc"] + timedelta(seconds=1)
+        for change in [dict(report_time_utc=late), dict(available_utc=late), dict(available_utc=None),
+                       dict(available_utc=late, cutoff_utc=late), dict(matchup="H@A"),
+                       dict(game_id="another"), dict(text=row["text"] + " changed")]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                injury_difference(self.game, dict(row, **change))
+
+    def test_unselected_and_early_seasons_do_not_read_the_supplement(self):
+        games = {"seasons": np.array([2019, 2024]), "ids": np.array(["old", "future"])}
+        with patch("pyarrow.parquet.read_table") as read:
+            np.testing.assert_array_equal(injury_features(games, np.array([True, False])), np.zeros((2, 3)))
+            read.assert_not_called()
+
+    def test_inner_fit_never_uses_the_predicted_season(self):
+        seasons = np.repeat([2020, 2021, 2022], 2)
+        x = np.arange(6, dtype=float)[:, None]
+        target = torch.arange(6, dtype=torch.float32)
+        differences = np.tile([1, 0, 0], (6, 1))
+        folds = []
+
+        def fit(stats, targets):
+            folds.append(targets.tolist())
+            yield lambda values: torch.full((len(values),), .5)
+
+        with patch("train_report_conditioned_network.statistics_models", side_effect=fit), \
+             patch("train_report_conditioned_network.predict", side_effect=lambda m, z: m(z).numpy()):
+            weights = injury_coefficients(x, np.ones(6), target, seasons, differences)
+        self.assertEqual(folds, [[2, 3, 4, 5], [0, 1, 4, 5], [0, 1, 2, 3]])
+        np.testing.assert_allclose(weights, [3 / 106, 0, 0])
+
+    def test_market_scores_use_identical_games(self):
+        forecasts = {k: np.array([.2, .8]) for k in ("off", "on", "gb")}
+        result = score(np.ones(2, dtype=bool), np.zeros(2), forecasts, np.array([.5, np.nan]))
+        self.assertEqual((result["market_games"], result["off_market_games"], result["on_market_games"]),
+                         (1, .04, .04))
 
 
 class FrozenStatisticsTest(unittest.TestCase):

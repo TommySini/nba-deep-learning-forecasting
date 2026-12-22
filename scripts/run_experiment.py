@@ -16,9 +16,10 @@ Partitions:
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -30,12 +31,14 @@ LEDGER = ROOT / "results/experiments.jsonl"
 CACHE = ROOT / "runs/experiments"
 WRITER = ROOT / "runs/writer"
 ODDS = ROOT / "data/supplements/historical_moneylines/game_odds.csv.gz"
+INJURIES = ROOT / "data/supplements/injury_reports.parquet"
 SEASONS = tuple(range(2012, 2024))  # complete seasons that never overlap the TEST period
 CACHE_INPUTS = ("config/gradient_boosting.json", "scripts/prepare_forecast_inputs.py",
                 "scripts/run_gradient_boosting.py", "scripts/box_score_features.py")
 RUN_CODE = CACHE_INPUTS + ("scripts/run_experiment.py", "scripts/train_report_conditioned_network.py",
                            "scripts/nba_dataset.py")  # files whose edits change a run's result
 MODELS = ("off", "on", "gb")
+STATUS = re.compile(r",\s*[^,;]{1,50}?\s+(Out|Doubtful|Questionable|Probable|Available)\b(?!;)")
 
 
 def sha256(path):
@@ -56,6 +59,62 @@ def load_games():
     with np.load(path) as archive:
         games = {name: archive[name] for name in archive.files if name != "boosting"}
         return games, json.loads(str(archive["boosting"]))
+
+
+def injury_difference(game, report):
+    """Count status rows on each side, ignoring G League assignments and two-way listings."""
+    cutoff = game["scheduled_start_utc"] - timedelta(hours=1)
+    text = report["text"]
+    if (report["game_id"] != game["game_id"] or report["game_date_et"] != game["game_date_et"]
+            or report["matchup"] != game["away_abbr"] + "@" + game["home_abbr"]
+            or report["cutoff_utc"] != cutoff
+            or not report["report_time_utc"] or not report["available_utc"]
+            or not report["report_time_utc"] <= report["available_utc"] <= cutoff
+            or cutoff - report["report_time_utc"] > timedelta(hours=6)
+            or not text
+            or hashlib.sha256(text.encode()).hexdigest() != report["text_sha256"]):
+        raise ValueError(f"Invalid pregame injury report for {game['game_id']}")
+    home, away = game["home_team"], game["away_team"]
+    if set(report["teams_with_rows"]) != {home, away} or "NOT YET SUBMITTED" in text.upper():
+        return None
+    # The order of the team blocks in the PDF varies independently of home court.
+    first, second = sorted((home, away), key=text.find)
+    if not text.startswith(first) or text.count(first) != 1 or text.count(second) != 1:
+        raise ValueError(f"Ambiguous injury report teams for {game['game_id']}")
+    counts = {}
+    for team, block in zip((first, second), text.removeprefix(first).split(second), strict=True):
+        rows = list(STATUS.finditer(block))
+        if not rows:
+            return None
+        statuses = [row[1] for row in rows if not re.match(
+            r"\s*(?:G[ -]League|Two[ -]Way|On Assignment)", block[row.end():], re.I)]
+        counts[team] = np.array([statuses.count(s) for s in ("Out", "Doubtful", "Questionable")])
+    return counts[home] - counts[away]
+
+
+def injury_features(games, eligible):
+    """Read the single-status layout only. Earlier PDFs can list two statuses per player."""
+    import pyarrow.parquet as pq
+
+    indices = {games["ids"][i]: i for i in np.flatnonzero(eligible & (games["seasons"] >= 2020))}
+    differences = np.zeros((len(eligible), 3))
+    if not indices:
+        return differences
+    filters = [("game_id", "in", list(indices))]
+    columns = ["game_id", "game_date_et", "scheduled_start_utc", "home_team", "away_team",
+               "home_abbr", "away_abbr"]
+    schedule = pq.read_table(ROOT / "data/processed/games.parquet", columns=columns, filters=filters)
+    fixtures = {r["game_id"]: r for r in schedule.to_pylist()}
+    seen = set()
+    for row in pq.read_table(INJURIES, filters=filters).to_pylist():
+        key = row["game_id"]
+        if key in seen:
+            raise ValueError(f"Duplicate injury report for {key}")
+        seen.add(key)
+        delta = injury_difference(fixtures[key], row)
+        if delta is not None:
+            differences[indices[key]] = delta
+    return differences
 
 
 def partitions(games, args):
@@ -82,11 +141,12 @@ def brier(p, y):
 
 
 def score(group, y, forecasts, market):
-    """Brier of every model on one group, plus the moneyline and `on` on its quoted games."""
+    """Score the full group and match neural forecasts to the quoted games."""
     result = {"games": int(group.sum())}
     result.update({model: brier(forecasts[model][group], y[group]) for model in MODELS})
     quoted = group & np.isfinite(market)
     result.update(market_games=int(quoted.sum()), market=brier(market[quoted], y[quoted]),
+                  off_market_games=brier(forecasts["off"][quoted], y[quoted]),
                   on_market_games=brier(forecasts["on"][quoted], y[quoted]))
     return result
 
@@ -99,8 +159,16 @@ def run(games, boosting, args):
     dev = np.zeros(n, bool)
     forecasts = {model: np.full(n, np.nan) for model in MODELS}
     folds = []
-    for name, fit, evaluate in partitions(games, args):
-        predictions = fit_forecasts(bundle(games, fit, evaluate, visible), boosting)
+    splits = partitions(games, args)
+    if args.injuries:
+        eligible = np.logical_or.reduce([fit | evaluate for _, fit, evaluate in splits])
+        injuries = injury_features(games, eligible)
+    for name, fit, evaluate in splits:
+        inputs = bundle(games, fit, evaluate, visible)
+        if args.injuries:
+            inputs.update(train_seasons=games["seasons"][fit], train_injuries=injuries[fit],
+                          test_injuries=injuries[evaluate])
+        predictions = fit_forecasts(inputs, boosting)
         for model in MODELS:
             forecasts[model][evaluate] = predictions["test"][model]
         dev |= evaluate
@@ -135,11 +203,13 @@ def main():
     split.add_argument("--dev-seasons", type=int, nargs="+", metavar="SEASON")
     split.add_argument("--season-folds", type=int, metavar="K")
     parser.add_argument("--seed", type=int, default=230, help="Season shuffle seed for --season-folds")
+    parser.add_argument("--injuries", action="store_true", help="Adjust both neural arms using pregame NBA status counts")
     parser.add_argument("--no-record", action="store_true", help="Print the result without appending to the ledger")
     args = parser.parse_args()
     started = time.monotonic()
     commit, uncommitted = git("rev-parse", "--short", "HEAD"), bool(git("status", "--porcelain", *RUN_CODE))
     games, boosting = load_games()
+    injury_hash = sha256(INJURIES) if args.injuries else None
     scores, folds, by_season, hidden = run(games, boosting, args)
     row = {
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -155,6 +225,10 @@ def main():
         "dev_reports_hidden_writer_seen": hidden,
         "seconds": round(time.monotonic() - started),
     }
+    if args.injuries:
+        if sha256(INJURIES) != injury_hash:
+            raise ValueError("Injury supplement changed during the experiment")
+        row["injury_reports_sha256"] = injury_hash
     print(json.dumps({k: row[k] for k in ("split", "scores", "dev_reports_hidden_writer_seen", "seconds")}, indent=1))
     if not args.no_record:
         LEDGER.parent.mkdir(parents=True, exist_ok=True)

@@ -11,6 +11,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.linear_model import Ridge
 from torch import nn
 
 
@@ -55,6 +56,37 @@ def statistics_epochs(model, stats, outcomes, epochs=2):
         yield epoch
 
 
+def statistics_models(stats, target):
+    for seed in range(230, 235):
+        torch.manual_seed(seed)
+        model = Forecaster()
+        for _ in statistics_epochs(model, stats, target):
+            pass
+        yield model
+
+
+def standardized(scaler, values):
+    return torch.tensor(np.nan_to_num(scaler.transform(values)), dtype=torch.float32)
+
+
+def injury_coefficients(x, y, target, seasons, differences):
+    """Fit a correction to statistics errors on seasons held out inside TRAIN."""
+    active = np.any(differences != 0, axis=1)
+    if not active.any() or len(np.unique(seasons)) < 2:
+        return np.zeros(differences.shape[1])
+    residual = np.zeros(len(y))
+    for season in np.unique(seasons[active]):
+        fit = seasons != season
+        evaluate = ~fit & active
+        scaler = StandardScaler().fit(x[fit])
+        models = statistics_models(standardized(scaler, x[fit]), target[fit])
+        dev = standardized(scaler, x[evaluate])
+        forecasts = np.mean([predict(model, dev) for model in models], axis=0, dtype=float)
+        residual[evaluate] = y[evaluate] - forecasts
+    # No intercept keeps the base probability for tied counts or missing reports.
+    return Ridge(alpha=100, fit_intercept=False).fit(differences[active], residual[active]).coef_
+
+
 def fine_tune_reports(model, stats, reports, target, learning_rate, weights=None):
     model.statistics.requires_grad_(False)
     model.output.requires_grad_(False)
@@ -81,8 +113,7 @@ def fit_forecasts(inputs, boosting_params):
     report_scaler = StandardScaler().fit(pca.transform(train_vectors))
     stats, reports, masks = {}, {}, {}
     for split in ("train", "test"):
-        values = scaler.transform(inputs[split + "_x"])
-        stats[split] = torch.tensor(np.nan_to_num(values), dtype=torch.float32)
+        stats[split] = standardized(scaler, inputs[split + "_x"])
         vectors = inputs[split + "_v"].astype(float)
         projected = (report_scaler.transform(pca.transform(vectors)) if len(vectors)
                      else np.zeros((0, pca.n_components_)))
@@ -94,17 +125,16 @@ def fit_forecasts(inputs, boosting_params):
     weights = torch.as_tensor(inputs["weights"], dtype=torch.float32)
     paired = masks["train"]
     models = []
-    for seed in range(230, 235):
-        torch.manual_seed(seed)
-        model = Forecaster()
-        for _ in statistics_epochs(model, stats["train"], target):
-            pass
+    for model in statistics_models(stats["train"], target):
         updates = fine_tune_reports(model, stats["train"][paired], reports["train"],
                                     target[paired], 0.001, weights=weights)
         for _ in range(33):
             next(updates)
         models.append(model)
 
+    if "train_injuries" in inputs:
+        coefficients = injury_coefficients(inputs["train_x"], inputs["train_y"], target,
+                                           inputs["train_seasons"], inputs["train_injuries"])
     booster = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True),
                             GradientBoostingClassifier(**boosting_params))
     booster.fit(inputs["train_x"], inputs["train_y"])
@@ -115,6 +145,10 @@ def fit_forecasts(inputs, boosting_params):
         mask = masks[split]
         on[mask] = np.mean([predict(model, x[mask], reports[split]) for model in models],
                            axis=0, dtype=float)
+        if "train_injuries" in inputs:
+            adjustment = inputs[split + "_injuries"] @ coefficients
+            off = np.clip(off + adjustment, 0, 1)
+            on = np.clip(on + adjustment, 0, 1)
         predictions[split] = {"off": off, "on": on,
                               "gb": booster.predict_proba(inputs[split + "_x"])[:, 1]}
     return predictions
