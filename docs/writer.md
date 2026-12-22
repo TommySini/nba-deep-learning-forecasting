@@ -22,28 +22,30 @@ The published corpus in `runs/writer/research_examples.jsonl` preserves the 507 
 
 ## Three specialists and a TRAIN-only teacher
 
-Three independent Claude Sonnet 4.6 calls write pregame scouting reports. The home scout looks inside the rotation, the away scout designs a road game plan and the matchup scout imagines possessions and adjustments. Only the matchup scout receives both packets. Each aims for 250–400 words with room to go longer. The [prompts](../scripts/scouting_prompts.py) encourage tactical hypotheses, numbers and individual voices. The run keeps the full prose without a citation format, sentence cap or separate factual review. Treat interpretations as hypotheses. The lightweight language screen can miss errors.
+Three independent Claude Sonnet 4.6 calls write pregame scouting reports. The home scout looks inside the rotation, the away scout designs a road game plan and the matchup scout imagines possessions and adjustments. All three read the entire screened shared preview when available. Each team scout also reads that team's notes. The matchup scout sees both teams' notes. The [prompts](../scripts/scouting_prompts.py) encourage tactical hypotheses, individual voices and explaining which side benefits. Each aims for 250–400 words with room to go longer. Treat interpretations as hypotheses. The lightweight language screen can miss errors.
 
 The TRAIN teacher adapts [Jajal et al., sections 4.1–4.2 and appendix A](https://arxiv.org/pdf/2607.09921). A postmortem reader sees the three pregame reports and the processed box score. It selects passages that anticipated important mechanisms, including counterevidence. Only valid paragraph IDs pass through in original order. A separate writer reads the original reports with those passages highlighted and writes a new 180–260 word pregame column. Outcome-informed emphasis belongs only in the training target. Qwen receives the three original reports, without highlights, box scores or prices. DEV has no postmortem or teacher column. Claude's weights stay fixed.
 
-The private run directory holds two maps keyed by game ID. `pregame.json` has paper split, Eastern game date, tipoff, cutoff, source hashes, availability timestamps and evidence. Reject changed or late documents, prices and results during preparation. `postgame.json` holds the box scores for exactly the TRAIN keys. Start a fresh run for the longer prompts so earlier short reports stay separate.
+The private run directory holds two maps keyed by game ID. `pregame.json` has paper split, Eastern game date, tipoff, cutoff, source hashes, availability timestamps and evidence. Reject changed or late documents, prices and results during preparation. `postgame.json` holds the box scores for exactly the TRAIN keys. Start a fresh run for changed inputs.
+
+The reading study covers 646 TRAIN games and 246 DEV games with rotation cards, availability and two team sources. The shared preview is available for 456 TRAIN games and all 246 DEV games. Mask names and screen all sources. Preserve the sequence of the article without a token limit. For large PDFs reconstruct the columns, skip dense tables and retain the basketball prose that passes the filters. A file can yield no usable text. The packet contains 720 screened PDF prose sections, 1,017 other team documents and 702 shared previews. Of 1,784 team sides, 18 were blocked or had changed and 29 yielded no prose.
 
 | Packet rows | Evidence |
 | --- | --- |
 | H1–H3, A1–A3 | Rounded team measurements, recent margin, rest and injury designations. Prompts include month and nights off. |
-| H4–H8, A4–A8 | Optional masked excerpts from screened team notes. Of 646 TRAIN candidates, 364 have excerpts for both sides, 251 for one side and 31 for neither. |
+| H4–H8, A4–A8 | Optional short excerpts in the earlier comparison. Omit when using full documents. |
+| `reading` | Optional `matchup`, `home`, `away` documents with kind, available_utc, source_sha256, text_sha256, screened text and its sha256. Team hashes and timestamps must match the corresponding source entry. |
 | H9, A9 | Season to date and last five games, including shot profile, pace, rebounding, foul pressure and rotation stability. |
 | H10, A10 | Where coverage permits, the eight players with the most minutes over the prior five games. Show minutes oldest first and production per appearance. Player letters are local to a team and game. They have no mapping to masked names or injury statuses. |
 
 Use the authenticated Stanford subscription with the prepared private directory. Start with a TRAIN fixture in a fresh run. Later commands reuse matching responses. The DEV stage never calls a postmortem teacher for a DEV game.
 
 ```sh
-.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --limit 3
-.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN"
-.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --include-dev
+.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --blind-control --limit 3
+.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --blind-control --include-dev --workers 3
 ```
 
-`responses.jsonl` checkpoints each model request. `reports.json` stores the three complete reports per game, `targets.json` the TRAIN columns and `screen.json` the rejection reasons. Creating an empty `pause` file in the run directory stops generation before another request. Remove it to resume with the same command.
+`responses.jsonl` checkpoints each model request. `reports.json` stores the three complete reports per game, `targets.json` the TRAIN columns and `screen.json` the rejection reasons. With `--blind-control`, the same writer also produces a TRAIN column from the same paragraphs without the emphasis marks in a fresh call. Use `controls.json` for the matched pregame-only target. The writer sees no paragraph IDs in either condition. Creating an empty `pause` file in the run directory stops generation before another request. Remove it to resume with the same command.
 
 The local Qwen4 recipe uses one pass and a rank-eight adapter on the last full-attention layer. Average two gradients per game, one for report token prediction and one for binary cross-entropy on the Home and Away logit difference. Compare against forecast-only training and random paragraphs from two scouts. The latter control changes both selection and writing style, so it cannot isolate the effect of hindsight. The [BAM study](https://proceedings.mlr.press/v306/jajal26a.html) forecasts deals over multiple horizons and oversamples rare terminations. NBA games have one cutoff and a much smaller class imbalance. Use ordinary game weights. Compare outcomes alone with 70% outcome and 30% cutoff market probability where available, keeping prices out of all prompts. Use season-held-out TRAIN predictions for calibration and the [separate combination network](autoresearch.md#independent-forecasts-and-a-learned-combination).
 

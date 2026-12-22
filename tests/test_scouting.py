@@ -1,5 +1,6 @@
 """End-to-end pilot orchestration on synthetic games: research rounds, rows, Bedrock teacher stages, bundle."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -351,10 +352,15 @@ class SpecialistTest(unittest.TestCase):
             return "M1 H2 A9 H2 The result was 99"
         self.assertNotIn("postgame", prompt)
         self.assertNotIn("99", prompt)
-        if role == "teacher":
-            self.assertIn("especially closely: H2, M1\n", prompt)
-            self.assertNotIn("A9", prompt)
-            self.assertIn("A2  away could spread the floor", prompt)
+        if role in ("teacher", "control"):
+            self.assertNotRegex(prompt, r"\b[HAM][0-9]+\b")
+            self.assertIn("away could spread the floor", prompt)
+            if role == "teacher":
+                self.assertEqual(prompt.count("[Read closely]"), 2)
+                self.assertIn("[Read closely] home could spread the floor", prompt)
+                self.assertIn("[Read closely] matchup gets a second chance", prompt)
+            else:
+                self.assertNotIn("[Read closely]", prompt)
             return "The weak side could decide this one."
         if role != "matchup":
             self.assertNotIn("Home signal" if role == "away" else "Away signal", prompt)
@@ -408,6 +414,63 @@ class SpecialistTest(unittest.TestCase):
             research.specialist_reports(self.packet, self.ask)
         self.assertFalse(self.calls)
 
+    def test_whole_articles_are_shared_and_notes_are_routed(self):
+        docs = {}
+        for i, role in enumerate(("home", "away", "matchup")):
+            text = f"{role} opening\n" + "Ball movement. " * 1500 + f"{role} ending"
+            doc = dict(available_utc=self.packet["cutoff"], kind="preview", source_sha256=str(i) * 64,
+                       text_sha256="a" * 64, text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
+            docs[role] = doc
+            if role != "matchup":
+                self.packet["source"][role] = [doc[k] for k in ("source_sha256", "text_sha256", "kind", "available_utc")]
+        self.packet["reading"] = docs
+
+        def inspect(role, system, prompt):
+            for name, doc in docs.items():
+                self.assertEqual(doc["text"] in prompt, name == "matchup" or role == "matchup" or name == role)
+                self.assertNotIn(doc["source_sha256"], prompt)
+            return "Away may have an edge."
+
+        research.specialist_reports(self.packet, inspect)
+        with self.assertRaisesRegex(ValueError, "Blocked document"):
+            research.specialist_reports(dict(self.packet, skipped={"away": "screened"}), self.ask)
+        for updates, reason in (({"available_utc": self.packet["tipoff"]}, "Late document"),
+                                ({"text": "changed"}, "changed reading"),
+                                ({"text": "moneyline", "sha256": hashlib.sha256(b"moneyline").hexdigest()}, "Market")):
+            packet = copy.deepcopy(self.packet)
+            packet["reading"]["matchup"].update(updates)
+            with self.assertRaisesRegex(ValueError, reason):
+                research.specialist_reports(packet, self.ask)
+        docs["home"]["source_sha256"] = "c" * 64
+        with self.assertRaisesRegex(ValueError, "Changed team document"):
+            research.specialist_reports(self.packet, self.ask)
+        self.assertFalse(self.calls)
+
+    def test_concurrent_games_keep_separate_prompts_and_receipts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            names = ("alpha", "beta", "gamma")
+            pilot.write_json(run / "pregame.json", {
+                g: dict(self.packet, evidence={"H1": g, "A1": g}) for g in names})
+            pilot.write_json(run / "postgame.json", {g: {"tag": g} for g in names})
+
+            def generate(model, system, prompt, effort):
+                game, = [g for g in names if g in prompt]
+                if "postmortem" in system:
+                    self.assertEqual(json.loads(prompt)["postgame"]["tag"], game)
+                    answer = "H1"
+                else:
+                    answer = "Watch " + game
+                return dict(result=answer, usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                for _ in range(2):
+                    pilot.specialist_run(run, stanford=True, workers=3)
+                self.assertEqual(api.call_count, 15)
+            receipts = [json.loads(line) for line in (run / "responses.jsonl").read_text().splitlines()]
+            self.assertEqual(len({r["request"] for r in receipts}), 15)
+            self.assertEqual(pilot.read_json(run / "targets.json"), {g: "Watch " + g for g in names})
+
     def test_cached_run_separates_dev_and_train(self):
         dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
                    tipoff="2024-01-20T22:00:00Z")
@@ -415,17 +478,18 @@ class SpecialistTest(unittest.TestCase):
             run = Path(temp)
             pilot.write_json(run / "pregame.json", {"a": self.packet, "b": dev})
             pilot.write_json(run / "postgame.json", {"a": {"home": 99}})
-            roles = iter(["home", "away", "matchup", "postmortem", "teacher", "home", "away", "matchup"])
+            roles = iter(["home", "away", "matchup", "postmortem", "teacher", "control", "home", "away", "matchup"])
 
             def generate(model, system, prompt, effort):
                 return dict(result=self.ask(next(roles), system, prompt), usage={}, stop_reason="end_turn")
 
             with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
                 for _ in range(2):
-                    result = pilot.specialist_run(run, stanford=True, include_dev=True)
+                    result = pilot.specialist_run(run, stanford=True, include_dev=True, blind_control=True)
                     self.assertEqual(result["reports"], 2)
                     self.assertEqual(set(pilot.read_json(run / "targets.json")), {"a"})
-                self.assertEqual(api.call_count, 8)
+                    self.assertEqual(set(pilot.read_json(run / "controls.json")), {"a"})
+                self.assertEqual(api.call_count, 9)
                 pilot.write_json(run / "postgame.json", {"a": {}, "b": {}})
                 with self.assertRaises(ValueError):
                     pilot.specialist_run(run, stanford=True)

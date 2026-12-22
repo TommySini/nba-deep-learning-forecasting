@@ -764,9 +764,14 @@ def stanford_completion(model, system, prompt, *, effort=None):
     return response
 
 
-def specialist_run(run, *, stanford=False, limit=None, include_dev=False):
+def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False):
     """Resume one isolated first-party request per game and role, then validate the reports."""
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import partial
+    from threading import Lock
+
     _require(stanford, "specialists requires --stanford")
+    _require(workers in (1, 2, 3), "Expected one to three concurrent games")
     packets = read_json(run / "pregame.json")
     boxes = read_json(run / "postgame.json")
     train = {k for k, p in packets.items() if p["split"] == "train"}
@@ -782,7 +787,9 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False):
             _require(not item["usage"].get("fallback_credit"), "Subscription fallback detected")
             cache[item["request"]] = item
 
-    def ask(role, system, prompt):
+    lock = Lock()
+
+    def ask(game, role, system, prompt):
         key = research.value_hash([game, role, model, system, prompt])
         if key not in cache:
             if (run / "pause").exists():
@@ -793,44 +800,64 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False):
                 raise RuntimeError("Subscription or provider validation failed") from exc
             entry = dict(request=key, game=game, role=role, model=model, finished=now_utc(),
                          text=response["result"], usage=response["usage"], stop=response["stop_reason"])
-            with receipts.open("a") as stream:
+            with lock, receipts.open("a") as stream:
                 stream.write(json.dumps(entry) + "\n")
-            cache[key] = entry
+                cache[key] = entry
         item = cache[key]
         if item["usage"].get("fallback_credit") or any(item["usage"].get("server_tool_use", {}).values()):
             raise RuntimeError("Unexpected fallback credit or tool use")
         _require(item["stop"] == "end_turn", "Incomplete generation")
         return item["text"]
 
-    reports, targets, rejected = {}, {}, {}
-    keys = [k for k in packets if k in train] + ([k for k in packets if k not in train] if include_dev else [])
+    reports, targets, controls, rejected = {}, {}, {}, {}
+    keys = [k for k in packets if k in train or include_dev][:limit]
 
     def checkpoint():
-        for name, data in (("reports", reports), ("targets", targets), ("screen", dict(rejected=rejected))):
+        files = {"targets": targets, "screen": dict(rejected=rejected), "reports": reports}
+        if blind_control:
+            files["controls"] = controls
+        for name, data in files.items():
             path = run / (name + ".json")
             write_json(path.with_suffix(".tmp"), data)
             path.with_suffix(".tmp").replace(path)
 
     old = read_json(run / "reports.json") if (run / "reports.json").exists() else {}
-    _require(set(old) <= set(keys[:limit]), "Cannot shorten an existing run")
+    _require(blind_control or not (run / "controls.json").exists(), "Resume with --blind-control")
+    _require(set(old) <= set(keys), "Cannot shorten an existing run")
     _require(all(isinstance(text, str) for report in old.values() for text in report.values()),
              "Use a fresh run directory for long-form reports")
-    for i, game in enumerate(keys[:limit], 1):
+
+    def scout(game):
         packet = packets[game]
+        request = partial(ask, game)
         try:
-            scouts = research.specialist_reports(packet, ask)
-            if game in train:
-                targets[game] = research.hindsight_target(packet, scouts, boxes[game], ask)
-            reports[game] = scouts
+            scouts = research.specialist_reports(packet, request)
+            target = research.hindsight_target(packet, scouts, boxes[game], request) if game in train else None
+            control = research.final_column(scouts, request) if blind_control and game in train else None
+            return scouts, target, control, None
         except ValueError as exc:
-            rejected[game] = str(exc)
+            return None, None, None, str(exc)
+
+    # Keep only the active games in flight. Each game has an isolated pregame and teacher context.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(keys), workers):
+            group = keys[start:start + workers]
+            for game, (scouts, target, control, error) in zip(group, pool.map(scout, group)):
+                if error is not None:
+                    rejected[game] = error
+                else:
+                    reports[game] = scouts
+                    if target is not None:
+                        targets[game] = target
+                    if control is not None:
+                        controls[game] = control
+                _require(game not in old or reports.get(game) == old[game], "Changed existing reports")
+            i = start + len(group)
             if len(rejected) > max(3, i // 5):
-                raise RuntimeError("Too many incomplete or flagged reports") from exc
-        _require(game not in old or reports.get(game) == old[game], "Changed existing reports")
-        if (i % 4 == 0 or i == len(train)) and set(old) <= reports.keys():
-            checkpoint()
-            print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
-    checkpoint()
+                raise RuntimeError("Too many incomplete or flagged reports")
+            if (i // workers % 2 == 0 or i == len(keys)) and set(old) <= reports.keys():
+                checkpoint()
+                print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
     return dict(reports=len(reports), targets=len(targets), rejected=len(rejected))
 
 
@@ -1320,12 +1347,15 @@ def main():
     parser.add_argument("--stanford", action="store_true", help="Use Stanford Claude Code for direct-teacher or specialists")
     parser.add_argument("--limit", type=int, help="specialists: run the first N games, including cached games")
     parser.add_argument("--include-dev", action="store_true", help="specialists: also generate DEV reports without a teacher")
+    parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="specialists: concurrent games")
+    parser.add_argument("--blind-control", action="store_true", help="specialists: also write TRAIN columns without highlights")
     parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
     if args.stage == "specialists":
         if args.dry_run or (args.limit is not None and args.limit < 1):
             parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
-        print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev)))
+        print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev,
+                                       workers=args.workers, blind_control=args.blind_control)))
         return
     if args.stage == "forecast-examples" and args.out is None:
         parser.error("forecast-examples requires --out")

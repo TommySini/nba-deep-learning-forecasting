@@ -60,8 +60,21 @@ def validate_specialist_packet(packet):
     facts = packet["evidence"]
     _require({"H1", "A1"} <= facts.keys() and all(re.fullmatch(r"[HA](?:[1-9]|10)", k) for k in facts),
              "Unexpected evidence key")
+    texts = list(facts.values())
+    for role, doc in packet.get("reading", {}).items():
+        _require(role in SPECIALIST_TASKS and role not in packet.get("skipped", {}), "Blocked document")
+        _require(timestamp(doc["available_utc"]) <= cutoff, "Late document")
+        _require(all(re.fullmatch(r"[a-f0-9]{64}", doc[k]) for k in ("source_sha256", "text_sha256")),
+                 "Missing document provenance")
+        if role != "matchup":
+            _require([doc[k] for k in ("source_sha256", "text_sha256", "kind", "available_utc")]
+                     == packet["source"][role], "Changed team document")
+        text = doc["text"]
+        _require(text.strip() and hashlib.sha256(text.encode()).hexdigest() == doc["sha256"],
+                 "Missing or changed reading text")
+        texts.append(text)
     _require(not any(FORBIDDEN_CONTEXT.search(text) or re.search(r"\b(?:odds|bets?|betting|gambling)\b", text, re.I)
-                     for text in facts.values()), "Market or postgame language")
+                     for text in texts), "Market or postgame language")
     for side in packet.get("skipped", {}):
         _require(not any(k[0] == side[0].upper() and 4 <= int(k[1:]) <= 8 for k in facts), "Blocked excerpt")
 
@@ -70,7 +83,7 @@ FORBIDDEN_CONTEXT = re.compile(
     r"\b(?:money\s*line|point spread|(?:opening|closing|market|pregame|betting) odds|"
     r"betting (?:lines?|markets?|prices?|spreads?|totals?|favorites?)|odds (?:of |at )?[+-]?\d+|"
     r"gambling (?:lines?|markets?|prices?|odds)|sportsbooks?|polymarket|over[/ -]under|"
-    r"final score|postgame|recap|tonight.s win)\b", re.I)
+    r"final score(?![.?!]\s*(?:\n|$))|postgame|recap|tonight.s win)\b", re.I)
 
 SCOUT_SYSTEM = """Write like a basketball obsessive talking to a sharp coaching staff before tipoff.
 Find the detail someone skimming the standings would miss. Have a point of view. Follow an idea
@@ -130,6 +143,14 @@ def specialist_prompt(packet, role):
         if key[1:] == "10":
             value = ("Home" if key[0] == "H" else "Away") + " rotation. " + value
         rows.append(value)
+    if packet.get("reading"):
+        rows.append("\nRead the whole packet. Follow a detail from the reporting into a basketball "
+                    "consequence. Make it clear who benefits, why the other side might frustrate "
+                    "that advantage, and what you would need to see to change your mind. Treat "
+                    "anonymous Xs as unknown, even across sentences. The notes can describe past games.")
+        for source, heading in (("matchup", "Pregame preview"), ("home", "Home notes"), ("away", "Away notes")):
+            if source in packet["reading"] and (source == "matchup" or source == role or role == "matchup"):
+                rows.extend(("", heading, packet["reading"][source]["text"]))
     return "\n".join(rows)
 
 
@@ -161,10 +182,22 @@ Return just a few paragraph IDs separated by spaces, for example H2 A1 M3."""
     # Rebuild in pregame order. Never forward the selector's prose, numbers or ranking.
     emphasis = [key for key in paragraphs if key in selected]
     _require(emphasis, "No pregame paragraphs selected")
-    request = (FINAL_REPORT_TASK + "\nConsider these passages especially closely: " + ", ".join(emphasis)
-               + "\n\n" + "\n\n".join(f"{k}  {v}" for k, v in paragraphs.items()))
-    return pregame_prose(ask("teacher", "You are an NBA columnist working before tipoff. Use only the "
-                            "pregame reports. Leave out prices, results and paragraph IDs.", request))
+    return final_column(reports, ask, emphasis)
+
+
+def final_column(reports, ask, emphasis=()):
+    """Reuse the same writer without highlights for a matched pregame-only control."""
+    sections = []
+    for role in SPECIALIST_TASKS:
+        sections.append(role.title() + " scout")
+        for i, text in enumerate(re.split(r"\n\s*\n", reports[role].strip()), 1):
+            focus = role[0].upper() + str(i) in emphasis
+            sections.append(("[Read closely] " if focus else "") + text)
+    request = (FINAL_REPORT_TASK + "\nIf a passage is marked, pay special attention to it. "
+               "Write a standalone column without referring to scouts, labels or marks.\n\n" + "\n\n".join(sections))
+    return pregame_prose(ask("teacher" if emphasis else "control",
+                            "You are an NBA columnist working before tipoff. Use only the pregame reports. "
+                            "Leave out prices, results and paragraph IDs.", request))
 
 
 def _require(condition, message):
