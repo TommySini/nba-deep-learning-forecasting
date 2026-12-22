@@ -48,6 +48,7 @@ IHEART = "https://sports.iheart.com/content/"
 DENVER = "https://www.denverstiffs.com/"
 HEAT = "https://heatnation.com/"
 LAST_WORD = "https://lastwordonsports.com/basketball/"
+HEAVY = "https://heavy.com/sports/nba/"
 MAVS_BLOG = "https://mavsmadness.blogspot.com/"
 GOTHAM = "https://gothamcitysportsnews.blogspot.com/"
 DOCS = "https://www.docsports.com/"
@@ -432,6 +433,8 @@ def fox_story(raw, meta, fixtures, before):
             text = re.sub(r"(?<=[a-z]\.)(?=[A-Z])", " ", text)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
                             stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
+    if story and not title_date_matches(title, story[0]["game_date_et"]):
+        return
     if section == "NBA":
         return ap_capsule(story, before)
     if story and section == "fs/nba" and re.search(r"\(\d{1,2}-\d{1,2},", text[:80]):
@@ -468,7 +471,7 @@ def fox_story(raw, meta, fixtures, before):
             # the URL as well as the headline and lead, and a same-day publication.
             slug = url.rsplit("/", 1)[-1]
             if (row["published_utc"].astimezone(ET).date() != day or team_mentions(game, slug.replace("-", " ")) != 2
-                    or re.search(r"-[a-z]{3}-\d{2}-20\d{2}$", slug) or not title_date_matches(title, day.isoformat())
+                    or re.search(r"-[a-z]{3}-\d{2}-20\d{2}$", slug)
                     or not FORWARD.search(text[:1100])
                     or re.search(r"\b(?:beats?|defeats?|outlasts?|routs?|edged|defeated|topped|outlasted|"
                                  r"routed|fell to|won over|recap|highlights)\b", text[:100], re.I)):
@@ -848,7 +851,9 @@ def sitemap_revision(meta, pattern):
     if digest(xml) != source["sha256"]:
         raise ValueError("Corrupt preview sitemap")
     listing = re.sub(r"<!\[CDATA\[([^<\]]+)\]\]>", r"\1", xml.decode())
-    dates = re.findall(rf"<loc>{re.escape(meta['url'])}</loc>\s*<lastmod>([^<]+)</lastmod>", listing)
+    dates = re.findall(rf"<loc>{re.escape(meta['url'])}</loc>\s*"
+                       r"(?:<image:image>\s*<image:loc>[^<]+</image:loc>\s*</image:image>\s*)*"
+                       r"<lastmod>([^<]+)</lastmod>", listing)
     if len(dates) == 1 and stamp(dates[0]) <= stamp(source["retrieved_at_utc"]):
         return stamp(dates[0])
 
@@ -1104,6 +1109,45 @@ def last_word_story(raw, meta, fixtures, before):
                             title, text, review, market="NBA", before=before)
     if story and printed_tip_matches(story[0], f"When: {tip} {clock[2]}"):
         return story
+
+
+def heavy_story(raw, meta, fixtures, before):
+    """Verify a signed same-day availability column and its reviewed opening section."""
+    url, page, review = meta["url"], raw.decode(), meta.get("review")
+    path = re.fullmatch(re.escape(HEAVY) + r"([a-z-]+)/[\w-]+/", url)
+    if (not path or not review or meta["resolved_url"] != url
+            or f'<link rel="canonical" href="{url}"' not in page):
+        return
+    schemas = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+    posts = [s for s in map(json.loads, schemas) if s.get("@type") == "NewsArticle"]
+    if len(posts) != 1:
+        return
+    item = posts[0]
+    author = item["author"]["name"].strip()
+    if (item["url"] != url or item["mainEntityOfPage"] != url or item["publisher"]["name"] != "Heavy"
+            or item["author"]["@type"] != "Person" or not author or f'<meta name="author" content="{author}"' not in page):
+        return
+    published = stamp(item["datePublished"])
+    modified = stamp(item["dateModified"])
+    listed = sitemap_revision(meta, rf"https://heavy\.com/post-{path[1]}-sitemap-\d+\.xml")
+    # The team sitemap labels Eastern wall time as UTC. Require the same
+    # clock on the page, then use the later, explicitly zoned article time.
+    times = re.findall(r'<time [^>]*itemprop="dateModified" datetime="([^"]+)"', page)
+    if (published != modified or listed != modified.astimezone(ET).replace(tzinfo=UTC)
+            or [stamp(t) for t in times] != [modified]
+            or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page):
+        return
+    lines = [html.unescape(s.strip()) for s in item["articleBody"].splitlines() if s.strip() and "http" not in s]
+    count = review["paragraphs"]
+    text = "\n".join(lines[:count])
+    title = html.unescape(item["headline"])
+    if (not 1 <= count <= len(lines) or digest(text.encode()) != review["text_sha256"]
+            or lines[0] != review["passage"] or review.get("next_day") or "tonight" not in text[:1100].lower()
+            or PICKS.search(title + "\n" + text) or PROMO.search(text)):
+        return
+    received = min(stamp(m["retrieved_at_utc"]) for m in (meta["sitemap"], meta))
+    return published_story(fixtures, received, published, modified, "Heavy", url, url, title, text,
+                           review, market="NBA", before=before)
 
 
 def overall_records(text):
@@ -1757,7 +1801,8 @@ def league_story(raw, meta, codes):
 
 
 def preview_rows(games, config, syndicated=()):
-    columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story}
+    columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
+               HEAVY: heavy_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)
     for g in games:

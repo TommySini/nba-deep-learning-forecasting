@@ -67,7 +67,8 @@ def pdf_selection(raw, text):
         if (type(number) is not int or number < 1
                 or re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) != [str(number)]):
             raise ValueError("Packet excerpt differs from reviewed page")
-        excerpt = number == 1 or raw.get("header_checks", {}).get("statistics_through")
+        checks = raw.get("header_checks", {})
+        excerpt = (number == 1 and "section" not in checks) or checks.get("statistics_through")
         return ("pdf_excerpt" if excerpt else "scouting_section"), text
     if raw.get("scope") == "program_notes":
         selected = raw.get("program_pages")

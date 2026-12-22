@@ -625,25 +625,34 @@ def pdf_pages(raw_path):
 
 
 def packet_excerpt(page, number, opponent=None):
-    """Keep a complete lineup cover or a labeled opponent section on a later page."""
+    """Keep a complete lineup cover or a separately labeled opponent section."""
     if type(number) is not int or number < 1:
         return
     # These two bullet glyphs use private encodings in the Bucks and Pistons packets.
     lines = [" ".join(line.replace("\x01", "•").replace("\uf0b7", "•").split())
              for line in page.splitlines()]
-    if number == 1:
-        if opponent or not re.search(r"\bprobable start(?:ers|ing lineup)\b", " ".join(lines), re.I):
+    if not opponent:
+        if number != 1:
             return
+        if not re.search(r"\bprobable start(?:ers|ing lineup)\b", " ".join(lines), re.I):
+            return
+    elif number == 1:
+        # The Memphis front page has its own scouting column between the
+        # previous lineup and the historical anniversary feature.
+        header, footer = "BEAR NECESSITIES", "THIS DAY IN GRIZZLIES HISTORY"
+        if lines.count(header) != 1 or lines.count(footer) != 1:
+            return
+        lines = [line for line in lines[lines.index(header):lines.index(footer)] if line not in {".", "+"}]
     else:
-        starts = [i for i, line in enumerate(lines)
-                  if re.match(r"^(?:TONIGHT['’]S OPPONENT(?:$|:)|OPPONENT NOTES\b)", line)]
-        if not opponent or len(starts) != 1:
+        header = r"^(?:TONIGHT['’]S OPPONENT(?:$|:)|OPPONENT NOTES\b)"
+        starts = [i for i, line in enumerate(lines) if re.match(header, line)]
+        if len(starts) != 1:
             return
         start, = starts
         end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("NEXT OPPONENT")), len(lines))
         lines = lines[start:end]
-        if not re.search(rf"\b{re.escape(opponent)}\b", " ".join(lines)[:500], re.I):
-            return
+    if opponent and not re.search(rf"\b{re.escape(opponent)}\b", " ".join(lines)[:500], re.I):
+        return
     text = "\n".join(filter(None, lines))
     if len(text.split()) >= 150:
         return f"=== PDF PAGE {number} ===\n{text}"

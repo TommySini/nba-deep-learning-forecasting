@@ -402,7 +402,10 @@ def validate_packet_excerpt(doc, text, game, history, before, config):
                      and opponent in (g["home_abbr"], g["away_abbr"])), key=lambda g: g["scheduled_start_utc"])
         venue = "home" if opponent == prior["home_abbr"] else "away"
         assert checks[side + "_record"]["actual"] == before[prior["game_id"], venue]
-    name = nickname(game[side + "_team"]) if number > 1 else None
+    if "section" in evidence:
+        assert number == 1 and team == "MEM" and evidence["section"] == "BEAR NECESSITIES"
+        assert checks["header_date"] and checks["game_number"] and not issues
+    name = nickname(game[side + "_team"]) if number > 1 or "section" in evidence else None
     assert text and text == packet_excerpt(pages[number - 1], number, name)
 
 

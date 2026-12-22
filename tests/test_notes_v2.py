@@ -119,6 +119,19 @@ class NotesV2Tests(unittest.TestCase):
             self.assertIsNone(notes.packet_excerpt(value, 4, "Celtics"))
         self.assertIsNone(notes.packet_excerpt(analysis, 1))
 
+    def test_front_page_scouting_column_keeps_neither_standings_nor_anniversary(self):
+        column = "BEAR NECESSITIES\nGrizzlies host the Clippers. " + "The second unit has played well. " * 25
+        footer = "THIS DAY IN GRIZZLIES HISTORY"
+        page = "Clippers 41-37\n" + column + "\n.\n+\n" + footer + "\nOlder game"
+        text = notes.packet_excerpt(page, 1, "Clippers")
+        self.assertEqual(text, "=== PDF PAGE 1 ===\n" + column.strip())
+        source = dict(scope="packet_excerpt", source_page=1, header_checks={"section": "BEAR NECESSITIES"})
+        self.assertEqual(pregame.pdf_selection(source, text), ("scouting_section", text))
+        for bad in (column, page.replace("host the Clippers", "host the Kings"), page + "\n" + footer,
+                    footer + "\n" + column, column + "\n" + page):
+            self.assertIsNone(notes.packet_excerpt(bad, 1, "Clippers"))
+        self.assertIsNone(notes.packet_excerpt(page, 1))
+
     def test_advance_packet_requires_the_actual_previous_record_and_never_exposes_that_cover(self):
         prior = game("first", "2024-11-20T22:00:00Z", "BOS", "PHI")
         other = game("other", "2024-11-20T23:00:00Z", "CLE", "NYK")
@@ -1372,6 +1385,35 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(parse(dateModified="2024-12-17T23:05:00Z"))
             self.assertIsNone(parse(mainEntityOfPage={"@id": url}))
 
+    def test_heavy_requires_signed_selection_and_resolves_sitemap_clock_in_eastern(self):
+        url = previews.HEAVY + "new-york-knicks/celtics-preview/"
+        link = "https://heavy.com/post-new-york-knicks-sitemap-1.xml"
+        posted = "2024-12-17T20:04:00Z"
+        lead = self.lead.replace("on Tuesday night", "tonight")
+        text = lead + "\nThe starting lineup will change."
+        review = dict(game_id="first", paragraphs=2, passage=lead, text_sha256=previews.digest(text.encode()))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            def parse(clock="2024-12-17T15:04:00Z", published=posted, **changes):
+                item = {"@type": "NewsArticle", "publisher": {"name": "Heavy"}, "url": url, "mainEntityOfPage": url,
+                        "author": {"@type": "Person", "name": "Writer"}, "headline": "Knicks host Celtics",
+                        "articleBody": text + "\nhttps://example.org/\nOther news", "datePublished": published,
+                        "dateModified": published}
+                page = (f'<link rel="canonical" href="{url}"><meta name="author" content="Writer">'
+                        f'<time itemprop="dateModified" datetime="{published}"></time>'
+                        f'<meta property="article:published_time" content="{published}">'
+                        f'<script type="application/ld+json">{json.dumps(item | changes)}</script>')
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), review=review,
+                            sitemap=self.sitemap_receipt(url, link, clock))
+                return previews.heavy_story(page.encode(), meta, self.fixtures, {})
+
+            match, row = parse()
+            self.assertEqual((match, row["text"], row["available_utc"]), (self.game, text, stamp(posted)))
+            self.assertIsNone(parse(clock=posted))
+            self.assertIsNone(parse(clock="2024-12-17T18:04:00Z", published="2024-12-17T23:04:00Z"))
+            self.assertIsNone(parse(articleBody=text + " Edited."))
+            self.assertIsNone(parse(dateModified="2024-12-17T23:05:00Z"))
+            self.assertIsNone(parse(author={"@type": "Person", "name": "Elsewhere"}))
+
     def test_gotham_requires_signed_dated_visitor_first_listing_and_pregame_revision(self):
         url = previews.GOTHAM + "feeds/posts/default/82?alt=json"
         meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(),
@@ -2385,6 +2427,7 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(fixture, self.game)
         self.assertEqual(row["text"], payload["articleBody"])
         self.assertEqual(row["available_utc"], stamp("2024-12-17T17:00:00Z"))
+        self.assertIsNone(parse(dict(payload, headline="Celtics vs Knicks 11/17 Game Preview")))
         self.assertIsNone(parse(payload, dict(times, dateModified="2024-12-17T18:01:00-05:00")))
         self.assertIsNone(parse(dict(payload, articleBody="Bulls vs. Heat. Tuesday. BOTTOM LINE: " + self.lead)))
         self.assertIsNone(parse(dict(payload, articleBody="Boston beats New York. " + self.lead)))
