@@ -24,11 +24,11 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 |---|---:|---:|
 | Full team PDFs | 3,076 / 319 | 215 / 140 |
 | Add team game notes and labeled notes sections | 5,448 / 874 | 277 / 150 |
-| Add labeled scouting sections | 6,453 / 1,127 | 277 / 150 |
-| Add reviewed reprints and excerpts | 6,570 / 1,212 | 277 / 150 |
-| Add team-site previews and pregame features | 10,733 / 2,799 | 306 / 165 |
+| Add labeled scouting sections | 6,456 / 1,127 | 277 / 150 |
+| Add reviewed reprints and excerpts | 6,573 / 1,212 | 277 / 150 |
+| Add team-site previews and pregame features | 10,754 / 2,799 | 306 / 165 |
 
-League and wire previews cover 7,705 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 13,819 historical games and all 435 current games. Independent previews cover 919 more historical games, bringing the total to 14,738. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 7,833 historical games and 428 current games through Dec 21. Counting each game once across team, league and wire sources gives 13,873 historical games and all 435 current games. Independent previews cover 902 more historical games, bringing editorial coverage to 14,775. Separately labeled statistical comparisons add 68 games for a total of 14,843. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 The separate [league injury supplement](../docs/data_reconstruction.md#league-injury-reports) covers 8,926 historical games and all 435 current games through Dec 21. Each current report is dated within 15 minutes of the cutoff. In 414 of those games, both teams have player entries. The other 21 list one team. Injury reports do not affect the counts above.
 

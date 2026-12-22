@@ -129,13 +129,20 @@ def load_history(config, directory=None):
     return sorted(games.values(), key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
 
 
-def records_before(history):
-    """Each team's (wins, losses) before every game, from completed results only."""
+# The ESPN schedules include the championship. Its result never enters the
+# regular-season standings printed in subsequent previews.
+CUP_FINALS = {"espn:401607495", "espn:401734908", "espn:401809839", "espn:401909456"}
+
+
+def records_before(history, *, standings=False):
+    """Use scheduled games for release replay, official standings for new previews."""
     record, before = Counter(), {}
     for g in history:
         for side in ("home", "away"):
             key = (g["season"], g[side + "_abbr"])
             before[g["game_id"], side] = (record[key, "w"], record[key, "l"])
+        if standings and g["game_id"] in CUP_FINALS:
+            continue
         home_won = g["home_score"] > g["away_score"]
         record[(g["season"], g["home_abbr"]), "w" if home_won else "l"] += 1
         record[(g["season"], g["away_abbr"]), "l" if home_won else "w"] += 1

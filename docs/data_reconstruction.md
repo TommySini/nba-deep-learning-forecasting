@@ -93,7 +93,11 @@ Rebuilding requires the processed data, raw sources and local `opponent_notes`, 
 
 ### Matchup previews
 
-Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one preview per game. Filter on `preview_kind` to distinguish league pages (`league`), sports news services and broadcasters (`wire`), and independent local coverage (`independent`). None contribute a team side.
+Join `data/supplements/matchup_previews.parquet` by `game_id` for at most one source per matchup. Filter on `preview_kind` to distinguish league pages (`league`), news services and broadcasters (`wire`), independent local coverage (`independent`) and statistical comparisons (`statistical`). None contribute a team side.
+
+For previews that print each team's record, compare with the standings before the game. Keep the NBA Cup championship on the schedule and [omit its result from subsequent standings](https://www.nba.com/news/nba-cup-101). The frozen release still uses its original record calculation.
+
+Use a statistical comparison only when no editorial preview is selected. Verify both teams, both records, the Eastern date and tip, publication metadata and the matching `lastmod` entry from the publisher's saved sitemap. The receipt identifies the compressed XML under `data/raw/matchup_previews/sitemaps/` by SHA-256. For fuboTV Staff, keep the pregame lead and the two Stats and Trends sections. For Fubo Sports Desk, keep only the two five-category player leader tables. The publisher discloses AI-assisted writing. Exclude that prose, live widgets, ads and betting content. The collected leader averages were checked against prior regular-season box scores at the published precision.
 
 A team can republish wire copy. A credit in a byline, dateline or copyright notice identifies some of these stories. Treat the dated Spurs preview series as shared, including editions that name only the posting editor. To catch other uncredited copies, compare previews of the same game across sites. Treat them as shared when at least 85% of the smaller set of distinct seven-word phrases appear in both texts, with at least 50 phrases in each set. A shared preview cannot supply a team side. This comparison excludes dedicated notes and scouting sections.
 

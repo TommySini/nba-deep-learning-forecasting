@@ -34,6 +34,7 @@ FOX_OTHER = "https://www.foxsports.com/stories/other/"
 FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
 FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
 GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
+FUBO = "https://www.fubo.tv/news/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
@@ -199,6 +200,8 @@ def ap_capsule(story, before):
 
 def substantial_preview(game, row):
     text = row["text"]
+    if row["url"].startswith(FUBO):
+        return text.count(" Leader:") == 10 or len(text.split()) >= 200
     if len(text.split()) >= 230:
         return True
     # Early-season AP capsules can have no last-ten section. Require analysis
@@ -524,6 +527,99 @@ def local_story(raw, meta, fixtures, before=None):
         return story
 
 
+def statistical_story(raw, meta, fixtures, before):
+    """Use the static matchup tables, with the publisher's dated sitemap as revision evidence."""
+    url = meta["url"]
+    page = raw.decode()
+    if (not url.startswith(FUBO + "nba/") or meta["resolved_url"] != url
+            or f'<link rel="canonical" href="{url}"' not in page):
+        return
+    source = meta["sitemap"]
+    if (not re.fullmatch(re.escape(FUBO) + r"post-sitemap\d*\.xml", source["url"])
+            or source["resolved_url"] != source["url"] or not re.fullmatch("[0-9a-f]{64}", source["sha256"])):
+        raise ValueError("Invalid statistical preview sitemap")
+    xml = gzip.decompress((RAW / "sitemaps" / (source["sha256"] + ".gz")).read_bytes())
+    if digest(xml) != source["sha256"]:
+        raise ValueError("Corrupt statistical preview sitemap")
+    dates = re.findall(rf"<loc>{re.escape(url)}</loc>\s*<lastmod>([^<]+)</lastmod>", xml.decode())
+    if len(dates) != 1:
+        return
+    modified = stamp(dates[0])
+    schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    graph = {node["@id"]: node for schema in schemas
+             for node in json.loads(schema).get("@graph", []) if "@id" in node}
+    item, web = graph.get(url + "#article"), graph.get(url)
+    if (not item or not web or item["@type"] != "NewsArticle" or web["@type"] != "WebPage"
+            or "NBA" not in item["articleSection"] or item["mainEntityOfPage"]["@id"] != url
+            or item["publisher"]["@id"] != FUBO + "#organization" or web["url"] != url):
+        return
+    published = stamp(item["datePublished"])
+    received = min(stamp(m["retrieved_at_utc"]) for m in (source, meta))
+    if (not published <= modified <= received
+            or any(stamp(n["datePublished"]) != published
+                   or stamp(n.get("dateModified", n["datePublished"])) != modified for n in (item, web))):
+        return
+    for key, value in (("published_time", published), ("modified_time", modified)):
+        times = re.findall(rf'<meta property="article:{key}" content="([^"]+)"', page)
+        if key == "modified_time" and not times and modified == published:
+            continue
+        if [stamp(t) for t in times] != [value]:
+            return
+    body = page.partition('class="entry-content single-post__content">')[2].partition("</article>")[0]
+    title = html.unescape(item["headline"])
+    day = published.astimezone(ET).date()
+    clocks = re.findall(r"<strong>Game Time:</strong> ([^<]+)", body)
+    dates = re.findall(r"<strong>Game (?:Day|Date):</strong> ([^<]+)", body)
+    if (len(clocks) != 1 or not clocks[0].endswith(" ET") or len(dates) != 1
+            or dates[0].removeprefix(f"{day:%A}, ").replace(" 0", " ") != f"{day:%B} {day.day}, {day.year}"):
+        return
+    eligible = [g for c, g in fixtures.get(published.date(), ()) if modified <= c and "home_score" in g
+                and g["game_date_et"] == day.isoformat() and team_mentions(g, title) == 2
+                and printed_tip_matches(g, "Game time: " + clocks[0])]
+    if len(eligible) != 1:
+        return
+    game = eligible[0]
+    author = item["author"]["name"]
+    text = statistical_text(body, author, game, before)
+    if not text or PICKS.search(text) or PROMO.search(text):
+        return
+    return game, dict(publisher=author, evidence="publisher_revision", available_utc=modified, published_utc=published,
+                      url=url, article_id=url, title=title, text=text)
+
+
+def statistical_text(body, author, game, before):
+    """Keep the dated comparison or both leader tables. Omit all live and promotional content."""
+    if author == "fuboTV Staff":
+        lead = re.findall(r"<p>([^<]{100,})</p>", body.partition("<h2>")[0])
+        sections = re.findall(r"<h2>([^<]+ Stats and Trends)</h2>\s*<ul>(.*?)</ul>", body, re.S)
+        if (len(lead) != 1 or not fixture_records(game, lead[0], before) or len(sections) != 2
+                or team_mentions(game, " ".join(h for h, _ in sections)) != 2):
+            return
+        text = html.unescape(lead[0])
+        for label, trends in sections:
+            lines = re.findall(r"<li>([^<]+)</li>", trends)
+            if len(lines) < 4 or not all(re.search(r"\d", line) for line in lines):
+                return
+            text += "\n" + label + "\n" + html.unescape("\n".join(lines))
+        return text
+    if author == "Fubo Sports Desk":
+        # This byline discloses AI-assisted prose. Select only the two stat blocks.
+        blocks = re.findall(r"<h4>([^<]+) (\(\d+-\d+, [^)]+\))</h4>\s*<p>(.*?)</p>", body, re.S)
+        if (len(blocks) != 2 or {t for t, *_ in blocks} != {game[s + "_team"] for s in SIDES}
+                or not fixture_records(game, " ".join(t + " " + r for t, r, _ in blocks), before)):
+            return
+        results = []
+        for team, record, values in blocks:
+            rows = [" ".join(line.split()) for line in strip_html(values).splitlines() if line.strip()]
+            stats = ("Points", "Rebounds", "Assists", "Steals", "Blocks")
+            if len(rows) != len(stats) or any(
+                    not re.fullmatch(rf"{stat} Leader: [^\d<>]+, \d+(?:\.\d+)? {stat[0]}PG", line)
+                    for stat, line in zip(stats, rows)):
+                return
+            results.extend([team + " " + record, *rows])
+        return "\n".join(results)
+
+
 def explicit_fixture_date(game, title, lead):
     """A date in a two-team headline or an explicit meeting date, never a past score."""
     day = date.fromisoformat(game["game_date_et"])
@@ -688,7 +784,7 @@ def league_story(raw, meta, codes):
 
 def preview_rows(games, config, syndicated=()):
     fixtures, codes = defaultdict(list), {}
-    before = records_before(g for g in games if "home_score" in g)
+    before = records_before((g for g in games if "home_score" in g), standings=True)
     for g in games:
         cutoff = cutoff_of(g, config)
         for offset in range(4):
@@ -710,6 +806,9 @@ def preview_rows(games, config, syndicated=()):
             matches = [fox_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(GAZETTE):
             matches = [gazette_story(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(FUBO):
+            kind = "statistical"
+            matches = [statistical_story(raw, meta, fixtures, before)]
         elif LOCAL.fullmatch(meta["url"]):
             kind = "independent"
             matches = [local_story(raw, meta, fixtures, before)]
@@ -732,8 +831,9 @@ def preview_rows(games, config, syndicated=()):
             key = digest(text.encode())
             if texts.setdefault(key, gid) != gid:
                 raise ValueError(f"Same story matched different games at {gid}")
-            # Independent columns fill gaps only, including when the wire copy is hosted by a team.
-            rank = (kind == "independent", received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
+            # Keep editorial coverage ahead of fallback statistical tables.
+            tier = {"independent": 1, "statistical": 2}.get(kind, 0)
+            rank = (tier, received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
                     -row["available_utc"].timestamp(), received)
             if gid not in found or rank < found[gid][0]:
                 found[gid] = rank, dict(game_id=gid, season=game["season"], away_abbr=game["away_abbr"],
@@ -752,7 +852,7 @@ def preview_rows(games, config, syndicated=()):
         cutoff = cutoff_of(game, config)
         if item["available_utc"] > cutoff or ("home_score" not in game and item["retrieved_at_utc"] > cutoff):
             raise ValueError(f"Late syndicated preview for {gid}")
-        if gid in selected and selected[gid]["preview_kind"] != "independent":
+        if gid in selected and selected[gid]["preview_kind"] in ("league", "wire"):
             continue
         fields = ("publisher", "url", "title", "source_sha256", "raw_path", "published_utc",
                   "available_utc", "retrieved_at_utc")

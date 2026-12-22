@@ -1006,7 +1006,7 @@ def discover(team, slug, start, end, index, *, upcoming=False):
 
 
 def validate_articles(directory, games, config):
-    before = records_before(g for g in games if "home_score" in g)
+    before = records_before((g for g in games if "home_score" in g), standings=True)
     index = game_index(games)
     seen = set()
     selected = defaultdict(set)
@@ -1033,7 +1033,7 @@ def validate_articles(directory, games, config):
 
 
 def collect(directory, games, config, *, upcoming=False):
-    before = records_before(g for g in games if "home_score" in g)
+    before = records_before((g for g in games if "home_score" in g), standings=True)
     index = game_index(games)
     targets = [g for g in games if not upcoming or "home_score" not in g]
     if not targets:

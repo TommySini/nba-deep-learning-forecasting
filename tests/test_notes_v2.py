@@ -1021,6 +1021,56 @@ class MatchupPreviewTests(unittest.TestCase):
                          class_list=["news_cat-preview", "news_cat-nba"], title={"rendered": "Knicks host Celtics"},
                          content={"rendered": "<p>" + self.lead + "</p>", "protected": False})
 
+    def test_cup_final_has_pregame_records_but_does_not_change_standings(self):
+        final = dict(self.game, game_id="espn:401734908")
+        games = [self.game, final, self.rematch]
+        before = notes.records_before(games, standings=True)
+        self.assertEqual(before[final["game_id"], "home"], (1, 0))
+        self.assertEqual(before["second", "away"], (1, 0))
+        self.assertEqual(before["second", "home"], (0, 1))
+        self.assertEqual(notes.records_before(games)["second", "away"], (2, 0))
+
+    def test_static_stats_require_matching_records_tip_and_sitemap_and_exclude_widgets(self):
+        url = previews.FUBO + "nba/knicks-celtics/"
+        published = "2024-12-17T13:15:00Z"
+        base = dict(datePublished=published)
+        item = dict(base, headline="Boston Celtics at New York Knicks", articleSection=["NBA"],
+                    publisher={"@id": previews.FUBO + "#organization"}, author={"name": "Fubo Sports Desk"},
+                    mainEntityOfPage={"@id": url}, **{"@id": url + "#article", "@type": "NewsArticle"})
+        web = dict(base, url=url, **{"@id": url, "@type": "WebPage"})
+        header = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{published}">'
+                  '<script type="application/ld+json">' + json.dumps({"@graph": [web, item]}) + '</script>'
+                  '<div class="entry-content single-post__content"><p>AI introduction</p>'
+                  '<strong>Game Date:</strong> December 17, 2024<br><strong>Game Time:</strong> 07:00 PM ET<br>')
+        stats = "<br>".join(f"<strong>{k} Leader:</strong> Player, 7.5 {k[0]}PG"
+                            for k in ("Points", "Rebounds", "Assists", "Steals", "Blocks"))
+        body = "".join(f"<h4>{team} ({record}, #1 in division)</h4><p>{stats}</p>"
+                       for team, record in (("Boston Celtics", "12-3"), ("New York Knicks", "11-4")))
+        raw = (header + body + "<div>Live results</div></article>").encode()
+        before = {("first", "away"): (12, 3), ("first", "home"): (11, 4)}
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            path = Path(folder) / "sitemaps"
+            path.mkdir()
+
+            def parse(response, revision=published):
+                xml = f"<url><loc>{url}</loc><lastmod>{revision}</lastmod></url>".encode()
+                sha = previews.digest(xml)
+                (path / (sha + ".gz")).write_bytes(gzip.compress(xml))
+                link = previews.FUBO + "post-sitemap4.xml"
+                source = dict(url=link, resolved_url=link, sha256=sha, retrieved_at_utc=self.received.isoformat())
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), sitemap=source)
+                return previews.statistical_story(response, meta, self.fixtures, before)
+
+            game, row = parse(raw)
+            self.assertEqual(game, self.game)
+            self.assertEqual(row["text"].count("Leader:"), 10)
+            self.assertNotIn("AI introduction", row["text"])
+            self.assertNotIn("Live results", row["text"])
+            for a, b in [(b"12-3", b"12-4"), (b"07:00", b"08:00"), (b"Boston Celtics (", b"Bobcats ("),
+                         (b"December 17", b"December 18"), (b"PPG", b"PPG betting")]:
+                self.assertIsNone(parse(raw.replace(a, b)))
+            self.assertIsNone(parse(raw, "2024-12-17T23:01:00Z"))
+
     def test_wire_chooses_the_first_game_and_never_moves_a_late_edit_to_the_rematch(self):
         first, row = previews.wire_game(self.item, self.received, self.fixtures)
         self.assertEqual(first, self.game)
