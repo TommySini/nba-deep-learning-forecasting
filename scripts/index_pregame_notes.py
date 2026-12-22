@@ -55,6 +55,12 @@ def pdf_selection(raw, text):
     """Game programs can contain advertising and previews of other fixtures."""
     if raw.get("scope") == "weekly_calendar":
         return "matchup_preview", text
+    if raw.get("scope") == "packet_excerpt":
+        number = raw["source_page"]
+        if (type(number) is not int or number < 1
+                or re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) != [str(number)]):
+            raise ValueError("Packet excerpt differs from reviewed page")
+        return ("pdf_excerpt" if number == 1 else "scouting_section"), text
     if raw.get("scope") == "program_notes":
         selected = raw.get("program_pages")
         pages = {int(m[1]): m[0].rstrip() for m in re.finditer(

@@ -579,6 +579,31 @@ def pdf_pages(raw_path):
     return [page.extract_text() or "" for page in PdfReader(io.BytesIO(body)).pages]
 
 
+def packet_excerpt(page, number, opponent=None):
+    """Keep a complete lineup cover or a labeled opponent section on a later page."""
+    if type(number) is not int or number < 1:
+        return
+    # These two bullet glyphs use private encodings in the Bucks and Pistons packets.
+    lines = [" ".join(line.replace("\x01", "•").replace("\uf0b7", "•").split())
+             for line in page.splitlines()]
+    if number == 1:
+        if opponent or not re.search(r"\bprobable start(?:ers|ing lineup)\b", " ".join(lines), re.I):
+            return
+    else:
+        starts = [i for i, line in enumerate(lines)
+                  if re.match(r"^(?:TONIGHT['’]S OPPONENT(?:$|:)|OPPONENT NOTES\b)", line)]
+        if not opponent or len(starts) != 1:
+            return
+        start, = starts
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("NEXT OPPONENT")), len(lines))
+        lines = lines[start:end]
+        if not re.search(rf"\b{re.escape(opponent)}\b", " ".join(lines)[:500], re.I):
+            return
+    text = "\n".join(filter(None, lines))
+    if len(text.split()) >= 150:
+        return f"=== PDF PAGE {number} ===\n{text}"
+
+
 def hawks_weekly_preview(page, game):
     """Select one dated matchup in the Hawks' weekly calendar, with 1-based PDF text lines."""
     home = game["home_abbr"] == "ATL"

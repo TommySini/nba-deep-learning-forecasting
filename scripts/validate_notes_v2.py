@@ -15,10 +15,11 @@ from urllib.parse import parse_qsl, urlsplit
 
 from collect_notes_v2 import (
     CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, blocks_text, hawks_weekly_preview, load_history, working_history,
-    note_text, note_texts, pdf_pages, post_game, read_rows, records_before, strip_html, team_for_slug, utc,
+    header_checks, note_text, note_texts, packet_excerpt, pdf_pages, post_game, read_rows, records_before, strip_html,
+    team_for_slug, utc,
 )
 from collect_pilot import stamp
-from postgame_screen import postgame_flags
+from postgame_screen import nickname, postgame_flags
 
 OUTCOME_FIELDS = {"home_score", "away_score", "home_win", "winner", "margin", "result"}
 NOTES_HEADINGS = {"SERIES NOTES", "NEWS AND NOTES", "TRAIL BLAZERS NOTES", "INJURY NOTES"}
@@ -354,6 +355,37 @@ def validate_archived_article(doc, body, cutoff, history, config, text):
         assert text == archived_article_sections(markup, source["game_notes_sections"])
 
 
+def validate_packet_excerpt(doc, text, game, history, before, config):
+    source, team = doc["source"], doc["team"]
+    assert team in (game["home_abbr"], game["away_abbr"])
+    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+    pages = pdf_pages(source["raw_path"])
+    number = source["source_page"]
+    assert doc["pages"] == 1 and type(number) is int and 1 <= number <= len(pages)
+    # On two-column covers the PDF can list both team names, then both
+    # records. Match the full headings in order before assigning a record.
+    record = r"(\(\d+-\d+\))"
+    headings = (rf"({re.escape(game['away_team'])})\n([^\n]{{1,180}}\n)?"
+                rf"({re.escape(game['home_team'])})\n{record} +{record}")
+    cover = re.sub(headings, r"\1 \4\n\2\3 \5", pages[0], count=1, flags=re.I)
+    issues, checks = header_checks(cover, game, team, before, config)
+    assert checks["header_date"]
+    side = "away" if team == game["home_abbr"] else "home"
+    if issues:
+        # An advance edition can carry the opponent's record from one game
+        # earlier. Check it against that fixture and never select this cover.
+        assert number > 1 and doc["tier"] == "archive_proven"
+        assert issues == [side + "_record_contradicts_history"]
+        opponent = game[side + "_abbr"]
+        prior = max((g for g in history if g["season"] == game["season"]
+                     and g["scheduled_start_utc"] < game["scheduled_start_utc"]
+                     and opponent in (g["home_abbr"], g["away_abbr"])), key=lambda g: g["scheduled_start_utc"])
+        venue = "home" if opponent == prior["home_abbr"] else "away"
+        assert checks[side + "_record"]["actual"] == before[prior["game_id"], venue]
+    name = nickname(game[side + "_team"]) if number > 1 else None
+    assert text and text == packet_excerpt(pages[number - 1], number, name)
+
+
 def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
     if rebuild_pairs and (history_directory is None or Path(history_directory).resolve() == Path(directory).resolve()):
         raise ValueError("Rebuilding the pair index requires a separate supplement and frozen history directory")
@@ -433,6 +465,8 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert parsedate_to_datetime(source["last_modified"]) <= captured
             if "cdx_digest" in source:
                 assert base64.b32encode(hashlib.sha1(body).digest()).decode() == source["cdx_digest"]
+            if source.get("scope") == "packet_excerpt":
+                validate_packet_excerpt(d, text, game, history, before, config)
             if source.get("scope") == "weekly_calendar":
                 assert d["team"] == "ATL" and d["kind"] == "archived_origin" and d["pages"] == 1
                 assert urlsplit(source["url"]).hostname == "atlantahawkspr.files.wordpress.com"

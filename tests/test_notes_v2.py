@@ -19,7 +19,7 @@ import collect_recent_articles as articles
 import index_pregame_notes as pregame
 from notes_snapshot import availability_time
 from collect_pilot import stamp
-from validate_notes_v2 import api_notes_blocks, archived_notes_list
+from validate_notes_v2 import api_notes_blocks, archived_notes_list, validate_packet_excerpt
 
 CONFIG = json.loads(notes.CONFIG_PATH.read_text())
 
@@ -63,6 +63,54 @@ class NotesV2Tests(unittest.TestCase):
         for selection in ([], [4, 2], [2, 2], [0], [5], [6]):
             with self.assertRaises(ValueError):
                 pregame.pdf_selection(dict(source, program_pages=selection), text)
+
+    def test_reviewed_packet_sections_keep_the_physical_page_and_stop_at_the_next_opponent(self):
+        analysis = "The guards defend well on the road. " * 25
+        first = "PROBABLE STARTING LINEUP\n" + analysis
+        page = "OTHER GAMES\nTONIGHT’S OPPONENT\nBoston Celtics\n" + analysis + "\nNEXT OPPONENT\nChicago"
+        cover = notes.packet_excerpt(first, 1)
+        excerpt = notes.packet_excerpt(page, 4, "Celtics")
+        self.assertEqual(excerpt, "=== PDF PAGE 4 ===\nTONIGHT’S OPPONENT\nBoston Celtics\n" + analysis.strip())
+        source = dict(scope="packet_excerpt", source_page=4)
+        self.assertEqual(pregame.pdf_selection(source, excerpt), ("scouting_section", excerpt))
+        self.assertEqual(pregame.pdf_selection(dict(source, source_page=1), cover), ("pdf_excerpt", cover))
+        with self.assertRaises(ValueError):
+            pregame.pdf_selection(source, cover)
+        for value in (analysis, page + "\n" + page, page.replace("Boston Celtics", "Knicks"), "OPPONENT NOTES Celtics"):
+            self.assertIsNone(notes.packet_excerpt(value, 4, "Celtics"))
+        self.assertIsNone(notes.packet_excerpt(analysis, 1))
+
+    def test_advance_packet_requires_the_actual_previous_record_and_never_exposes_that_cover(self):
+        prior = game("first", "2024-11-20T22:00:00Z", "BOS", "PHI")
+        other = game("other", "2024-11-20T23:00:00Z", "CLE", "NYK")
+        today = game("second", "2024-11-21T23:00:00Z", "NYK", "BOS")
+        history = [prior, other, today]
+        before = notes.records_before(history)
+        analysis = "The Celtics have two guards back in the rotation. " * 20
+        front = "Boston Celtics (0-0) at New York Knicks (0-1) on November 21, 2024\nProbable starters\n" + analysis
+        page = "OPPONENT NOTES\n" + analysis
+        source = dict(raw_path="packet.pdf", source_page=2, header_checks={"manual_date_and_matchup_verified": True})
+        doc = dict(team="NYK", pages=1, tier="archive_proven", source=source)
+        text = notes.packet_excerpt(page, 2, "Celtics")
+
+        def replay(cover=front, article=doc, selected=text):
+            with patch("validate_notes_v2.pdf_pages", return_value=[cover, page]):
+                validate_packet_excerpt(article, selected, today, history, before, CONFIG)
+
+        replay()
+        columns = "Boston Celtics\nNovember 21, 2024\nNew York Knicks\n(0-0) (0-1)\n" + analysis
+        replay(columns)
+        with self.assertRaises(AssertionError):
+            replay(columns.replace("(0-0) (0-1)", "(0-1) (0-0)"))
+        for replacement in ("Celtics (0-1)", "Celtics (2-0)", "Celtics (12-5)"):
+            with self.assertRaises(AssertionError):
+                replay(front.replace("Celtics (0-0)", replacement))
+        with self.assertRaises(AssertionError):
+            replay(article=dict(doc, tier="site_timestamped"))
+        with self.assertRaises(AssertionError):
+            replay(article=dict(doc, source=dict(source, source_page=1)), selected=notes.packet_excerpt(front, 1))
+        with self.assertRaises(AssertionError):
+            replay(selected=text + " Unrelated.")
 
     def test_scouting_sections_keep_the_matchup_without_site_furniture(self):
         def extract(team, *lines):
