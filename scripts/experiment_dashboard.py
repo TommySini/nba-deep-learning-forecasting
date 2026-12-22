@@ -48,9 +48,11 @@ def scorecard(row):
 def pilot_panel(panel, expanded=False):
     """Keep each report cohort separate and show uncertainty on the same DEV games."""
     counts = panel["games"]
-    columns = "".join(f"<th>{group} ({counts[group]:,})</th>" for group in GROUPS)
+    labels = panel.get("labels", {})
+    columns = "".join(f"<th>{escape(labels.get(group, group))} ({counts[group]:,})</th>" for group in GROUPS)
     models = panel["models"]
-    references = {"paired_delta": "Published stats", "blend_delta": "Net rating blend + counts",
+    references = {"network_delta": "Lineup network · no prices", "paired_delta": "Published stats",
+                  "blend_delta": "Net rating blend + counts",
                   "previous_delta": "Blend + prior season", "market_delta": "Cutoff moneyline"}
     references = {key: label for key, label in references.items() if any(key in row for row in models.values())}
     options = []
@@ -156,7 +158,7 @@ def render(rows, pilot=None):
         reserved=reserved or "<li>None</li>", queue=queue_rows, data=data)
 
 
-PAGE = """<!doctype html>
+PAGE_START = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -228,7 +230,22 @@ ul {{ padding-left: 20px; }}
 </head>
 <body class="auto">
 <main>
-<h1>NBA forecasting autoresearch</h1>
+"""
+
+TABLE_CONTROLS = """
+  for (const select of document.querySelectorAll(".pilot select")) {{
+    const intervals = select.closest(".pilot").querySelectorAll("[data-ref]");
+    const compare = () => intervals.forEach(el => {{ el.hidden = el.dataset.ref !== select.value; }});
+    select.addEventListener("change", compare);
+    compare();
+  }}
+  for (const t of document.querySelectorAll("table.stack")) {{
+    const names = [...t.tHead.rows[0].cells].map(c => c.textContent);
+    for (const r of t.tBodies[0].rows) [...r.cells].forEach((c, i) => c.dataset.l = names[i] || "");
+  }}
+"""
+
+PAGE = PAGE_START + """<h1>NBA forecasting autoresearch</h1>
 <p class="meta">Updated {updated} · {runs} runs in the ledger · ${available:.2f} of the ${cap:.0f} compute cap available</p>
 <p class="lede">Best kept DEV Brier on the published split. Lower is better. Compare against the moneyline on quoted games only.</p>
 <div class="tiles">{tiles}</div>
@@ -265,17 +282,7 @@ ul {{ padding-left: 20px; }}
 <script type="application/json" id="data">{data}</script>
 <script>
 {{
-  for (const select of document.querySelectorAll(".pilot select")) {{
-    const intervals = select.closest(".pilot").querySelectorAll("[data-ref]");
-    const compare = () => intervals.forEach(el => {{ el.hidden = el.dataset.ref !== select.value; }});
-    select.addEventListener("change", compare);
-    compare();
-  }}
-  for (const t of document.querySelectorAll("table.stack")) {{
-    const names = [...t.tHead.rows[0].cells].map(c => c.textContent);
-    for (const r of t.tBodies[0].rows) [...r.cells].forEach((c, i) => c.dataset.l = names[i] || "");
-  }}
-  const data = JSON.parse(document.getElementById("data").textContent);
+""" + TABLE_CONTROLS + """  const data = JSON.parse(document.getElementById("data").textContent);
   const colors = ["var(--s1)", "var(--s2)", "var(--s3)"];
   const legend = document.getElementById("legend");
   data.series.forEach((s, i) => {{
@@ -351,12 +358,36 @@ ul {{ padding-left: 20px; }}
 """
 
 
+def render_study(study):
+    """A standalone TRAIN/DEV scorecard using the dashboard's matched-cohort tables."""
+    tiles = "".join(f'<div class="tile"><span class="label">{escape(label)}</span>'
+                    f'<span class="value">{number(value)}</span><span class="note">Quoted DEV · Brier</span></div>'
+                    for label, value in study["highlights"].items())
+    notes = "".join(f"<li>{escape(note)}</li>" for note in study["notes"])
+    panels = "".join(pilot_panel(panel, expanded=i == 0) for i, panel in enumerate(study["panels"]))
+    return (PAGE_START.format() + '<p class="meta">NBA FORECASTING &nbsp; / &nbsp; LOCAL EXPERIMENTS</p>'
+            '<h1>What improves the forecast?</h1>'
+            f'<p class="lede">{escape(study["summary"])}</p><div class="tiles">{tiles}</div>'
+            f'<h2>Findings</h2><ul class="lede">{notes}</ul><h2>Matched games</h2>'
+            '<p class="lede">Lower Brier scores are better. The last column shows the difference on the '
+            'paired DEV games and a 95% interval from resampling game dates. Negative values favor the row. '
+            'Use the selector in each table to change the comparison.</p>'
+            f'{panels}<h2>How to read these scores</h2><p class="lede">{escape(study["method"])}</p>'
+            '</main><script>' + TABLE_CONTROLS.format() + '</script></body></html>')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("output", type=Path)
     parser.add_argument("--ledger", type=Path, default=ROOT / "results/experiments.jsonl")
-    parser.add_argument("--pilot", type=Path, help="Include a local forecasting pilot with matched cohorts")
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--pilot", type=Path, help="Include a local forecasting pilot with matched cohorts")
+    view.add_argument("--study", type=Path, help="Show only the full-cohort study in a local results record")
     args = parser.parse_args()
+    if args.study:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(render_study(json.loads(args.study.read_text())["full_cohort"]))
+        return
     rows = [json.loads(line) for line in args.ledger.read_text().splitlines() if line.strip()]
     if not rows:
         raise SystemExit("The experiment ledger is empty")

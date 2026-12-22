@@ -11,7 +11,7 @@ import torch
 from scipy.special import ndtr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from experiment_dashboard import GROUPS, pilot_panel, scorecard
+from experiment_dashboard import GROUPS, pilot_panel, render_study, scorecard
 from run_experiment import (injury_difference, injury_features, net_rating_prior,
                             previous_season_adjustment, score)
 from run_gradient_boosting import FEATURE_NAMES
@@ -146,6 +146,21 @@ class AvailabilityTest(unittest.TestCase):
         self.assertIn("<td>0.25000</td><td>0.04000</td><td>0.04000</td>", current)
         del result["off_market_games"]
         self.assertIn("<td>0.25000</td><td>–</td><td>0.04000</td>", scorecard({"scores": {"DEV": result}}))
+
+    def test_study_selects_lineup_control_and_limits_results_to_dev(self):
+        delta = {"n": 2, "delta": .02, "day_ci95": [-.01, .05]}
+        panel = {"title": "Both PDFs", "note": "Pregame material",
+                 "games": dict(zip(GROUPS, (40, 4, 24, 2))),
+                 "labels": {"DEV with reports": "DEV · 2 PDFs"},
+                 "models": {"Lineup network · no prices": {"DEV with reports": .18},
+                            "Encoder": {"DEV with reports": .20, "TEST": .12345, "network_delta": delta}}}
+        html = render_study({"highlights": {"A & B": .18}, "notes": [], "panels": [panel],
+                             "summary": "Overview", "method": "TRAIN only"})
+        self.assertIn("A &amp; B", html)
+        self.assertIn("DEV · 2 PDFs (2)", html)
+        self.assertIn('<option value="network_delta">Lineup network · no prices</option>', html)
+        self.assertNotIn("0.12345", html)
+        self.assertNotIn("Compute budget", html)
 
     def test_pilot_panel_limits_display_to_matched_train_dev_cohorts(self):
         comparison = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}

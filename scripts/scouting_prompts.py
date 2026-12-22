@@ -60,7 +60,7 @@ def validate_specialist_packet(packet):
     facts = packet["evidence"]
     _require({"H1", "A1"} <= facts.keys() and all(re.fullmatch(r"[HA](?:[1-9]|10)", k) for k in facts),
              "Unexpected evidence key")
-    _require(not any(FORBIDDEN_CONTEXT.search(text) or re.search(r"\b(?:odds|bets?|betting)\b", text, re.I)
+    _require(not any(FORBIDDEN_CONTEXT.search(text) or re.search(r"\b(?:odds|bets?|betting|gambling)\b", text, re.I)
                      for text in facts.values()), "Market or postgame language")
     for side in packet.get("skipped", {}):
         _require(not any(k[0] == side[0].upper() and 4 <= int(k[1:]) <= 8 for k in facts), "Blocked excerpt")
@@ -69,7 +69,8 @@ def validate_specialist_packet(packet):
 FORBIDDEN_CONTEXT = re.compile(
     r"\b(?:money\s*line|point spread|(?:opening|closing|market|pregame|betting) odds|"
     r"betting (?:lines?|markets?|prices?|spreads?|totals?|favorites?)|odds (?:of |at )?[+-]?\d+|"
-    r"gambling|sportsbooks?|polymarket|over[/ -]under|final score|postgame|recap|tonight.s win)\b", re.I)
+    r"gambling (?:lines?|markets?|prices?|odds)|sportsbooks?|polymarket|over[/ -]under|"
+    r"final score|postgame|recap|tonight.s win)\b", re.I)
 
 SCOUT_SYSTEM = """Write like a basketball obsessive talking to a sharp coaching staff before tipoff.
 Find the detail someone skimming the standings would miss. Have a point of view. Follow an idea

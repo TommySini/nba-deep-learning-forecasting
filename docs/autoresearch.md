@@ -33,6 +33,33 @@ Use `--previous-season` to replace the ten league-average games in that prior wi
 
 An experiment is kept when it lowers the DEV Brier of the arm it targets by at least 0.0005 on the published split **and** does not raise the pooled season-shuffled CV Brier (seed 230). Report-arm changes are judged on DEV with reports and must not worsen DEV. Ties keep the simpler code. A discarded commit is reverted; its ledger row stays. A commit still on the branch is a kept experiment.
 
+## Full training split on the Mac
+
+Render the [aggregate results](../results/local_forecasting.json) without loading private evidence or model weights.
+
+```sh
+.venv/bin/python scripts/experiment_dashboard.py --study results/local_forecasting.json runs/experiments/local_forecasting/full-study/scorecard.html
+```
+
+All final base fits use the 13,208 paper TRAIN games. DEV has 1,794 games through January 15, 2025. Five lack a cutoff moneyline. The table compares lower-is-better Brier scores on identical games. The two source subsets overlap. A team source can be shorter than a full PDF.
+
+| Forecast | Quoted DEV (1,789) | Sources for both teams (374) | Two full PDFs (87) |
+| --- | ---: | ---: | ---: |
+| Moneyline | 0.20142 | 0.19915 | 0.18034 |
+| Lineup network without price labels | 0.20419 | 0.20237 | 0.18234 |
+| Same network with a TF-IDF correction when a PDF is present | 0.20415 | 0.20201 | 0.18120 |
+| Separate network combining the lineup forecast with Qwen4 and MiniLM | 0.20427 | 0.20198 | 0.18183 |
+
+**Statistics.** Start with the price-free lineup network. It reduced quoted DEV Brier by 0.00623 relative to the earlier improved model (paired 95% interval −0.00962 to −0.00286). Update opponent-adjusted strength using completed earlier game days. Forecast minutes from past rotations and pregame availability, then weight each player's prior production by expected minutes. The neural ensemble learns corrections to these ratings and roster forecasts. Select five settings on earlier-season TRAIN predictions. The minutes and rating features use earlier games and pregame availability. Replacing DEV labels left the checked fits unchanged.
+
+**Language models.** The full-split runs compare Qwen2.5-0.5B-Instruct and 3-bit Qwen4-35B-A3B. Reuse frozen computations, tune low-rank adapters in the final attention layer and train probability heads. The [BAM study](https://arxiv.org/pdf/2607.09921#page=7) motivates postmortem supervision and soft targets. The [multitask distillation work](https://aclanthology.org/2023.findings-acl.507.pdf#page=4) motivates separate prediction and explanation losses. Here the intermediate targets are shooting efficiency, ball security, offensive rebounding, free throws and which of these pregame contrasts proved important. Only TRAIN targets use realized box scores. Mask missing boxes. The stricter model must forecast the winner through the four predicted factors. Other versions can predict the winner directly. Price smoothing uses only TRAIN quotes at cutoff. The separate [Claude specialist pilot](writer.md#three-specialists-and-a-train-only-teacher) tests long-form writing.
+
+**Intermediate targets.** On the same game summary with 30% label smoothing, the auxiliary loss reduced Brier for seed 230. Averaging probabilities over five paired seeds reversed the ranking. The win-only ensemble scored 0.21586 and the multitask ensemble scored 0.21694. In a separate outcome-only run, adding projected rotation features to the four-factor Qwen4 model reduced Brier from 0.21819 to 0.21324. The small Qwen model reached 0.21221 with a projected rotation summary and smoothed win labels. These inputs and objectives differ, so the scores do not identify a model-size effect.
+
+**Combination.** Fit the second network on 9,519 paired out-of-fold forecasts. Each base model trains on earlier seasons before predicting 2015–17, 2018–20 or 2021–22. A matched statistics-only recalibration tests the contribution of Qwen. Use the scorecard to switch the comparison between the price-free lineup network and the moneyline.
+
+**Source tiers.** The December 22 snapshot yielded usable pregame prose on 12,865 TRAIN games and every DEV game. Keep all games by using a pregame statistical summary where prose is missing. Among 87 DEV games with two complete PDFs, both yielded selected prose on 63. Cleveland appears in 24 of 87 and Detroit in 21. The shared-preview correction scored 0.17101 on the 87 after searching DEV, yet scored 0.20675 overall. In a matched MiniLM check, adding the two team passages to the shared preview raised loss by 0.00557 on the 87. File availability reflects selection of games. Treat these comparisons as exploratory. Intervals resample dates 10,000 times and omit uncertainty from searching many settings. Publisher timestamps, screening and masking cannot rule out retrospective revisions or recall. Confirm any report advantage on future games.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
@@ -43,7 +70,7 @@ Render the [aggregate results](../results/local_forecasting.json) alongside the 
 
 **Which split to trust.** Keep the chronological comparison. As a check, train on earlier seasons and score one season at a time from 2018–19 through 2023–24. Use whole-season shuffles to check sensitivity to training membership. Refit every learned stage, including the writer, before interpreting shuffled report scores. For a new model, freeze the recipe and timestamp forecasts for future games. The published holdout stays separate.
 
-**Which baseline to scale.** Use the previous season's rating, updated with current net rating, rest and pregame injury counts. The table reports game-weighted Brier on three overlapping groups. Each shuffle uses six folds and covers the same 14,404 games.
+**Earlier baseline.** Use the previous season's rating, updated with current net rating, rest and pregame injury counts. The table reports game-weighted Brier on three overlapping groups. Each shuffle uses six folds and covers the same 14,404 games.
 
 | Model | DEV, 1,794 games | Rolling, 7,025 games | Shuffles, seeds 230, 231, 232 |
 | --- | ---: | ---: | --- |
@@ -154,6 +181,7 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | done | Local | Measure Qwen2.5-14B and Qwen4-35B-A3B LoRA training and inference on the M5 Pro |
 | queued | Local | Season-fold cross-fitted writer adapters, required before any report-arm claim on shuffled seasons |
 | done | Local | Cross-fit the 646-game structured Qwen4 pilot and train a separate network to combine its predictions with statistics |
+| done | Local | Fit full-split lineup networks and Qwen adapters, compare intermediate targets and text encoders, and learn combinations on earlier-season forecasts |
 | running | Local | Give the home, away and matchup scouts room for long-form tactical analysis. Compare a TRAIN column guided by postmortem paragraph selection, random pregame paragraphs and forecast-only training |
 | queued | Local | Compare a frontier forecaster on the same isolated sections with calibration fitted on TRAIN. Discard the earlier batched forecasts |
 | done | Local | Train a Qwen adapter to condense three reviewed Claude sections and forecast a probability. Compare five-sample medians with a separate binary loss |
