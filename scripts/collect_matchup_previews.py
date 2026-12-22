@@ -18,8 +18,9 @@ import pyarrow.parquet as pq
 from capture_pregame_notes import DEST, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, cutoff_of, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
-from collect_recent_articles import (RESULT, SCOUTING, archive_time, fixture_records, mentions_opponent,
+from collect_recent_articles import (RESULT, SCOUTING, archive_time, fixture_records, fixture_sentence, mentions_opponent,
                                      reports_final, title_date_matches)
+from collect_rich_stats import NBA_ABBR
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
 from notes_snapshot import digest, stamp
@@ -39,7 +40,8 @@ DENVER = "https://www.denverstiffs.com/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(
-    r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html(?:\?(?:ls=[\w%:-]+(?:&left=true)?)?)?")
+    r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html"
+    r"(?:\?(?:(?:ls=slt&)?ls=[\w%:-]+(?:&left=true)?)?)?")
 # Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
     "soaringdownsouth": "ATL", "hardwoodhoudini": "BOS", "swarmandsting": "CHA",
@@ -207,6 +209,17 @@ def substantial_preview(game, row):
         return text.count(" Leader:") == 10 or len(text.split()) >= 200
     if len(text.split()) >= 230:
         return True
+    if row["url"].startswith(FOX) and game["season"] == 2019:
+        # Early editions have no BOTTOM LINE label. Both clubs get a
+        # statistical comparison and a separately named injury list.
+        analysis = text.partition("\n")[2]
+        for side in ("away", "home"):
+            nickname = game[side + "_team"].split()[-1]
+            analysis, heading, status = analysis.rpartition(nickname + " Injuries:")
+            if not heading or not status.strip():
+                return False
+        return (len(analysis.split()) >= 80 and team_mentions(game, analysis) == 2
+                and len(re.findall(r"\b\d{1,2}-\d{1,2}\b", analysis)) >= 4 and bool(SCOUTING.search(analysis)))
     # Early-season AP capsules can have no last-ten section. Require analysis
     # of both teams before the injury list, independently of the fixture header.
     if row["url"].startswith(FOX_CAPSULE) or row["publisher"] == "Associated Press":
@@ -254,7 +267,7 @@ def fox_story(raw, meta, fixtures, before):
     if len(pages) != 1 or len(articles) != 1:
         return
     page, item = pages[0], articles[0]
-    if (page["url"] != url or item["@id"] != url + "#article" or item["articleSection"] != section
+    if (page["url"] != url or item["@id"] != url + "#article" or item.get("articleSection") != section
             or item["mainEntityOfPage"]["@id"] != page["@id"]
             or any(page[k] != item[k] for k in ("datePublished", "dateModified"))):
         return
@@ -272,6 +285,24 @@ def fox_story(raw, meta, fixtures, before):
                             stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
     if section == "NBA":
         return ap_capsule(story, before)
+    if story and section == "fs/nba" and re.search(r"\(\d{1,2}-\d{1,2},", text[:80]):
+        game, row = story
+        day = date.fromisoformat(game["game_date_et"])
+        clock = re.search(rf"; {day:%A}, (\d{{1,2}}(?::\d\d)? p\.m\. E[DS]T)", text[:350])
+        if not clock or not fixture_records(game, text[:clock.start()], before):
+            return
+        if game["season"] == 2019 and ":" not in clock[1]:
+            # The 2019–20 feed lists only the hour, including for :15 and :30 tips.
+            # Require publication an hour before even that earlier time. Omit the
+            # clock from extracted text and keep the unedited listing in the receipt.
+            hour = stamp(game["scheduled_start_utc"]).replace(minute=0)
+            if (not printed_tip_matches(dict(game, scheduled_start_utc=iso(hour)), "When: " + clock[1])
+                    or row["available_utc"] > hour - timedelta(hours=1)):
+                return
+            row = dict(row, text=text[:clock.start()] + "\n" + text[clock.end():].lstrip())
+            story = game, row
+        elif not printed_tip_matches(game, "When: " + clock[1]):
+            return
     if story and (dated or not labeled):
         # FOX used the same dated format for previews and recaps. Never
         # carry the result of the first game forward to a rematch.
@@ -412,7 +443,10 @@ def local_story(raw, meta, fixtures, before=None):
     wordpress = site in ("raptorsrepublic", "213hoops", "cavaliersnation") or site in THUNDER_COLUMNS
     thunder = site == "dailythunder"
     review = meta.get("review")
-    if review and (wordpress or thunder or not match[2]):
+    if review and (wordpress or thunder):
+        return
+    reviewed_excerpt = bool(review and not match[2])
+    if reviewed_excerpt and not meta.get("sitemap"):
         return
     if wordpress and site != "213hoops" and not match[2]:
         return
@@ -467,6 +501,14 @@ def local_story(raw, meta, fixtures, before=None):
             lines = [("p", "", p) for p in re.findall(r"<p>(.*?)</p>", body, re.S)]
     else:
         lines = re.findall(r'<(p|h2) id="inline-text-(\d+)"[^>]*>(.*?)</\1>', body, re.S)
+        if reviewed_excerpt:
+            # Stop at the last reviewed paragraph about this game, before
+            # predictions, future schedules or unrelated player history.
+            last = review.get("through_paragraph")
+            end = [i for i, (tag, number, _) in enumerate(lines) if tag == "p" and int(number) == last]
+            if type(last) is not int or len(end) != 1:
+                raise ValueError("Missing or repeated final paragraph of reviewed preview")
+            lines = lines[:end[0] + 1]
     paragraphs = []
     for tag, number, markup in lines:
         line = " ".join(strip_html(markup).split())
@@ -490,6 +532,16 @@ def local_story(raw, meta, fixtures, before=None):
             continue
         paragraphs.append(line)
     text = "\n".join(paragraphs)
+    if reviewed_excerpt:
+        # Newer permalinks omit the date. Pin the same-day entry in the
+        # publisher's quarterly sitemap as well as the reviewed passage.
+        day = published.astimezone(ET).date()
+        quarter = f"q{(day.month + 2) // 3}y{day.year}"
+        source = f"https://{match[1]}.com/articles-sitemap.xml?quarter_year={quarter}"
+        revision = sitemap_revision(meta, re.escape(source))
+        if not revision or revision.astimezone(ET).date() != day or modified < published:
+            return
+        modified = max(modified, revision)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
                             publisher, url, url, title, text, review, market=MARKETS[site], before=before)
     if not story:
@@ -508,6 +560,10 @@ def local_story(raw, meta, fixtures, before=None):
                 record = (before or {}).get((game["game_id"], side))
                 if not record or not re.search(rf"\b{record[0]}-{record[1]} {name}\b", lead):
                     return
+        elif reviewed_excerpt:
+            if not (fixture_sentence(game, MARKETS[site], review["passage"], same_day=True)
+                    or re.search(rf"\b{day:%A}, (?:{day:%B}|{day:%b}\.?) {day.day}\b", lead)):
+                return
         elif not explicit_fixture_date(game, title, lead):
             return
     labeled = re.search(r"\bpreview\b", title, re.I)
@@ -530,6 +586,20 @@ def local_story(raw, meta, fixtures, before=None):
         return story
 
 
+def sitemap_revision(meta, pattern):
+    """Read a single revision timestamp from the exact archived publisher listing."""
+    source = meta["sitemap"]
+    if (not re.fullmatch(pattern, source["url"])
+            or source["resolved_url"] != source["url"] or not re.fullmatch("[0-9a-f]{64}", source["sha256"])):
+        raise ValueError("Invalid preview sitemap")
+    xml = gzip.decompress((RAW / "sitemaps" / (source["sha256"] + ".gz")).read_bytes())
+    if digest(xml) != source["sha256"]:
+        raise ValueError("Corrupt preview sitemap")
+    dates = re.findall(rf"<loc>{re.escape(meta['url'])}</loc>\s*<lastmod>([^<]+)</lastmod>", xml.decode())
+    if len(dates) == 1 and stamp(dates[0]) <= stamp(source["retrieved_at_utc"]):
+        return stamp(dates[0])
+
+
 def wordpress_revision(raw, meta, site):
     """Require agreement between the archived sitemap, canonical page and article metadata."""
     url = meta["url"]
@@ -537,17 +607,9 @@ def wordpress_revision(raw, meta, site):
     if (not url.startswith(site) or meta["resolved_url"] != url
             or f'<link rel="canonical" href="{url}"' not in page):
         return
-    source = meta["sitemap"]
-    if (not re.fullmatch(re.escape(site) + r"post-sitemap\d*\.xml", source["url"])
-            or source["resolved_url"] != source["url"] or not re.fullmatch("[0-9a-f]{64}", source["sha256"])):
-        raise ValueError("Invalid preview sitemap")
-    xml = gzip.decompress((RAW / "sitemaps" / (source["sha256"] + ".gz")).read_bytes())
-    if digest(xml) != source["sha256"]:
-        raise ValueError("Corrupt preview sitemap")
-    dates = re.findall(rf"<loc>{re.escape(url)}</loc>\s*<lastmod>([^<]+)</lastmod>", xml.decode())
-    if len(dates) != 1:
+    modified = sitemap_revision(meta, re.escape(site) + r"post-sitemap\d*\.xml")
+    if not modified:
         return
-    modified = stamp(dates[0])
     schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
     graph = {node["@id"]: node for schema in schemas
              for node in json.loads(schema).get("@graph", []) if "@id" in node}
@@ -557,7 +619,7 @@ def wordpress_revision(raw, meta, site):
             or item["publisher"]["@id"] != site + "#organization" or web["url"] != url):
         return
     published = stamp(item["datePublished"])
-    received = min(stamp(m["retrieved_at_utc"]) for m in (source, meta))
+    received = min(stamp(m["retrieved_at_utc"]) for m in (meta["sitemap"], meta))
     if (not published <= modified <= received
             or any(stamp(n["datePublished"]) != published
                    or stamp(n.get("dateModified", n["datePublished"])) != modified for n in (item, web))):
@@ -748,7 +810,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     if modified > cutoff or ("home_score" not in game and received > cutoff):
         return
     # A reviewed passage can establish the fixture for an unlabeled column.
-    # A local story still needs a dated permalink and an unambiguous two-team headline.
+    # A local story still needs independent date evidence and an unambiguous two-team headline.
     if review:
         quote = review["passage"]
         if (game["game_id"] != review["game_id"] or len(quote.split()) < 8
@@ -821,7 +883,16 @@ def league_story(raw, meta, codes):
     """Read only the story from the pre-tip state. Ignore scoreboards and other page content."""
     url = meta["url"]
     if legacy := LEGACY_GAME.fullmatch(url):
-        return archived_preview(raw, meta, codes.get(legacy[1]))
+        code = legacy[1]
+        # In 2012–13 the NBA used NOH. The schedule keeps the franchise code NOP.
+        if "/NOH" in code or code.endswith("NOH"):
+            game = codes.get(code.replace("NOH", NBA_ABBR["NOH"]))
+            side = "away" if "/NOH" in code else "home"
+            if not game or game["season"] != 2012 or game[side + "_team"] != "New Orleans Hornets":
+                return
+        else:
+            game = codes.get(code)
+        return archived_preview(raw, meta, game)
     match = GAME.fullmatch(url)
     if not match or meta.get("resolved_url", url) != url:
         return
@@ -902,8 +973,9 @@ def preview_rows(games, config, syndicated=()):
             rank = (tier, received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
                     -row["available_utc"].timestamp(), received)
             if gid not in found or rank < found[gid][0]:
+                reviewed = bool(meta.get("review")) or row["article_id"] in meta.get("reviews", {})
                 found[gid] = rank, dict(game_id=gid, season=game["season"], away_abbr=game["away_abbr"],
-                                        preview_kind=kind, reviewed=row["article_id"] in meta.get("reviews", {}),
+                                        preview_kind=kind, reviewed=reviewed,
                                         home_abbr=game["home_abbr"], game_date_et=date.fromisoformat(game["game_date_et"]),
                                         cutoff_utc=cutoff, **row, text_sha256=key, raw_path=str(path.relative_to(ROOT)),
                                         source_sha256=meta["sha256"], retrieved_at_utc=received)
