@@ -24,7 +24,7 @@ from collect_rich_stats import NBA_ABBR
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
 from notes_snapshot import digest, stamp
-from postgame_screen import postgame_flags
+from postgame_screen import nickname, postgame_flags
 
 RAW = ROOT / "data/raw/matchup_previews"
 INDEX = DEST.parent / "matchup_previews.parquet"
@@ -438,7 +438,29 @@ def cleveland_preview(item, meta, fixtures, before):
     return preview_entry(game, "FOX Sports", url, title, body, published, modified)
 
 
-def fox_story(raw, meta, fixtures, before):
+def rematch_excerpt(story, review, codes):
+    """Omit the previous game's result when its UTC date is today's local game date."""
+    if not story:
+        return
+    game, row = story
+    day = date.fromisoformat(game["game_date_et"])
+    code = (day - timedelta(days=1)).strftime("%Y%m%d/") + game["away_abbr"] + game["home_abbr"]
+    prior = codes.get(code)
+    if (not prior or "home_score" not in prior or prior["game_id"] != review.get("previous_game_id")
+            or review.get("game_id") != game["game_id"] or digest(row["text"].encode()) != review.get("text_sha256")):
+        return
+    tip = stamp(prior["scheduled_start_utc"])
+    if tip.date() != day or tip >= row["published_utc"]:
+        return
+    winner, loser = sorted(SIDES, key=lambda s: prior[s + "_score"], reverse=True)
+    score = f"{prior[winner + '_score']}-{prior[loser + '_score']}"
+    lead = f"In the last matchup on {day:%B} {day.day} the {nickname(prior[winner + '_team'])} won {score} "
+    before, found, after = row["text"].partition(lead)
+    if found and before.endswith(". ") and re.match(r"led by [^.]{1,160}\. TOP PERFORMERS: ", after):
+        return game, dict(row, text=before + after.split(". ", 1)[1])
+
+
+def fox_story(raw, meta, fixtures, before, codes=None):
     """Preview slugs recur across seasons. Only use the story currently bound to that URL."""
     url = meta["url"]
     section = next((label for prefix, label in FOX_SECTIONS.items() if url.startswith(prefix)), None)
@@ -484,7 +506,11 @@ def fox_story(raw, meta, fixtures, before):
     if story and not title_date_matches(title, story[0]["game_date_et"]):
         return
     if section == "NBA":
-        return ap_capsule(story, before)
+        capsule = ap_capsule(story, before)
+        review = meta.get("review") or {}
+        if "previous_game_id" in review:
+            return rematch_excerpt(capsule, review, codes or {})
+        return capsule
     if story and section == "fs/nba" and re.search(r"\(\d{1,2}-\d{1,2},", text[:80]):
         game, row = story
         day = date.fromisoformat(game["game_date_et"])
@@ -2735,7 +2761,7 @@ def preview_rows(games, config, syndicated=()):
             reviews = meta.get("reviews", {})
             matches = (wire_game(item, received, fixtures, reviews.get(str(item["id"]))) for item in json.loads(raw))
         elif meta["url"].startswith(tuple(FOX_SECTIONS)):
-            matches = [fox_story(raw, meta, fixtures, before)]
+            matches = [fox_story(raw, meta, fixtures, before, codes)]
         elif FOX_ARCHIVE.fullmatch(meta["url"]) or FOX_MSN.fullmatch(meta["url"]):
             matches = [archived_fox_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(DEVDISCOURSE):

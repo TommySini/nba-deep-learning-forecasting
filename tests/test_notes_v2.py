@@ -1002,7 +1002,7 @@ class NotesV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             articles.legacy_article(markup.replace("pid-news-", "pid-"), url, captured)
 
-    def test_archived_bulls_and_raptors_columns_use_month_day_year(self):
+    def test_archived_preview_series_use_month_day_year(self):
         def record(team, name, path, headline, digits):
             g = dict(game("g", "2021-02-17T23:00Z", "BOS", "CLE"), away_abbr=team, away_team=name)
             url = "https://www.nba.com/" + path + digits
@@ -1018,7 +1018,12 @@ class NotesV2Tests(unittest.TestCase):
         for series in [
             ("CHI", "Chicago Bulls", "bulls/gameday/chuck-checks-", "Chuck Checks In - 02.17.21"),
             ("CHI", "Chicago Bulls", "bulls/gameday/keys-game-bulls-celtics-", "Keys to the Game: Bulls at Celtics"),
+            ("CHI", "Chicago Bulls", "bulls/news/gameday-bulls-celtics-", "Keys to the Game: Bulls at Celtics"),
             ("TOR", "Toronto Raptors", "raptors/gameday-", "Game Preview: Raptors at Celtics"),
+            ("TOR", "Toronto Raptors", "raptors/game-day-", "Game Day: Raptors at Celtics"),
+            ("TOR", "Toronto Raptors", "raptors/gamepreview-", "Game Day: Raptors at Celtics"),
+            ("SAC", "Sacramento Kings", "kings/blog/preview-kings-celtics-", "Preview: Kings at Celtics"),
+            ("WAS", "Washington Wizards", "wizards/wizards-celtics-preview-", "Preview: Wizards at Celtics"),
         ]:
             with self.subTest(path=series[2]):
                 self.assertEqual(record(*series, "021721")["game_id"], "g")
@@ -1119,6 +1124,35 @@ class NotesV2Tests(unittest.TestCase):
         title = "Game Preview vs Cavaliers 11/01/24"
         self.assertTrue(check(title, detail, path="/sixers/news/cle11012024"))
         self.assertIsNone(check(title, detail, path="/sixers/news/cle11022024"))
+
+    def test_archived_edition_checks_the_series_clock_or_dated_permalink(self):
+        fixture = dict(game("g", "2020-01-08T01:00:00Z", "BOS", "CLE", date="2020-01-07"),
+                       away_abbr="MIN", away_team="Minnesota Timberwolves")
+
+        def check(clock, suffix=""):
+            body = f"The Celtics have a strong defense.\nWhen: {clock} CT"
+            return articles.archived_edition(fixture, "MIN", "/timberwolves/news/scouting-report" + suffix,
+                                             "Scouting Report | Wolves at Celtics", body, "matchup_preview",
+                                             body, notes.records_before([fixture]), same=False)
+
+        self.assertTrue(check("7 p.m."))
+        self.assertIsNone(check("6 p.m."))
+        self.assertTrue(check("TBD", "-01-07-20"))
+        self.assertIsNone(check("TBD", "-01-07-19"))
+        self.assertIsNone(check("TBD", "-01-07/20"))
+
+    def test_bulls_wrong_year_requires_exact_series_and_same_day_evidence(self):
+        fixture = dict(game("g", "2019-01-21T18:00:00Z", "CLE", "BOS"), away_abbr="CHI", away_team="Chicago Bulls")
+        before = {("g", "home"): (9, 38), ("g", "away"): (10, 36)}
+        title = "Keys to the Game: Bulls at Cavaliers (01.21.18)"
+        path = "/bulls/gameday/keys-game-bulls-cavaliers-012118"
+        lead = "The Chicago Bulls (10-36) visit the Cleveland Cavaliers (9-38)."
+        self.assertTrue(articles.bulls_year_misprint(fixture, title, path, lead, before))
+        for changed in [(title, path, lead.replace("10-36", "10-35")), (title, path[:-1] + "7", lead),
+                        (title.replace("at", "vs"), path, lead), (title, path, "The Bulls faced the Cavs.")]:
+            self.assertFalse(articles.bulls_year_misprint(fixture, *changed, before))
+        fixture["game_date_et"] = "2020-01-21"
+        self.assertFalse(articles.bulls_year_misprint(fixture, title, path, lead, before))
 
     def test_archived_story_verifies_bytes_time_and_only_extracts_the_body(self):
         games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE")]
@@ -3325,6 +3359,24 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIn("CLEVELAND CAVALIERS (12-3)\nC One\nPF Two", parse()[1]["text"])
         self.assertIsNone(parse(articleBody=body.replace("11-4", "10-5")))
         self.assertIsNone(parse(articleBody=body.replace("PG Five", "", 1)))
+
+    def test_ap_back_to_back_requires_previous_game_score_date_and_reviewed_text(self):
+        prior = game("prior", "2024-12-17T02:00:00Z", "NYK", "BOS", date="2024-12-16", away_score=114)
+        line = "In the last matchup on December 17 the Celtics won 114-110 led by 28 points from Brown."
+        tail = "TOP PERFORMERS: Both teams are shooting well."
+        row = dict(text=f"{self.lead} {line} {tail}", published_utc=stamp("2024-12-17T08:00:00Z"))
+        review = dict(game_id="first", previous_game_id="prior", text_sha256=previews.digest(row["text"].encode()))
+
+        def extract(previous=prior, article=row, receipt=review):
+            return previews.rematch_excerpt((self.game, article), receipt, {"20241216/BOSNYK": previous})
+
+        self.assertEqual(extract()[1]["text"], self.lead + " " + tail)
+        self.assertIsNone(extract(dict(prior, away_score=115)))
+        self.assertIsNone(extract(dict(prior, scheduled_start_utc="2024-12-16T23:00:00Z")))
+        self.assertIsNone(extract(article=dict(row, published_utc=stamp("2024-12-17T01:59:00Z"))))
+        self.assertIsNone(extract(article=dict(row, text=row["text"] + " Updated.")))
+        self.assertIsNone(extract(receipt=dict(review, previous_game_id="other")))
+        self.assertIsNone(extract(receipt=dict(review, game_id="second")))
 
     def test_fox_uses_the_article_revision_and_the_actual_capsule_matchup(self):
         url = previews.FOX + "celtics-knicks-preview"
