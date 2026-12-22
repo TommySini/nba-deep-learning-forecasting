@@ -69,7 +69,7 @@ def standardized(scaler, values):
     return torch.tensor(np.nan_to_num(scaler.transform(values)), dtype=torch.float32)
 
 
-def injury_coefficients(x, y, target, seasons, differences):
+def injury_coefficients(x, y, target, seasons, differences, prior=None):
     """Fit a correction to statistics errors on seasons held out inside TRAIN."""
     active = np.any(differences != 0, axis=1)
     if not active.any() or len(np.unique(seasons)) < 2:
@@ -82,6 +82,8 @@ def injury_coefficients(x, y, target, seasons, differences):
         models = statistics_models(standardized(scaler, x[fit]), target[fit])
         dev = standardized(scaler, x[evaluate])
         forecasts = np.mean([predict(model, dev) for model in models], axis=0, dtype=float)
+        if prior is not None:
+            forecasts = (forecasts + prior[evaluate]) / 2
         residual[evaluate] = y[evaluate] - forecasts
     # No intercept keeps the base probability for tied counts or missing reports.
     return Ridge(alpha=100, fit_intercept=False).fit(differences[active], residual[active]).coef_
@@ -134,7 +136,8 @@ def fit_forecasts(inputs, boosting_params):
 
     if "train_injuries" in inputs:
         coefficients = injury_coefficients(inputs["train_x"], inputs["train_y"], target,
-                                           inputs["train_seasons"], inputs["train_injuries"])
+                                           inputs["train_seasons"], inputs["train_injuries"],
+                                           inputs.get("train_prior"))
     booster = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True),
                             GradientBoostingClassifier(**boosting_params))
     booster.fit(inputs["train_x"], inputs["train_y"])
@@ -145,6 +148,10 @@ def fit_forecasts(inputs, boosting_params):
         mask = masks[split]
         on[mask] = np.mean([predict(model, x[mask], reports[split]) for model in models],
                            axis=0, dtype=float)
+        if split + "_prior" in inputs:
+            prior = inputs[split + "_prior"]
+            off = (off + prior) / 2
+            on = (on + prior) / 2
         if "train_injuries" in inputs:
             adjustment = inputs[split + "_injuries"] @ coefficients
             off = np.clip(off + adjustment, 0, 1)

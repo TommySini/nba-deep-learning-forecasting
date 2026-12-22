@@ -8,9 +8,12 @@ from unittest.mock import patch
 
 import numpy as np
 import torch
+from scipy.special import ndtr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_experiment import injury_difference, injury_features, score
+from experiment_dashboard import GROUPS, pilot_panel, scorecard
+from run_experiment import injury_difference, injury_features, net_rating_prior, score
+from run_gradient_boosting import FEATURE_NAMES
 from train_report_conditioned_network import Forecaster, fine_tune_reports, injury_coefficients
 
 
@@ -57,6 +60,15 @@ class AvailabilityTest(unittest.TestCase):
             np.testing.assert_array_equal(injury_features(games, np.array([True, False])), np.zeros((2, 3)))
             read.assert_not_called()
 
+    def test_strength_handles_openers_missing_data_and_back_to_backs(self):
+        x = np.full((4, len(FEATURE_NAMES)), np.nan)
+        x[:, FEATURE_NAMES.index("home_previous_games")] = [0, 10, 30, 10]
+        x[:, FEATURE_NAMES.index("home_season_estimated_net_rating")] = [99, 6, np.nan, 6]
+        x[:, FEATURE_NAMES.index("away_previous_games")] = [0, 30, 30, 10]
+        x[:, FEATURE_NAMES.index("away_season_estimated_net_rating")] = [99, 4, 4, 6]
+        x[:, FEATURE_NAMES.index("difference_back_to_back")] = [np.nan, 0, 1, -1]
+        np.testing.assert_allclose(net_rating_prior(x), ndtr(np.array([2.3, 2.3, -2.3, 3.9]) / 13.5))
+
     def test_inner_fit_never_uses_the_predicted_season(self):
         seasons = np.repeat([2020, 2021, 2022], 2)
         x = np.arange(6, dtype=float)[:, None]
@@ -71,14 +83,34 @@ class AvailabilityTest(unittest.TestCase):
         with patch("train_report_conditioned_network.statistics_models", side_effect=fit), \
              patch("train_report_conditioned_network.predict", side_effect=lambda m, z: m(z).numpy()):
             weights = injury_coefficients(x, np.ones(6), target, seasons, differences)
-        self.assertEqual(folds, [[2, 3, 4, 5], [0, 1, 4, 5], [0, 1, 2, 3]])
+            blended = injury_coefficients(x, np.ones(6), target, seasons, differences, np.zeros(6))
+        self.assertEqual(folds, [[2, 3, 4, 5], [0, 1, 4, 5], [0, 1, 2, 3]] * 2)
         np.testing.assert_allclose(weights, [3 / 106, 0, 0])
+        np.testing.assert_allclose(blended, [4.5 / 106, 0, 0])
 
     def test_market_scores_use_identical_games(self):
         forecasts = {k: np.array([.2, .8]) for k in ("off", "on", "gb")}
         result = score(np.ones(2, dtype=bool), np.zeros(2), forecasts, np.array([.5, np.nan]))
         self.assertEqual((result["market_games"], result["off_market_games"], result["on_market_games"]),
                          (1, .04, .04))
+        current = scorecard({"scores": {"DEV": result}})
+        self.assertIn("<td>0.25000</td><td>0.04000</td><td>0.04000</td>", current)
+        del result["off_market_games"]
+        self.assertIn("<td>0.25000</td><td>–</td><td>0.04000</td>", scorecard({"scores": {"DEV": result}}))
+
+    def test_pilot_panel_limits_display_to_matched_train_dev_cohorts(self):
+        comparison = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}
+        row = {"DEV with reports": .2, "TEST": .12345, "paired_delta": comparison}
+        panel = {"title": "Sample", "note": "Matched games", "models": {"A & B": row},
+                 "games": dict(zip(GROUPS, (12, 3, 8, 2)))}
+        html = pilot_panel(panel)
+        self.assertNotIn("0.12345", html)
+        self.assertIn("A &amp; B", html)
+        self.assertIn("<td>–</td><td>–</td><td>–</td><td>0.20000</td>", html)
+        self.assertIn("-0.01000 [-0.02000, +0.01000]", html)
+        comparison["n"] = 1
+        with self.assertRaises(ValueError):
+            pilot_panel(panel)
 
 
 class FrozenStatisticsTest(unittest.TestCase):

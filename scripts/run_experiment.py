@@ -23,8 +23,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
+from scipy.special import ndtr
 
 from prepare_forecast_inputs import ROOT, bundle, forecast_games, published_split
+from run_gradient_boosting import FEATURE_NAMES
 from train_report_conditioned_network import fit_forecasts
 
 LEDGER = ROOT / "results/experiments.jsonl"
@@ -59,6 +61,21 @@ def load_games():
     with np.load(path) as archive:
         games = {name: archive[name] for name in archive.files if name != "boosting"}
         return games, json.loads(str(archive["boosting"]))
+
+
+def net_rating_prior(x):
+    """Approximate a margin distribution from pregame season strength and rest."""
+    def feature(name):
+        values = x[:, FEATURE_NAMES.index(name)].astype(float)
+        return np.where(np.isfinite(values), values, 0)
+
+    def strength(side):
+        # Shrink early-season ratings toward a league-average team.
+        n = feature(side + "_previous_games")
+        return feature(side + "_season_estimated_net_rating") * n / (n + 10)
+
+    margin = strength("home") - strength("away") + 2.3 - 1.6 * feature("difference_back_to_back")
+    return ndtr(margin / 13.5)
 
 
 def injury_difference(game, report):
@@ -165,6 +182,9 @@ def run(games, boosting, args):
         injuries = injury_features(games, eligible)
     for name, fit, evaluate in splits:
         inputs = bundle(games, fit, evaluate, visible)
+        if args.net_rating:
+            for split in ("train", "test"):
+                inputs[split + "_prior"] = net_rating_prior(inputs[split + "_x"])
         if args.injuries:
             inputs.update(train_seasons=games["seasons"][fit], train_injuries=injuries[fit],
                           test_injuries=injuries[evaluate])
@@ -204,6 +224,7 @@ def main():
     split.add_argument("--season-folds", type=int, metavar="K")
     parser.add_argument("--seed", type=int, default=230, help="Season shuffle seed for --season-folds")
     parser.add_argument("--injuries", action="store_true", help="Adjust both neural arms using pregame NBA status counts")
+    parser.add_argument("--net-rating", action="store_true", help="Average both neural arms with pregame net rating and rest")
     parser.add_argument("--no-record", action="store_true", help="Print the result without appending to the ledger")
     args = parser.parse_args()
     started = time.monotonic()
@@ -225,6 +246,8 @@ def main():
         "dev_reports_hidden_writer_seen": hidden,
         "seconds": round(time.monotonic() - started),
     }
+    if args.net_rating:
+        row["net_rating"] = True
     if args.injuries:
         if sha256(INJURIES) != injury_hash:
             raise ValueError("Injury supplement changed during the experiment")

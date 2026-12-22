@@ -35,13 +35,35 @@ def number(value):
 
 def scorecard(row):
     head = ("<tr><th>Group</th><th>Games</th>" + "".join(f"<th>{name}</th>" for _, name in ARMS)
-            + "<th>Moneyline games</th><th>Moneyline</th><th>Stats + reports, same games</th></tr>")
+            + "<th>Quoted games</th><th>Moneyline</th><th>Stats, quoted</th><th>Stats + reports, quoted</th></tr>")
     body = "".join(
         f"<tr><td>{group}</td><td>{s['games']:,}</td>"
         + "".join(f"<td>{number(s[key])}</td>" for key, _ in ARMS)
-        + f"<td>{s['market_games']:,}</td><td>{number(s['market'])}</td><td>{number(s['on_market_games'])}</td></tr>"
+        + f"<td>{s['market_games']:,}</td><td>{number(s['market'])}</td>"
+        + f"<td>{number(s.get('off_market_games'))}</td><td>{number(s['on_market_games'])}</td></tr>"
         for group in GROUPS if (s := row["scores"].get(group)))
     return f'<div class="wide"><table class="stack"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
+
+
+def pilot_panel(panel):
+    """Keep each report cohort separate and show uncertainty on the same DEV games."""
+    counts = panel["games"]
+    columns = "".join(f"<th>{group} ({counts[group]:,})</th>" for group in GROUPS)
+    body = []
+    for name, row in panel["models"].items():
+        values = "".join(f"<td>{number(row.get(group))}</td>" for group in GROUPS)
+        delta = row.get("paired_delta")
+        interval = "–"
+        if delta:
+            if delta["n"] != counts["DEV with reports"]:
+                raise ValueError(f"{name} uses different DEV games from the panel")
+            lo, hi = delta["day_ci95"]
+            interval = f"{delta['delta']:+.5f} [{lo:+.5f}, {hi:+.5f}]"
+        body.append(f"<tr><td>{escape(name)}</td>{values}<td>{interval}</td></tr>")
+    return (f'<h3>{escape(panel["title"])}</h3><p class="lede">{escape(panel["note"])}</p>'
+            f'<div class="wide"><table class="stack"><thead><tr><th>Model</th>{columns}'
+            '<th>Paired DEV change vs stats (95% interval)</th></tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>')
 
 
 def queue():
@@ -59,7 +81,7 @@ def budget():
     return ledger["cap_cents"], _totals(ledger), open_calls
 
 
-def render(rows):
+def render(rows, pilot=None):
     for row in rows:
         row["status"] = status(row)
     latest = rows[-1]
@@ -102,11 +124,16 @@ def render(rows):
                         f"<span class='note'>{escape(note)}</span></div>" for n, v, note in tiles)
     updated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     data = json.dumps({"points": chart, "series": [{"key": k, "name": n} for k, n in SERIES]}).replace("</", "<\\/")
+    panels = ""
+    if pilot:
+        panels = ('<h2>Local forecasting pilot</h2>'
+                  f'<p class="lede">{escape(pilot["summary"])}</p>'
+                  + "".join(pilot_panel(panel) for panel in pilot["panels"]))
     return PAGE.format(
         updated=updated, runs=len(rows), available=totals["available_for_new_calls_cents"] / 100, cap=cap / 100,
         tiles=tile_html, latest_description=escape(latest["description"]), latest_split=escape(latest["split"]),
         latest_commit=escape(latest["commit"]), latest_status=latest["status"], latest_hidden=latest.get("dev_reports_hidden_writer_seen", 0),
-        scorecard=scorecard(latest), comparison=comparison, season_rows=season_rows,
+        scorecard=scorecard(latest), panels=panels, comparison=comparison, season_rows=season_rows,
         folds_split=escape(folds["split"]) if folds else "no season-shuffled run yet",
         log=log, completed=totals["completed_estimate_cents"] / 100, outstanding=totals["outstanding_reserved_cents"] / 100,
         reserved=reserved or "<li>None</li>", queue=queue_rows, data=data)
@@ -121,7 +148,12 @@ PAGE = """<!doctype html>
 <style>
 :root {{ --sp-measure: 72ch; --s1: #257de0; --s2: #f47230; --s3: #00b894; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --s1: #338ced; --s2: #e76624; --s3: #00a888; }} }}
-body {{ margin: 0; }}
+body {{ margin: 0; font-family: system-ui, sans-serif; line-height: 1.45;
+  --sp-muted: #526276; --sp-surface: #f1f5f9; --sp-border: #d8e1ed;
+  --sp-bg: white; --sp-text: #142333; --sp-radius: 8px; color: var(--sp-text); background: var(--sp-bg); }}
+@media (prefers-color-scheme: dark) {{
+  body {{ --sp-muted: #aab7c6; --sp-surface: #192635; --sp-border: #334356; --sp-bg: #0e1722; --sp-text: #f0f5fb; }}
+}}
 main {{ max-width: 1240px; margin: 0 auto; padding: 32px max(4vw, 16px) 64px; }}
 h1 {{ font-size: clamp(30px, 4vw, 44px); line-height: 1.05; margin: 0 0 8px; }}
 h2 {{ font-size: 21px; margin: 44px 0 6px; }}
@@ -161,8 +193,9 @@ ul {{ padding-left: 20px; }}
 <main>
 <h1>NBA forecasting autoresearch</h1>
 <p class="meta">Updated {updated} · {runs} runs in the ledger · ${available:.2f} of the ${cap:.0f} compute cap available</p>
-<p class="lede">Best kept DEV Brier on the published split (lower is better). Every number below is TRAIN or DEV; TEST is never shown.</p>
+<p class="lede">Best kept DEV Brier on the published split. Lower is better. Compare against the moneyline on quoted games only.</p>
 <div class="tiles">{tiles}</div>
+{panels}
 
 <h2>Latest run</h2>
 <p><strong>{latest_description}</strong><br /><span class="meta">{latest_split} · commit <code>{latest_commit}</code> · {latest_status} · reports hidden for {latest_hidden} DEV games the writer trained on</span></p>
@@ -185,11 +218,11 @@ ul {{ padding-left: 20px; }}
 <div class="wide"><table class="stack"><thead><tr><th>Time (UTC)</th><th>Commit</th><th>Status</th><th>Partition</th><th>Change</th><th>DEV stats</th><th>DEV stats + reports</th><th>DEV boosting</th><th>DEV with reports, stats + reports</th></tr></thead><tbody>{log}</tbody></table></div>
 
 <h2>Compute budget</h2>
-<p>Local cost-ledger estimates, not provider billing: ${completed:.2f} completed, ${outstanding:.2f} still reserved, ${available:.2f} available after the $5 buffer. Open reservations:</p>
+<p>The local ledger estimates ${completed:.2f} completed, ${outstanding:.2f} reserved and ${available:.2f} available after the $5 buffer. These estimates have not been reconciled with provider billing.</p>
 <ul>{reserved}</ul>
 
 <h2>Queue</h2>
-<p class="lede">Edit the queue in <code>docs/autoresearch.md</code> or comment here. GPU items wait for maintainer approval.</p>
+<p class="lede">Edit the queue in <code>docs/autoresearch.md</code>. Paid work needs maintainer approval.</p>
 <div class="wide"><table class="stack"><thead><tr><th>Status</th><th>Lane</th><th>Idea</th></tr></thead><tbody>{queue}</tbody></table></div>
 </main>
 <script type="application/json" id="data">{data}</script>
@@ -279,12 +312,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("output", type=Path)
     parser.add_argument("--ledger", type=Path, default=ROOT / "results/experiments.jsonl")
+    parser.add_argument("--pilot", type=Path, help="Include a local forecasting pilot with matched cohorts")
     args = parser.parse_args()
     rows = [json.loads(line) for line in args.ledger.read_text().splitlines() if line.strip()]
     if not rows:
         raise SystemExit("The experiment ledger is empty")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(render(rows))
+    args.output.write_text(render(rows, json.loads(args.pilot.read_text()) if args.pilot else None))
 
 
 if __name__ == "__main__":
