@@ -877,6 +877,14 @@ def reviewed_selection(game, team, kind, title, opening, body, lines, tags, befo
                     fixture_sentence(game, team, lead, same_day) or fixture_records(game, lead, before)
                     or tonight or tagged and prospect)):
             return
+    elif team == "NOP" and kind == "notes_section" and PELICANS_COLUMN.search(title):
+        # A shootaround headline can describe the preceding win. Keep
+        # only both printed notes blocks for the tagged game.
+        mid = len(parts) // 2
+        if (not same_day or not tagged or first != 1 or last != len(parts) or mid not in (2, 3, 4)
+                or len(parts) != 2 * mid or not all(parts[i].startswith("Notes:") for i in (mid - 1, last - 1))
+                or not fixture_records(game, parts[0] + "\n" + parts[mid], before)):
+            return
     elif kind != "matchup_preview" and (kind not in {"notes_section", "scouting_section"} or not re.match(
             r"^(?:What to know about the |(?:Series|Game|Trail Blazers|News and) Notes\b|"
             r"Opponent Outlook\b|[A-Z .]+ \(\d{1,2}-\d{1,2},)", selected, re.I)):

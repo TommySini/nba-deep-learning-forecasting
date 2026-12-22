@@ -34,7 +34,7 @@ FOX = "https://www.foxsports.com/stories/nba/"
 FOX_OTHER = "https://www.foxsports.com/stories/other/"
 FOX_CAPSULE = "https://www.foxsports.com/articles/nba/"
 FOX_SECTIONS = {FOX: "fs/nba", FOX_OTHER: "fs/other", FOX_CAPSULE: "NBA"}
-FOX_ARCHIVE = re.compile(r"https?://www\.foxsports\.com(?::80)?/nba/story/([a-z0-9-]+)-preview-(\d{6})"
+FOX_ARCHIVE = re.compile(r"https?://(?:www|msn)\.foxsports\.com(?::80)?/nba/story/([a-z0-9-]+)-preview-(\d{6})"
                          r"(?:\?cmpid=feed:[\w-]+)?")
 FOX_MSN = re.compile(r"https?://(?:msn|www)\.foxsports\.com(?::80)?/nba/story/([A-Za-z0-9-]+-Preview-\d+)"
                      r"(?:\?[^#]*)?")
@@ -1823,13 +1823,17 @@ def preview_receipt(raw, meta):
     """Bind a preview to its original bytes and capture time."""
     if "warc_url" in meta:
         available = stamp(meta["warc_date"])
-        # Some 2013 crawls stop in the comments. Require the entire
-        # delimited AP article and its footer before that separate section.
         truncated = meta["warc_truncated"]
-        if truncated and not (truncated == "length" and FOX_MSN.fullmatch(meta["url"])
-                              and b'<div class="fs-comments">' in raw.partition(
-                                  b'<div class="story-share-bar-bottom">')[2]):
-            raise ValueError("Incomplete archived preview")
+        if truncated:
+            # Some MSN crawls stop in the comments. Later FOX crawls
+            # flag length even after the closing article and HTML tags.
+            msn = FOX_MSN.fullmatch(meta["url"]) and b'<div class="fs-comments">' in raw.partition(
+                b'<div class="story-share-bar-bottom">')[2]
+            fox = (FOX_ARCHIVE.fullmatch(meta["url"]) and b'itemprop="dateModified"' in raw
+                   and b'</article>' in raw.partition(b'<div itemprop="publisher"')[2]
+                   and re.search(rb"</body>\s*</html>\s*$", raw))
+            if truncated != "length" or not (msn or fox):
+                raise ValueError("Incomplete archived preview")
         if (available != utc(meta["timestamp"]) or not meta["filename"].startswith("crawl-data/")
                 or meta["warc_url"] != "https://data.commoncrawl.org/" + meta["filename"]
                 or meta["warc_offset"] != int(meta["offset"]) or meta["warc_length"] != int(meta["length"])
@@ -1987,6 +1991,18 @@ def msn_fixture(game, header, text, before):
     return True
 
 
+def ap_text(body):
+    paragraphs = []
+    for paragraph in analysis_paragraphs(body):
+        # Screen for advertising without dropping discussion of draft
+        # picks or what the team needs from a player. Preserve the prose.
+        check = re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from)\b",
+                       "", paragraph, flags=re.I)
+        if paragraph and not PICKS.search(check) and not PROMO.search(check):
+            paragraphs.append(paragraph)
+    return "\n".join(paragraphs)
+
+
 def msn_preview(page, url, filename, captured, evidence, fixtures, before):
     """Match the AP feed edition, visible revision and second-precision clock."""
     canonical = url.partition("?")[0].replace(":80/", "/")
@@ -2025,15 +2041,7 @@ def msn_preview(page, url, filename, captured, evidence, fixtures, before):
     body, end, _ = story.partition('<div class="story-share-bar-bottom">')
     if not end or not re.search(r"</p>\s*</div>\s*</div>\s*<!--\s*-->\s*$", body):
         return
-    paragraphs = []
-    for paragraph in analysis_paragraphs(body):
-        # Screen for advertising without dropping discussion of draft
-        # picks or what the team needs from a player. Preserve the prose.
-        check = re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from)\b",
-                       "", paragraph, flags=re.I)
-        if paragraph and not PICKS.search(check) and not PROMO.search(check):
-            paragraphs.append(paragraph)
-    text = "\n".join(paragraphs)
+    text = ap_text(body)
     if (team_mentions(game, text) != 2 or not FORWARD.search(text)
             or not msn_fixture(game, header, text, before)):
         return
@@ -2042,6 +2050,104 @@ def msn_preview(page, url, filename, captured, evidence, fixtures, before):
     return game, dict(publisher="Associated Press", url=url, article_id=url, title=title, text=text,
                       published_utc=None, available_utc=captured if captured <= cutoff else available,
                       evidence=evidence if captured <= cutoff else "publisher_revision")
+
+
+def fox_revision_times(page, canonical, title, day):
+    """Verify the visible FOX byline against the original and revised timestamps."""
+    credit = f'filename="{canonical}" story-title="{title}" source=" ap"'
+    if (credit not in page or f'publish-date="{day:%B} {day.day}, {day.year}"' not in page
+            or f'<time datetime="{day}" pubdate>' not in page):
+        return
+    times = re.findall(r'<time class="byline-timestamp" itemprop="dateModified"([^>]*)>(.*?)</time>', page, re.S)
+    issued = re.findall(r'property="article:published_time" content="([^"]+)"', page)
+    if len(issued) != 1 or len(times) != 1:
+        return
+    # Some winter pages preserve an Eastern wall time with the summer
+    # offset. Require agreement with the UTC clock and use the later time.
+    try:
+        local = datetime.fromisoformat(issued[0])
+    except ValueError:
+        return
+    if local.date() != day or local.utcoffset() not in (timedelta(hours=-4), timedelta(hours=-5)):
+        return
+    published = local.replace(tzinfo=ET, fold=1).astimezone(UTC)
+    starts = re.findall(r'itemprop="datePublished" class="screen-reader-text" content="([^"]+)"', page)
+    revisions = re.findall(r'content="([^"]+)"', times[0][0])
+    if starts or revisions:
+        if len(starts) != 1 or len(revisions) != 1 or stamp(starts[0]) != published:
+            return
+        updated = stamp(revisions[0])
+    else:
+        # Earlier pages display a revision only to the minute.
+        updated = published.replace(second=59, microsecond=999999)
+    shown = updated.astimezone(ET)
+    clock = f"{shown:%b} {shown.day}, {shown.year} at {shown.hour % 12 or 12}:{shown:%M}{shown:%p}"[:-1]
+    if (updated < published or strip_html(times[0][1]).strip().lower() != clock.lower() + " et"
+            or f'<span datetime="{shown.date()}" pubdate>' not in " ".join(times[0][1].split())):
+        return
+    published = max(published, stamp(issued[0]))
+    return published, max(updated, published)
+
+
+def fox_ap_revision(page, canonical, match, fixtures, before, captured, evidence):
+    """Recover dated AP stories when the capture may postdate the fixture."""
+    links = re.findall(r'<link rel="canonical" href="([^"]+)"', page)
+    social = re.findall(r'<meta property="og:url" content="([^"]+)"', page)
+    if (links and links != [canonical]) or social not in ([canonical], [canonical.replace("https:", "http:")]):
+        return
+    headings = re.findall(r'<h1(?: [^>]*)?>\s*([^<]+? Preview)\s*</h1>', page)
+    if len(headings) != 1 or headings[0].lower().replace(" ", "-") != match[1] + "-preview":
+        return
+    title = headings[0]
+    # Match the dated slug to the local publication date. A later edit
+    # cannot turn an earlier story into a preview for another game.
+    try:
+        day = datetime.strptime(match[2], "%m%d%y").date()
+    except ValueError:
+        return
+    if 'itemprop="dateModified"' in page:
+        clocks = fox_revision_times(page, canonical, title, day)
+        if not links or not clocks:
+            return
+        published, updated = clocks
+        body, end, _ = page.partition('itemprop="articleBody">')[2].partition('<div itemprop="publisher"')
+        if not re.search(r"</p>\s*</div>\s*$", body):
+            return
+    else:
+        # The preceding template prints its update in the byline twice
+        # and again over the story. Bound the time at the end of that minute.
+        dates = re.findall(r'"publish_date":\s*"([^"]+)"', page)
+        revised = re.findall(r'<div class="story-timestamp">\s*Updated ([^<]+?)\s*</div>', page)
+        path = f"/content/fsdigital/fscom/nba/story/{day:%Y/%m/%d}/{match[1]}-preview.html"
+        if (dates != [day.strftime("%m/%d/%Y")] or len(revised) != 1 or f"data-href='{path}'" not in page
+                or '<h3 class="only_source">AP</h3>' not in page or '"source": "AP"' not in page
+                or page.count(f"<p>{revised[0]} </p>") != 2):
+            return
+        try:
+            when = datetime.strptime(revised[0].removesuffix(" ET") + "m", "%b %d, %Y %I:%M%p")
+        except ValueError:
+            return
+        if not revised[0].endswith(" ET") or when.date() != day:
+            return
+        updated = when.replace(tzinfo=ET, fold=1, second=59, microsecond=999999).astimezone(UTC)
+        published = None
+        body, end, _ = page.partition('class="story-timestamp">')[2].partition('<div class="story-share-bar-top">')
+        if not re.search(r"</p>\s*</p>\s*(?:</body>\s*)?</div>\s*$", body):
+            return
+    if not end or updated > captured:
+        return
+    text = ap_text(body)
+    story = published_story(fixtures, captured, published or updated, updated,
+                            "Associated Press", match[0], match[0], title, text)
+    if story:
+        game, row = story
+        if title != "-".join(stats_names(game)) + " Preview" or not msn_fixture(game, "", text, before):
+            return
+        row["published_utc"] = published
+        cutoff = next(c for c, g in fixtures[(published or updated).date()] if game == g)
+        if captured <= cutoff:
+            row.update(available_utc=captured, evidence=evidence)
+        return game, row
 
 
 def archived_fox_story(raw, meta, fixtures, before=None):
@@ -2059,6 +2165,8 @@ def archived_fox_story(raw, meta, fixtures, before=None):
     if not match:
         return
     canonical = url.partition("?")[0].replace(":80/", "/")
+    if 'itemprop="dateModified"' in page or 'class="story-timestamp">' in page:
+        return fox_ap_revision(page, canonical, match, fixtures, before or {}, captured, evidence)
     titles = re.findall(r'<h1 class="story-headline[^"]*">([^<]+ Preview)</h1>', page)
     authors = re.findall(r'<span class="byline-name[^"]*">([^<]+)</span>', page)
     times = re.findall(r'<time class="byline-timestamp">(.*?)</time>', page, re.S)

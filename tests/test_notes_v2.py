@@ -282,6 +282,29 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(parse("CLEVELAND", "2024-12-01"))
         self.assertFalse(articles.candidate_title("Starting guard ruled out vs Cavaliers"))
 
+    def test_shootaround_about_prior_win_requires_both_printed_records_and_tag(self):
+        fixture = dict(game("no", "2024-12-02T23:00Z", "BOS", "CLE"),
+                       home_abbr="NOP", home_team="New Orleans Pelicans")
+        url = "https://www.nba.com/pelicans/news/shootaround"
+        before = {("no", "home"): (9, 9), ("no", "away"): (12, 6)}
+
+        def parse(record="12-6", tag="20241202/CLENOP", last=6):
+            parts = ["CLEVELAND (" + record + ")", "Projected starters", "Notes: The visitors are healthy.",
+                     "NEW ORLEANS (9-9)", "Projected starters", "Notes: The home team may rest a guard."]
+            item = dict(title="Pelicans shootaround update: Guards shine in win over Warriors", permalink=url,
+                        type="article", status="publish", date="2024-12-02T15:00Z", modified="2024-12-02T16:00Z",
+                        taxonomy={"games": {"1": tag}} if tag else {},
+                        contentExpanded=[dict(type="paragraph", text=p) for p in parts])
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("NOP", url, b"html", [fixture], before, 60,
+                                               retrieved="2024-12-03T12:00Z", reviewed_lines=[1, last])
+
+        self.assertEqual(parse()["kind"], "notes_section")
+        self.assertIsNone(parse(record="13-6"))
+        self.assertIsNone(parse(tag=None))
+        self.assertIsNone(parse(tag="20241202/BOSNOP"))
+        self.assertIsNone(parse(last=3))
+
     def test_prose_shootaround_needs_the_fixture_tag_and_a_detailed_matchup(self):
         fixture = dict(game("no", "2024-12-02T23:00Z", "BOS", "CLE"),
                        home_abbr="NOP", home_team="New Orleans Pelicans")
@@ -2625,6 +2648,58 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(replay_url=None))
         with self.assertRaises(ValueError):
             parse(cdx_digest="different bytes")
+
+    def parsed_fox_issue(self, template, truncated=None, **changes):
+        url = "https://www.foxsports.com/nba/story/celtics-knicks-preview-121724"
+        text = "Boston (16-8) will visit the Knicks (12-12) on Tuesday."
+        raw = (f'<link rel="canonical" href="{url}"><meta property="og:url" content="{url}">'
+               '<h1>Celtics-Knicks Preview</h1><p>Outside ticker</p>'
+               + template.format(url=url, text=text)).encode()
+        meta = dict(url=url, retrieved_at_utc=self.received.isoformat(), warc_date="2024-12-19T11:00:00Z",
+                    timestamp="20241219110000", warc_truncated=truncated, filename="crawl-data/item",
+                    warc_url="https://data.commoncrawl.org/crawl-data/item", offset="1", warc_offset=1,
+                    length="123", warc_length=123, digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+        before = {("first", "away"): (16, 8), ("first", "home"): (12, 12)}
+        return previews.archived_fox_story(raw, meta | changes, self.fixtures, before)
+
+    def test_fox_revision_is_tied_to_both_clocks_and_a_complete_article(self):
+        page = ('filename="{url}" story-title="Celtics-Knicks Preview" source=" ap" publish-date="December 17, 2024"'
+                '<meta property="article:published_time" content="2024-12-17T16:12:03-04:00">'
+                '<span itemprop="datePublished" class="screen-reader-text" content="2024-12-17T21:12:03Z">'
+                '<time datetime="2024-12-17" pubdate></time></span>'
+                '<time class="byline-timestamp" itemprop="dateModified" content="2024-12-17T22:59:59Z">'
+                '<span datetime="2024-12-17" pubdate>Dec 17, 2024 at 5:59p ET</span></time>'
+                '<div itemprop="articleBody"><p>{text}</p></div><div itemprop="publisher">'
+                '<p>Latest scores</p></div></article></body></html>')
+        match, row = self.parsed_fox_issue(page, "length")
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["published_utc"], stamp("2024-12-17T21:12:03Z"))
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T22:59:59Z"))
+        self.assertEqual(row["evidence"], "publisher_revision")
+        self.assertEqual(row["text"], "Boston (16-8) will visit the Knicks (12-12) on Tuesday.")
+        for old, new in [("21:12:03", "20:12:03"), ("5:59p", "4:59p"), ('source=" ap"', 'source=" other"'),
+                         ("{text}", "Boston (16-7) will visit the Knicks (12-12) on Tuesday."),
+                         ("articleBody", "other"), ("December 17", "December 16")]:
+            self.assertIsNone(self.parsed_fox_issue(page.replace(old, new)))
+        late = page.replace("22:59:59", "23:00:01").replace("5:59p", "6:00p")
+        self.assertIsNone(self.parsed_fox_issue(late))
+        for footer in ("</article>", "</html>"):
+            with self.assertRaises(ValueError):
+                self.parsed_fox_issue(page.replace(footer, ""), "length")
+
+    def test_fox_date_only_feed_needs_three_clocks_and_matching_records(self):
+        page = ('"publish_date": "12/17/2024", "source": "AP"<h3 class="only_source">AP</h3>'
+                '<p>DEC 17, 2024 5:59p ET </p><p>DEC 17, 2024 5:59p ET </p>'
+                '<div class="story-timestamp">Updated DEC 17, 2024 5:59p ET</div>'
+                '<p>{text}</p></p></body></div><div class="story-share-bar-top">'
+                "data-href='/content/fsdigital/fscom/nba/story/2024/12/17/celtics-knicks-preview.html'")
+        _, row = self.parsed_fox_issue(page)
+        self.assertIsNone(row["published_utc"])
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T22:59:59.999999Z"))
+        self.assertIsNone(self.parsed_fox_issue(page.replace("5:59p", "6:00p")))
+        for old, new in [("5:59p", "5:58p"), ("12/17/2024", "12/16/2024"), ("12/17/", "12/16/"),
+                         ("{text}", self.lead), ("share-bar-top", "other")]:
+            self.assertIsNone(self.parsed_fox_issue(page.replace(old, new, 1)))
 
     def test_msn_ap_edition_requires_both_clocks_and_the_exact_gametrax_fixture(self):
         slug = "CelticsKnicks-Preview-86753090"
