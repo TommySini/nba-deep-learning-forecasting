@@ -341,8 +341,10 @@ class NotesV2Tests(unittest.TestCase):
         for title in ["Game Preview: Cavs at Boston 11/28", "Game Preview 11-29-25", "Game Preview November 28, 2026"]:
             self.assertFalse(articles.title_date_matches(title, "2026-11-29"))
         for title in ["Post-Game Notes: Celtics 107, 76ers 106", "Gameday: Celtics win 100-95",
-                      "Cavs vs Celtics Game Time Change", "Knicks vs Celtics Injury Report"]:
-            self.assertFalse(articles.candidate_title(title), title)
+                      "Cavs vs Celtics Game Time Change", "Knicks vs Celtics Injury Report",
+                      "Magic's Top Performers vs. Pelicans: Nikola Vucevic",
+                      "Oladipo Gives Advice to Current Indiana Hoosiers Basketball Team"]:
+            self.assertFalse(articles.candidate_title(title, fixture_hint=True), title)
 
     def test_back_to_back_and_stale_game_tags(self):
         first = game("g1", "2024-11-01T23:00Z", "BOS", "CLE")
@@ -392,12 +394,30 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(match("Knicks (4-1) at Boston (2-3)"), (None, None))
         self.assertEqual(match(lead, "2024-10-31T17:00Z"), (None, None))
 
+    def test_road_trip_headline_requires_a_matching_lead_and_both_records(self):
+        fixture = game("opening", "2024-11-01T23:00Z", "CLE", "BOS")
+        url = "https://www.nba.com/celtics/news/road-trip"
+
+        def record(title="Road trip ends in Cleveland", home="Cavaliers (0-0)"):
+            text = f"Boston Celtics (0-0) at {home}. " + "The visitors rely on defense and rebounding to score points. " * 10
+            item = dict(title=title, permalink=url, status="publish", type="article",
+                        date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z",
+                        contentExpanded=[dict(type="paragraph", text=text)])
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("BOS", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        self.assertEqual(record()["kind"], "matchup_preview")
+        self.assertIsNone(record(home="Cavaliers (0-1)"))
+        self.assertIsNone(record(home="Knicks (0-0)"))
+        self.assertIsNone(record(title="Road trip ends in Chicago"))
+        self.assertIsNone(record(title="Postgame quotes from Cleveland"))
+
     def test_thunder_preview_path_requires_printed_date_and_opponent(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "CLE"),
                        home_abbr="OKC", home_team="Oklahoma City Thunder")
 
-        def record(day="Nov. 1, 2024", path="cavaliers-241101", opponent="Cleveland"):
-            url = "https://www.nba.com/thunder/preview/" + path
+        def record(day="Nov. 1, 2024", path="preview/cavaliers-241101", opponent="Cleveland"):
+            url = "https://www.nba.com/thunder/" + path
             lead = f"Date: {day}Tip-Off Time: 6 p.m. CT. The Thunder welcome {opponent}."
             item = dict(title="Back to the Basics", permalink=url, type="article", status="publish",
                         date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z",
@@ -407,8 +427,31 @@ class NotesV2Tests(unittest.TestCase):
 
         self.assertEqual(record()["kind"], "matchup_preview")
         self.assertIsNone(record(day="Nov. 2, 2024"))
-        self.assertIsNone(record(path="celtics-241101"))
+        self.assertIsNone(record(path="preview/celtics-241101"))
         self.assertIsNone(record(opponent="New York"))
+        self.assertEqual(record(path="news/preview_cavaliers_241101")["kind"], "matchup_preview")
+        self.assertIsNone(record(path="news/preview_cavaliers_241031"))
+        self.assertIsNone(record(path="news/preview_celtics_241101"))
+
+    def test_rockets_column_needs_a_dated_matchup_in_the_selected_story(self):
+        fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "CLE"),
+                       home_abbr="HOU", home_team="Houston Rockets")
+        url = "https://www.nba.com/rockets/news/notes"
+
+        def record(lead):
+            body = lead + " The defense has improved its rebounding and rotation." * 12
+            item = dict(title="News and Notes: Back to Work", permalink=url, type="article", status="publish",
+                        date="2024-11-01T15:00Z", modified="2024-11-01T16:00Z",
+                        contentExpanded=[dict(type="paragraph", text=body),
+                                         dict(type="paragraph", text="******** League ballot and other news")])
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("HOU", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        row = record("Houston will face Cleveland tonight.")
+        self.assertEqual(row["kind"], "matchup_preview")
+        self.assertNotIn("ballot", row["text"])
+        self.assertIsNone(record("Houston will face Cleveland tomorrow."))
+        self.assertIsNone(record("After a stop in Cleveland. Houston will face Dallas tonight."))
 
     def test_printed_fixture_distinguishes_rematches_with_stale_tags(self):
         games = [game(f"g{d}", f"2024-11-0{d}T23:00Z", "BOS", "CLE") for d in (1, 2)]
@@ -891,6 +934,39 @@ class MatchupPreviewTests(unittest.TestCase):
                         {"headline": "Preview: Celtics at Knicks, picks and odds"}):
             with self.subTest(changes=changes):
                 self.assertIsNone(previews.local_story(*self.local_page(**changes), self.fixtures))
+
+    def test_scheduled_toronto_column_checks_both_clocks_and_omits_embeds(self):
+        game = dict(self.game, home_abbr="TOR", home_team="Toronto Raptors")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}
+        origin = "https://raptorsrepublic.com/"
+        url = origin + "2024/12/17/gameday-celtics-raptors/"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        published = "2024-12-17T14:00:00Z"
+
+        def parse(edited="2024-12-16T21:00:00Z", override=None):
+            times = dict(datePublished=published, dateModified=edited)
+            page = {"@id": url + "#webpage", "@type": "WebPage", "url": url, **times}
+            author = {"@id": origin + "#writer", "@type": "Person", "name": "Staff"}
+            outlet = {"@id": origin + "#outlet", "@type": "Organization", "name": "Raptors Republic", "url": origin}
+            post = {"@id": url + "#blogposting", "@type": "BlogPosting", "mainEntityOfPage": {"@id": page["@id"]},
+                    "author": {"@id": author["@id"]}, "publisher": {"@id": outlet["@id"]}, "articleSection": "Pre-Game",
+                    "headline": "Gameday: Celtics at Raptors", **times}
+            schema = {"@graph": [page, author, outlet, post]}
+            raw = f'''<link rel="canonical" href="{url}">
+            <script type="application/ld+json">{json.dumps(schema)}</script>
+            <meta property="article:published_time" content="{published}">
+            <meta property="article:modified_time" content="{override or edited}">
+            <article><div class="entry-content" itemprop="text">
+            <p>The Toronto Raptors will host the Boston Celtics tonight. Defense, shooting, turnovers and rebounds matter.</p>
+            <blockquote><p>Future news from an unrelated game in another season.</p></blockquote></div></article>'''
+            return previews.local_story(raw.encode(), meta, fixtures)
+
+        fixture, row = parse()
+        self.assertEqual(fixture, game)
+        self.assertEqual(row["available_utc"], stamp(published))
+        self.assertNotIn("Future", row["text"])
+        self.assertIsNone(parse(edited="2024-12-17T23:00:01Z"))
+        self.assertIsNone(parse(override="2024-12-16T22:00:00Z"))
 
     def test_independent_preview_is_labeled_and_yields_to_a_wire_copy(self):
         with tempfile.TemporaryDirectory(dir=previews.ROOT) as tmp, patch.object(previews, "RAW", Path(tmp)):

@@ -33,7 +33,7 @@ NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
 LOCAL = re.compile(r"https://([a-z0-9]+)\.com/(20\d{2}/\d{2}/\d{2})/[\w-]+/?")
-# Independent FanSided publications. A market is a fixture check, never a team credit.
+# Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
     "soaringdownsouth": "ATL", "hardwoodhoudini": "BOS", "swarmandsting": "CHA",
     "pippenainteasy": "CHI", "kingjamesgospel": "CLE", "thesmokingcuban": "DAL",
@@ -43,7 +43,7 @@ MARKETS = {
     "pelicandebrief": "NOP", "dailyknicks": "NYK", "thunderousintentions": "OKC",
     "orlandomagicdaily": "ORL", "thesixersense": "PHI", "valleyofthesuns": "PHX",
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
-    "thejnotes": "UTA", "wizofawes": "WAS",
+    "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR",
 }
 PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|"
                    r"favou?rites? by|favou?red by|over[ /–—-]*under|gambling|draftkings|fanduel)\b", re.I)
@@ -182,6 +182,28 @@ def fox_story(raw, meta, fixtures):
                            stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
 
 
+def republic_article(page, url, schemas):
+    """Match a Raptors Republic pregame column to its page, author and publication metadata."""
+    graph = {node["@id"]: node for schema in schemas for node in schema.get("@graph", [])}
+    item, web = graph.get(url + "#blogposting"), graph.get(url + "#webpage")
+    if not item or not web or item["@type"] != "BlogPosting" or web["@type"] != "WebPage":
+        return
+    publisher = graph.get(item["publisher"]["@id"], {})
+    author = graph.get(item["author"]["@id"], {})
+    if (publisher.get("name") != "Raptors Republic" or publisher.get("url") != "https://raptorsrepublic.com/"
+            or author.get("@type") != "Person" or not author.get("name") or web["url"] != url
+            or item["mainEntityOfPage"]["@id"] != web["@id"] or "Pre-Game" not in item["articleSection"]
+            or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I)):
+        return
+    for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
+        times = re.findall(rf'<meta property="article:{tag}" content="([^"]+)"', page)
+        if item[key] != web[key] or len(times) != 1 or stamp(times[0]) != stamp(item[key]):
+            return
+    body, end, _ = page.partition('<div class="entry-content" itemprop="text">')[2].partition("</article>")
+    if end:
+        return item, publisher["name"], body
+
+
 def local_story(raw, meta, fixtures):
     """Select dated editorial paragraphs only. Lists can contain dynamically inserted future headlines."""
     url = meta["url"]
@@ -193,28 +215,42 @@ def local_story(raw, meta, fixtures):
         return
     schemas = (json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
                                                 page, re.S))
-    news = [s for s in schemas if isinstance(s, dict) and s.get("@type") == "NewsArticle"]
-    if len(news) != 1:
-        return
-    item = news[0]
-    publisher = html.unescape(item["publisher"]["name"])
-    published, modified = item["datePublished"], item["dateModified"]
+    republic = match[1] == "raptorsrepublic"
+    if republic:
+        article = republic_article(page, url, schemas)
+        if not article:
+            return
+        item, publisher, body = article
+    else:
+        news = [s for s in schemas if isinstance(s, dict) and s.get("@type") == "NewsArticle"]
+        if len(news) != 1:
+            return
+        item = news[0]
+        publisher = html.unescape(item["publisher"]["name"])
+        body, end, _ = page.partition('id="article-body"')[2].partition("</article>")
+        if (not end or not item["author"].get("name") or item["mainEntityOfPage"]["@id"] != url
+                or f'<meta property="article:published_time" content="{item["datePublished"]}"' not in page
+                or f'<meta property="article:modified_time" content="{item["dateModified"]}"' not in page
+                or not re.search(r"\bpreview\b", item["headline"], re.I)):
+            return
+    published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
     title = html.unescape(item["headline"]).strip()
-    if (re.sub("[^a-z0-9]", "", publisher.lower()) != match[1] or not item["author"].get("name")
-            or item["mainEntityOfPage"]["@id"] != url
-            or stamp(published).astimezone(ET).strftime("%Y/%m/%d") != match[2]
-            or f'<meta property="article:published_time" content="{published}"' not in page
-            or f'<meta property="article:modified_time" content="{modified}"' not in page
-            or not re.search(r"\bpreview\b", title, re.I) or PICKS.search(title)
+    if (re.sub("[^a-z0-9]", "", publisher.lower()) != match[1] or PICKS.search(title)
+            or published.astimezone(ET).strftime("%Y/%m/%d") != match[2]
             or re.search(r"\b(?:draft|series|preseason|recap|postgame|playoffs?|stream|week)\b", title, re.I)):
         return
-    body, end, _ = page.partition('id="article-body"')[2].partition("</article>")
-    if not end:
-        return
     body = re.sub(r"<(figure|blockquote)\b.*?</\1>", "", body, flags=re.S)
+    if republic:
+        # Scheduled posts can have a last edit before they were first made public.
+        modified = max(published, modified)
+        lines = [("p", "", p) for p in re.findall(r"<p>(.*?)</p>", body, re.S)]
+    else:
+        lines = re.findall(r'<(p|h2) id="inline-text-(\d+)"[^>]*>(.*?)</\1>', body, re.S)
     paragraphs = []
-    for tag, number, markup in re.findall(r'<(p|h2) id="inline-text-(\d+)"[^>]*>(.*?)</\1>', body, re.S):
+    for tag, number, markup in lines:
         line = " ".join(strip_html(markup).split())
+        if republic and re.search(r"@\w|\bfollow along\b|\bpodcast\b", line, re.I):
+            continue
         if tag == "h2" and (int(number) > 3 or len(line.split()) < 11):
             continue
         if (len(line.split()) < 7 or publisher.lower() in line.lower() or PROMO.search(line) or PICKS.search(line)
@@ -224,7 +260,7 @@ def local_story(raw, meta, fixtures):
     text = "\n".join(paragraphs)
     if len(SCOUTING.findall(text)) < 4:
         return
-    return published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(published), stamp(modified),
+    return published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
                            publisher, url, url, title, text, market=MARKETS[match[1]])
 
 
