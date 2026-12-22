@@ -1,11 +1,11 @@
 # Autoresearch loop
 
-An agent runs forecasting experiments continuously; the maintainers set direction, review the dashboard each morning and approve paid work. The design follows Karpathy's autoresearch: a fixed evaluation harness, one editable model surface, a ledger of every run and a human-written program (this file).
+Run experiments on demand. Nightly scheduling remains off. Keep a fixed evaluation harness, one editable model, a ledger of runs and a human-written program (this file).
 
 ## Roles
 
 - **Maintainers** edit this file (goals, rules, queue), comment on the dashboard and approve every GPU or API job.
-- **Agent** picks the next queued idea, implements it as one commit on an `autoresearch/<date>` branch, runs the harness, keeps or reverts the commit, and refreshes the dashboard. It never stops to ask during CPU work; it stops at the paid-work gate.
+- **Agent** tests a queued idea on a feature branch, runs the harness and records the result. Require explicit approval before starting paid work.
 
 ## Fixed harness
 
@@ -15,9 +15,13 @@ An agent runs forecasting experiments continuously; the maintainers set directio
 .venv/bin/python scripts/run_experiment.py "what changed and why"                      # published split
 .venv/bin/python scripts/run_experiment.py "..." --season-folds 6 --seed 230             # season-shuffled CV
 .venv/bin/python scripts/run_experiment.py "..." --dev-seasons 2022 2023                 # chronological, same size
+.venv/bin/python scripts/run_experiment.py "Injury counts" --injuries
+.venv/bin/python scripts/run_experiment.py "Injury counts, shuffled" --injuries --season-folds 6 --seed 230
 ```
 
 Scores cover TRAIN, TRAIN with reports, DEV and DEV with reports, for the statistics network (`off`), the report-conditioned network (`on`), gradient boosting (`gb`) and the cutoff moneyline on its quoted games. DEV with reports counts only games the writer never trained on; the harness hides reports for the others. The harness never fits on or scores the frozen TEST period (after January 15, 2025). TEST is scored once, by the maintainers, for a frozen final model.
+
+The optional `--injuries` experiment needs the pregame supplement `data/supplements/injury_reports.parquet` from [PR #17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17). The ledger records its SHA-256. The default replay has no dependency on it. Use the single-status layout from 2020–21 onward, verify each report against its fixture, cutoff, edition time and text hash, and count home minus away players listed out, doubtful and questionable. Exclude G League and two-way assignments. Within each outer fit, train a ridge correction on statistics residuals from inner held-out seasons. Add it to both neural predictions. Missing usable reports and tied counts give zero adjustment. Compare each neural model against the market on the same quoted games (`off_market_games` and `on_market_games`).
 
 ## Keep rule
 
@@ -34,7 +38,7 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 ## CPU inner loop (free, runs any time)
 
-Each run takes about one minute on a laptop, so a night holds about 200 runs. The game arrays are cached in `runs/experiments/` by the hashes of their inputs. Ideas that need no new text go here: architecture, regularization, ensembling, target smoothing, calibration, market features and how the report vector enters.
+The game arrays are cached in `runs/experiments/` by the hashes of their inputs. Use the CPU for architecture, regularization, availability, ensembling, target smoothing, calibration and report-vector tests. Record wall time for each run. Nested season checks take multiple fits.
 
 ## Language-model work: local first, then paid GPU
 
@@ -57,6 +61,7 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | Status | Lane | Idea |
 | --- | --- | --- |
 | done | CPU | Season-shuffled CV for the statistics arms versus the chronological split |
+| done | CPU | Pregame injury counts as an optional correction for both neural models |
 | dropped | CPU | Cutoff moneyline as an input feature: the market is the benchmark, never an input |
 | needs-decision | CPU | All-season nested shuffle: draw TRAIN, DEV and TEST seasons from the fourteen complete seasons 2012–13 to 2025–26 so every season is tested once; this consumes the published TEST period |
 | next | Local | Closed-book recall probe: from only the date and teams, can Qwen2.5-14B, Qwen4-35B-A3B or Claude name a historical game's winner and score, or a team's final record? Compare winner accuracy with the moneyline favourite's |
