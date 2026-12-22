@@ -140,6 +140,65 @@ def combine_forecasts(train_stats, train_gap, outcomes, eval_stats, eval_gap):
             "stats_only": residual(1), "combined": residual(2)}
 
 
+def trust_gate(train_stats, train_text, outcomes, eval_stats, eval_text, *,
+               train_quality=None, eval_quality=None):
+    """Learn the text weight on paired, earlier-season forecasts from two frozen models.
+
+    Inputs are probabilities, with NaN for unavailable text. Optional quality columns describe
+    the pregame sources. The gate sees confidence and disagreement without team identities.
+    The least-squares constant blend is the control for learning a different weight per game.
+    """
+    def features(stats, text, quality):
+        s, t = (np.asarray(v, dtype=float) for v in (stats, text))
+        if s.ndim != 1 or not len(s) or t.shape != s.shape or not (
+                ((0 <= s) & (s <= 1)).all() and (np.isnan(t) | ((0 <= t) & (t <= 1))).all()):
+            raise ValueError("Expected aligned probabilities, with NaN only for missing text")
+        seen = np.isfinite(t)
+        delta = np.where(seen, t - s, 0.)
+        x = np.column_stack((abs(s - .5), abs(s + delta - .5), abs(delta)))
+        if quality is not None:
+            q = np.asarray(quality, dtype=float)
+            if q.ndim != 2 or len(q) != len(s) or not np.isfinite(q).all():
+                raise ValueError("Expected a finite pregame quality matrix with one row per game")
+            x = np.column_stack((x, q))
+        return s, delta, seen, x
+
+    s, d, seen, x = features(train_stats, train_text, train_quality)
+    base, change, available, z = features(eval_stats, eval_text, eval_quality)
+    y = np.asarray(outcomes, dtype=float)
+    if x.shape[1] != z.shape[1] or y.shape != s.shape or not np.isin(y, (0., 1.)).all():
+        raise ValueError("Check TRAIN outcomes and corresponding quality columns")
+
+    # Minimize mean (s + w * d - y)^2 over a single weight in [0, 1].
+    denom = d @ d
+    constant = float(np.clip((d @ (y - s)) / denom, 0., 1.)) if denom else 0.
+    weights = np.zeros_like(base)
+    if denom and available.any():
+        scaler = StandardScaler().fit(x[seen])
+        train, evaluate = (torch.tensor(scaler.transform(v).clip(-4, 4), dtype=torch.float32)
+                           for v in (x[seen], z[available]))
+        error, shift = (torch.tensor(v[seen], dtype=torch.float32) for v in (s - y, d))
+        start = np.clip(constant, .05, .95)
+        offset = float(np.log(start / (1. - start)))
+        with torch.random.fork_rng(devices=[]):
+            for seed in range(230, 235):
+                torch.manual_seed(seed)
+                net = nn.Sequential(nn.Linear(x.shape[1], 4), nn.Tanh(), nn.Linear(4, 1))
+                nn.init.zeros_(net[-1].weight)
+                nn.init.zeros_(net[-1].bias)
+                optimizer = torch.optim.Adam(net.parameters(), lr=.025, weight_decay=.0001)
+                for _ in range(100):
+                    optimizer.zero_grad()
+                    weight = (net(train).flatten() + offset).sigmoid()
+                    loss = (error + weight * shift).square().mean()
+                    loss.backward()
+                    optimizer.step()
+                with torch.no_grad():
+                    weights[available] += (net(evaluate).flatten() + offset).sigmoid().numpy() / 5.
+    return {"constant_weight": constant, "fixed": base + constant * change,
+            "weight": weights, "gated": base + weights * change}
+
+
 def fine_tune_reports(model, stats, reports, target, learning_rate, weights=None):
     model.statistics.requires_grad_(False)
     model.output.requires_grad_(False)

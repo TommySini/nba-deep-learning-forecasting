@@ -77,6 +77,23 @@ Fit ridge regression without an intercept to home-win outcomes minus earlier-sea
 
 At the original penalty of 4, reading the entire article changed DEV Brier by −0.00043 versus the updated short reading (95% date interval −0.00372 to +0.00278). The strongest DEV setting after the sweep changed loss by −0.00013 versus statistics (−0.00092 to +0.00067). A weight estimated from earlier-season predictions retained only 4.9% of the full article correction. The 87-game result did not repeat on 144 comparable earlier games. Neither comparison establishes a benefit from PDF content, since the models use the preview alone. Keep the price-free lineup network as the benchmark.
 
+### Which team benefits?
+
+Freeze the expanded preview snapshot above. Read all 9,425,944 screened tokens in the 14,765 games with text using [MPNet](https://huggingface.co/sentence-transformers/all-mpnet-base-v2). Verify that the windows reconstruct the entire token sequence. Encode a second copy exchanging the masked Home and Away labels. Track the change in the document vector and the difference between the two teams' contextual token vectors, averaging across both presentations. A separate control counts phrases near team mentions and subtracts Away counts from Home counts after TF-IDF weighting. A missing standalone text score falls back to the earlier home-win rate.
+
+For each text representation, choose the ridge penalty on earlier-season predictions. Combine the four independent readings with logistic regression to forecast directly or with ridge regression to predict lineup errors. Fit both combinations on 9,519 earlier-season predictions for DEV. For a historical comparison, begin scoring in 2018–19 after allowing three seasons to fit the second stage. All final base fits use 13,208 TRAIN games. The scout columns use the eligibility list fixed before Claude generation. These comparisons use the source text alone.
+
+| Model | TRAIN out of fold (5,829) | TRAIN scout inputs (646) | DEV (1,794) | DEV scout inputs (246) |
+| --- | ---: | ---: | ---: | ---: |
+| Lineup network | 0.21809 | 0.21973 | 0.20411 | 0.19074 |
+| Pooled MPNet | 0.24622 | 0.24515 | 0.24950 | 0.24999 |
+| Combined text readings | 0.24152 | 0.24096 | 0.23970 | 0.23638 |
+| Lineups with text adjustment | 0.21819 | 0.21976 | 0.20395 | 0.19066 |
+
+Swapping the teams in the phrase control raised DEV loss from 0.24263 to 0.28133. The combined text readings improved on pooled MPNet by 0.00980 (95% date interval 0.00652 to 0.01313). The text adjustment changed lineup loss by −0.00016 (−0.00036 to +0.00003) on DEV and +0.00011 on earlier seasons. On 1,789 quoted DEV games it scored 0.20403 against 0.20142 for the moneyline. The 246-game subset is easier for the lineup network. It already scores 0.19074 against 0.19131 for the moneyline, a difference of −0.00057 (−0.00814 to +0.00683).
+
+The [gate](../scripts/train_report_conditioned_network.py) adapts an [input-dependent mixture of experts](https://www.cs.toronto.edu/~hinton/absps/jjnh91.pdf). It learns a text weight between zero and one from both forecasts' confidence, their disagreement and optional pregame source information. Missing text leaves the lineup forecast unchanged. A fixed-weight control minimizes Brier on the same earlier-season forecasts. With the existing Qwen4 rotation and MiniLM model, the fixed blend used 19.8% Qwen and scored 0.20494 on DEV. The source-aware gate averaged 20.2% and scored 0.20510. Neither displaced the lineup network.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.

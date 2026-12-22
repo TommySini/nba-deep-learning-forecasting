@@ -15,10 +15,40 @@ from experiment_dashboard import GROUPS, pilot_panel, render_study, scorecard
 from run_experiment import (injury_difference, injury_features, net_rating_prior,
                             previous_season_adjustment, score)
 from run_gradient_boosting import FEATURE_NAMES
-from train_report_conditioned_network import Forecaster, combine_forecasts, fine_tune_reports, injury_coefficients
+from train_report_conditioned_network import (Forecaster, combine_forecasts, fine_tune_reports,
+                                              injury_coefficients, trust_gate)
 
 
 class LateFusionTest(unittest.TestCase):
+    def test_gate_learns_reliability_and_respects_missing_text(self):
+        # Same two models in both groups. The quality flag identifies which one works.
+        s = np.tile([.2, .8, .2, .8], 40)
+        y = np.tile([0, 1, 1, 0], 40)
+        q = np.tile([[0], [0], [1], [1]], (40, 1))
+        rng = torch.get_rng_state()
+        result = trust_gate(s, 1 - s, y, [.2, .2, .7, .8], [.8, .8, np.nan, .2],
+                            train_quality=q, eval_quality=[[0], [1], [1], [1]])
+        self.assertTrue(torch.equal(rng, torch.get_rng_state()))
+        self.assertAlmostEqual(result["constant_weight"], .5)
+        np.testing.assert_allclose(result["fixed"], [.5, .5, .7, .5])
+        self.assertLess(result["weight"][0], .1)
+        self.assertGreater(result["weight"][1], .9)
+        self.assertEqual(result["weight"][2], 0.)
+        self.assertEqual(result["gated"][2], .7)
+        self.assertAlmostEqual(result["gated"][1], 1 - result["gated"][3], places=6)
+        single = trust_gate(s, 1 - s, y, [.2], [.8], train_quality=q, eval_quality=[[1]])
+        self.assertAlmostEqual(single["gated"][0], result["gated"][1], places=6)
+
+    def test_gate_has_no_signal_when_frozen_forecasts_agree(self):
+        out = trust_gate([.3, .8], [.3, np.nan], [0, 1], [.6, .4], [.2, np.nan])
+        np.testing.assert_array_equal(out["gated"], [.6, .4])
+        np.testing.assert_array_equal(out["weight"], [0., 0.])
+        for t in ([.3], [.3, np.inf], [.8, 1.1]):
+            with self.assertRaises(ValueError):
+                trust_gate([.3, .8], t, [0, 1], [.6], [.4])
+        with self.assertRaises(ValueError):
+            trust_gate([.3, .8], [.1, .6], [0, 1], [.6], [.4], train_quality=[[1], [0]])
+
     def test_evaluation_is_row_local_and_stats_only_control_is_blind_to_text(self):
         inputs = np.array([.2, .4, .4, .8, .5, .7]), np.array([-1., 1., -2., 3., -4., 2.]), [0, 1, 0, 1, 0, 1]
         rng = torch.get_rng_state()
@@ -178,6 +208,18 @@ class AvailabilityTest(unittest.TestCase):
         panel["models"]["Full article"]["preview_delta"]["n"] = 3
         with self.assertRaisesRegex(ValueError, "different DEV games"):
             render_study(study)
+
+    def test_text_and_gate_controls_use_matched_games(self):
+        for key, control in (("article_delta", "MPNet · pooled article"), ("fixed_delta", "Fixed blend")):
+            delta = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}
+            panel = {"title": "Reading", "note": "Matched",
+                     "games": dict(zip(GROUPS, (9, 5, 4, 2))),
+                     "models": {control: {"DEV with reports": .2},
+                                "New": {"DEV with reports": .19, key: delta}}}
+            self.assertIn(f'<option value="{key}">{control}</option>', pilot_panel(panel))
+            delta["n"] += 1
+            with self.assertRaisesRegex(ValueError, "different DEV games"):
+                pilot_panel(panel)
 
     def test_pilot_panel_limits_display_to_matched_train_dev_cohorts(self):
         comparison = {"n": 2, "delta": -.01, "day_ci95": [-.02, .01]}

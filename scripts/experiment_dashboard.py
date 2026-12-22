@@ -52,6 +52,7 @@ def pilot_panel(panel, expanded=False):
     columns = "".join(f"<th>{escape(labels.get(group, group))} ({counts[group]:,})</th>" for group in GROUPS)
     models = panel["models"]
     references = {"network_delta": "Lineup network · no prices", "preview_delta": "Ranked sentences · first 190 tokens",
+                  "article_delta": "MPNet · pooled article", "fixed_delta": "Fixed blend",
                   "paired_delta": "Published stats",
                   "blend_delta": "Net rating blend + counts",
                   "previous_delta": "Blend + prior season", "market_delta": "Cutoff moneyline"}
