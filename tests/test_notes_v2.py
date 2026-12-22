@@ -92,6 +92,43 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(extract(first)[0], "matchup_preview")
         self.assertEqual(extract(first + ["Other section"] + second)[0], "matchup_preview")
 
+    def test_status_headline_requires_the_pelicans_two_team_column(self):
+        fixture = dict(game("no", "2024-12-02T23:00Z", "BOS", "CLE"),
+                       home_abbr="NOP", home_team="New Orleans Pelicans")
+        url = "https://www.nba.com/pelicans/news/shootaround"
+
+        def parse(second, day="2024-12-02"):
+            item = dict(title="Pelicans shootaround update: Starting guard ruled out", permalink=url,
+                        type="article", status="publish", date=day + "T15:00Z", modified=day + "T16:00Z")
+            parts = ["NEW ORLEANS (9-9)", "Projected starters", "Notes: The home team has won two straight.",
+                     second + " (12-6)", "Projected starters", "Notes: The visitors allow few second chances."]
+            item["contentExpanded"] = [dict(type="paragraph", text=p) for p in parts]
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("NOP", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+        self.assertEqual(parse("CLEVELAND")["kind"], "notes_section")
+        self.assertIsNone(parse("DETROIT"))
+        self.assertIsNone(parse("CLEVELAND", "2024-12-01"))
+        self.assertFalse(articles.candidate_title("Starting guard ruled out vs Cavaliers"))
+
+    def test_brooklyn_column_needs_a_matching_scouting_heading_and_fixture_tag(self):
+        fixture = dict(game("nets", "2024-12-02T23:00Z", "BOS", "CLE"),
+                       home_abbr="BKN", home_team="Brooklyn Nets")
+        url = "https://www.nba.com/nets/news/feature"
+        item = dict(title="Nets vs. Cavaliers: A larger role for the bench", permalink=url, type="article",
+                    status="publish", date="2024-12-02T15:00Z", modified="2024-12-02T16:00Z")
+        with patch.object(articles, "article_state", return_value=item):
+            def parse(name):
+                item["contentExpanded"] = [dict(type="paragraph", text=p) for p in (
+                    "A long feature about Brooklyn. " * 90, "ABOUT THE " + name,
+                    "The Cavaliers (12-6) allow few second chances. " * 10)]
+                return articles.article_record("BKN", url, b"html", [fixture], notes.records_before([fixture]), 60)
+
+            self.assertIsNone(parse("CAVALIERS"))
+            item["taxonomy"] = {"games": {"1": "20241202/CLEBKN"}}
+            self.assertEqual(parse("CAVALIERS")["kind"], "matchup_preview")
+            self.assertIsNone(parse("BULLS"))
+
     def test_team_feed_selects_only_one_exact_permalink_and_its_original_credit(self):
         fixture = game("g", "2024-12-02T23:00Z", "BOS", "CLE")
         url = "https://www.nba.com/celtics/game_preview/preview-20241202-CLEBOS"
@@ -812,6 +849,31 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(read(state, dict(story, storyType="recap")))
         self.assertIsNone(read(state, story, dict(meta, url=url.replace("bos", "phi"))))
 
+    def test_archived_game_tabs_require_a_matching_dated_preview_and_original_bytes(self):
+        code = "20241217/BOSNYK"
+        url = f"http://www.nba.com:80/games/{code}/gameinfo.html"
+        page = ('<title>Celtics at Knicks - December 17, 2024 - Game Preview, Scores</title>'
+                '<div id="nbaGIPreview"><h3>Celtics-Knicks Preview</h3><h4>Posted December 16</h4>'
+                f'<p>{self.lead}</p></div><div><p>Recap and unrelated scores</p></div>')
+        meta = dict(url=url, replay_url="https://web.archive.org/web/20241217160000id_/" + url,
+                    retrieved_at_utc="2026-11-25T00:00Z", memento_datetime="Tue, 17 Dec 2024 16:00:00 GMT")
+
+        def parse(markup, **changes):
+            raw = markup.encode()
+            digest = base64.b32encode(hashlib.sha1(raw).digest()).decode()
+            return previews.league_story(raw, dict(meta, cdx_digest=digest) | changes, {code: self.game})
+
+        fixture, row = parse(page)
+        self.assertEqual(fixture, self.game)
+        self.assertEqual(row["text"], self.lead)
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T16:00Z"))
+        self.assertIsNone(parse(page, replay_url=None))
+        self.assertIsNone(parse(page.replace("December 17", "December 16")))
+        self.assertIsNone(parse(page.replace("Celtics-Knicks", "Celtics-Bulls")))
+        self.assertIsNone(parse(page + page))
+        with self.assertRaises(ValueError):
+            parse(page, cdx_digest="wrong")
+
     def test_fox_uses_the_article_revision_and_the_actual_capsule_matchup(self):
         url = previews.FOX + "celtics-knicks-preview"
         meta = dict(url=url, resolved_url=url, retrieved_at_utc="2026-01-01T00:00:00Z")
@@ -834,6 +896,8 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(dict(payload, articleBody="Bulls vs. Heat. Tuesday. BOTTOM LINE: " + self.lead)))
         self.assertIsNone(parse(dict(payload, articleBody="Boston beats New York. " + self.lead)))
         self.assertIsNone(parse(payload | {"@id": url + "-other#article"}))
+        # A mention of the next opponent cannot turn a Hawks headline into a Knicks preview.
+        self.assertIsNone(parse(dict(payload, headline="Hawks-Celtics Preview", articleBody=self.lead)))
 
 
 if __name__ == "__main__":

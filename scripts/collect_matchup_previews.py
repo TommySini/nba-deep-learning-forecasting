@@ -30,6 +30,7 @@ FEED = WIRE + "/wp-json/wp/v2/news?"
 FOX = "https://www.foxsports.com/stories/nba/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
+LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
 SIDES = ("away", "home")
 FORWARD = re.compile(
     r"\b(?:will|when|look(?:s|ing)? (?:to|for)|hosts?|visits?|try|set to|aims?|faces?|meets?|travels?|"
@@ -168,7 +169,9 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         if not timedelta() <= cutoff - published <= timedelta(hours=54):
             continue
         strength = team_mentions(game, listing or title)
-        if listing and strength != 2:
+        # A preview can mention the next game in passing. A two-team
+        # headline or capsule must identify this exact matchup.
+        if (listing or publisher == "FOX Sports") and strength != 2:
             continue
         if review and team_mentions(game, review["passage"]) == 2:
             strength = 2
@@ -196,9 +199,39 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                       published_utc=published, url=url, article_id=article_id, title=title, text=text)
 
 
+def archived_preview(raw, meta, game):
+    """The old game page held several tabs. Keep only the pre-tip preview paragraphs."""
+    if not game or not meta.get("replay_url"):
+        return
+    url = meta["url"]
+    captured = archive_time(url, raw, meta)
+    if captured > stamp(meta["retrieved_at_utc"]) or captured >= stamp(game["scheduled_start_utc"]):
+        return
+    page = raw.decode()
+    day = date.fromisoformat(game["game_date_et"])
+    header = re.search(r"<title>([^<]+?) - ([A-Za-z]+ \d{1,2}, \d{4}) - Game Preview,", page)
+    if (not header or team_mentions(game, header[1]) != 2
+            or header[2] != f"{day:%B} {day.day}, {day.year}"):
+        return
+    tabs = re.findall(r'<div id="nbaGIPreview">(.*?)</div>', page, re.S)
+    if len(tabs) != 1:
+        return
+    title = re.match(r"<h3>([^<]+ Preview)</h3>", tabs[0])
+    if not title or team_mentions(game, title[1]) != 2:
+        return
+    paragraphs = re.findall(r"<p>(.*?)</p>", tabs[0], re.S)
+    text = "\n".join(" ".join(strip_html(p).split()) for p in paragraphs)
+    if team_mentions(game, text[:1200]) != 2:
+        return
+    return game, dict(publisher="NBA.com", evidence="archive", available_utc=captured, published_utc=None,
+                      url=url, article_id=url, title=title[1], text=text)
+
+
 def league_story(raw, meta, codes):
     """Read only the story from the pre-tip state. Ignore scoreboards and other page content."""
     url = meta["url"]
+    if legacy := LEGACY_GAME.fullmatch(url):
+        return archived_preview(raw, meta, codes.get(legacy[1]))
     match = GAME.fullmatch(url)
     if not match or meta.get("resolved_url", url) != url:
         return
