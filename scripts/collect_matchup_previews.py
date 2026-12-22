@@ -11,6 +11,7 @@ import re
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 import pyarrow.parquet as pq
 
@@ -33,7 +34,8 @@ FOX_OTHER = "https://www.foxsports.com/stories/other/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
-LOCAL = re.compile(r"https://(?:([a-z0-9]+)\.com/(20\d{2}/\d{2}/\d{2})/|www\.(dailythunder)\.com/)[\w-]+/?")
+LOCAL = re.compile(r"https://(?:([a-z0-9]+)\.com/(20\d{2}/\d{2}/\d{2})/|"
+                   r"(www\.dailythunder|213hoops)\.com/)[\w-]+/?")
 # Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
     "soaringdownsouth": "ATL", "hardwoodhoudini": "BOS", "swarmandsting": "CHA",
@@ -45,7 +47,7 @@ MARKETS = {
     "orlandomagicdaily": "ORL", "thesixersense": "PHI", "valleyofthesuns": "PHX",
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
     "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR", "nothinbutnets": "BKN",
-    "dailythunder": "OKC",
+    "dailythunder": "OKC", "213hoops": "LAC",
 }
 PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|moneyline|"
                    r"cover(?:ing)? (?:the )?spread|"
@@ -59,6 +61,7 @@ PROMO = re.compile(
     r"add new talent|join (?:us|our)|contributors?|comments?|newsletter|subscribe|game thread|"
     r"check out|watch online|livestream|let us know|click here|sign up)\b|\b[a-z]{4,}\.[a-z]{3,}\b", re.I)
 SIDES = ("away", "home")
+TIP_TIME = re.compile(r"(?:When|Tip[ -]?off|Game time)\s*:\s*(\d{1,2})(?::(\d\d))?\s*p\.?m\.?\s*([PE][DS]?T)", re.I)
 FORWARD = re.compile(
     r"\b(?:will|when|look(?:s|ing)? (?:to|for)|hosts?|visits?|try|set to|aims?|faces?|meets?|travels?|"
     r"takes? on|welcomes?|seeks?|heads? to|plays?|chases?|attempts?|clash|hopes?|against|can|battle|"
@@ -198,22 +201,33 @@ def fox_story(raw, meta, fixtures):
     return story
 
 
-def republic_article(page, url, schemas):
-    """Match a Raptors Republic pregame column to its page, author and publication metadata."""
+def wordpress_article(page, url, schemas, site):
+    """Bind a signed pregame column to its page, author and publisher in the metadata graph."""
+    if site == "raptorsrepublic":
+        suffix, kind, label = "#blogposting", "BlogPosting", "Raptors Republic"
+        start = '<div class="entry-content" itemprop="text">'
+    else:
+        suffix, kind, label = "#article", "Article", "213 Hoops"
+        start = '<div class="content-inner">'
     graph = {node["@id"]: node for schema in schemas for node in schema.get("@graph", [])}
-    item, web = graph.get(url + "#blogposting"), graph.get(url + "#webpage")
-    if not item or not web or item["@type"] != "BlogPosting" or web["@type"] != "WebPage":
+    item, web = graph.get(url + suffix), graph.get(url + "#webpage")
+    if not item or not web or item["@type"] != kind or web["@type"] != "WebPage":
         return
     publisher = graph.get(item["publisher"]["@id"], {})
     author = graph.get(item["author"]["@id"], {})
-    if (publisher.get("name") != "Raptors Republic" or publisher.get("url") != "https://raptorsrepublic.com/"
-            or author.get("@type") != "Person" or not author.get("name") or web["url"] != url
-            or item["mainEntityOfPage"]["@id"] != web["@id"] or "Pre-Game" not in item["articleSection"]
-            or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I)):
+    if (publisher.get("name") != label or publisher.get("url") != f"https://{site}.com/"
+            or author.get("@type") not in ("Person", ["Person"]) or not author.get("name")
+            or web["url"] != url or item["mainEntityOfPage"]["@id"] != web["@id"]):
+        return
+    if site == "raptorsrepublic":
+        if "Pre-Game" not in item["articleSection"] or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I):
+            return
+    elif (item["articleSection"] not in ("Game Coverage", "Editorials")
+          or not re.search(r"\bpreview\b", item["headline"], re.I)):
         return
     if any(item[key] != web[key] for key in ("datePublished", "dateModified")):
         return
-    body, end, _ = page.partition('<div class="entry-content" itemprop="text">')[2].partition("</article>")
+    body, end, _ = page.partition(start)[2].partition("</article>")
     if end:
         return item, publisher["name"], body
 
@@ -242,7 +256,7 @@ def local_story(raw, meta, fixtures, before=None):
     match = LOCAL.fullmatch(url)
     if not match or meta.get("resolved_url") != url:
         return
-    site = match[1] or match[3]
+    site = (match[1] or match[3]).removeprefix("www.")
     if site not in MARKETS:
         return
     page = raw.decode()
@@ -250,9 +264,9 @@ def local_story(raw, meta, fixtures, before=None):
         return
     schemas = (json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
                                                 page, re.S))
-    republic, thunder = site == "raptorsrepublic", site == "dailythunder"
-    if republic or thunder:
-        article = (republic_article if republic else thunder_article)(page, url, schemas)
+    wordpress, thunder = site in ("raptorsrepublic", "213hoops"), site == "dailythunder"
+    if wordpress or thunder:
+        article = wordpress_article(page, url, schemas, site) if wordpress else thunder_article(page, url, schemas)
         if not article:
             return
         item, publisher, body = article
@@ -283,7 +297,7 @@ def local_story(raw, meta, fixtures, before=None):
                          r"highlights|takeaways|grades|lessons)\b", title, re.I)):
         return
     body = re.sub(r"<(figure|blockquote)\b.*?</\1>", "", body, flags=re.S)
-    if republic or thunder:
+    if wordpress or thunder:
         # Scheduled posts can have a last edit before they were first made public.
         modified = max(published, modified)
         if thunder:
@@ -291,6 +305,10 @@ def local_story(raw, meta, fixtures, before=None):
             body = re.split(r"<h[23][^>]*>\s*(?:Game poll|Poll|#?\s*COTN)\b", body, maxsplit=1, flags=re.I)[0]
             lines = [(tag, "", p) for tag, p in re.findall(r"<(h3|p|li)>(.*?)</\1>", body, re.S)]
         else:
+            if site == "213hoops":
+                # Some editions put venue, tip time and broadcast information in one paragraph.
+                body = re.sub(r"(?:<br\s*/?>\s*)+(?=(?:<strong>)?(?:When|How to (?:Tune in|Watch)):)",
+                              "</p><p>", body, flags=re.I)
             lines = [("p", "", p) for p in re.findall(r"<p>(.*?)</p>", body, re.S)]
     else:
         lines = re.findall(r'<(p|h2) id="inline-text-(\d+)"[^>]*>(.*?)</\1>', body, re.S)
@@ -300,8 +318,16 @@ def local_story(raw, meta, fixtures, before=None):
         if thunder and re.match(r"^(?:View from the enemy|TV\b|Radio\b|Tip at|Sponsored by|\d[^@]{0,15}@)", line, re.I):
             continue
         # The old Toronto column ends with a separate betting section.
-        if republic and re.match(r"^(?:(?:my|the) picks?|the lines?|averages say|vegas|blake says)\b", line, re.I):
+        if site == "raptorsrepublic" and re.match(
+                r"^(?:(?:my|the) picks?|the lines?|averages say|vegas|blake says)\b", line, re.I):
             break
+        if site == "213hoops":
+            if re.match(r"^(?:213\s?Hoops|(?:Well, )?that.s it for|let us know|how to watch)", line, re.I):
+                continue
+            line = re.sub(r"(?<=\.) (?:Check out|Keep reading for) .{0,145}preview.{0,120}$", "", line, flags=re.I)
+        if TIP_TIME.fullmatch(line):
+            paragraphs.append(line)
+            continue
         if tag == "h2" and (int(number) > 3 or len(line.split()) < 11):
             continue
         if (len(line.split()) < 7 or publisher.lower() in line.lower() or PROMO.search(line) or PICKS.search(line)
@@ -313,6 +339,23 @@ def local_story(raw, meta, fixtures, before=None):
         return
     return published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
                            publisher, url, url, title, text, market=MARKETS[site], before=before)
+
+
+def printed_tip_matches(game, lead):
+    """Return None for an absent clock, False for a conflicting labeled tip."""
+    found = False
+    for line in lead.splitlines():
+        clock = TIP_TIME.fullmatch(line)
+        if not clock:
+            continue
+        label = clock[3].upper()
+        zone = ET if label.startswith("E") else ZoneInfo("America/Los_Angeles")
+        tip = stamp(game["scheduled_start_utc"]).astimezone(zone)
+        if (len(label) == 3 and label != tip.tzname() or tip.hour < 12
+                or int(clock[1]) != (tip.hour % 12 or 12) or int(clock[2] or 0) != tip.minute):
+            return False
+        found = True
+    return True if found else None
 
 
 def published_story(fixtures, received, published, modified, publisher, url, article_id, title, text,
@@ -362,7 +405,10 @@ def published_story(fixtures, received, published, modified, publisher, url, art
             return
         reference = re.search(rf"\b(?:{day:%A}|{day:%B} {day.day}|tonight|today|this (?:evening|afternoon))\b",
                               text[:1600], re.I)
-        if not (reference or re.search(r"\bgame[ -]?day\b", title, re.I)
+        clock = printed_tip_matches(game, lead)
+        if clock is False:
+            return
+        if not (reference or clock or re.search(r"\bgame[ -]?day\b", title, re.I)
                 or before and fixture_records(game, title + "\n" + lead, before)):
             return
     elif day.strftime("%A") not in (listing or lead) and not (day.month == 12 and day.day == 25 and "Christmas" in lead):
@@ -371,12 +417,27 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                       published_utc=published, url=url, article_id=article_id, title=title, text=text)
 
 
+def league_receipt(raw, meta):
+    """Verify the capture of either generation of the NBA game page."""
+    if "warc_url" in meta:
+        available = stamp(meta["warc_date"])
+        if (available != utc(meta["timestamp"]) or not meta["filename"].startswith("crawl-data/")
+                or meta["warc_url"] != "https://data.commoncrawl.org/" + meta["filename"]
+                or meta["warc_offset"] != int(meta["offset"]) or meta["warc_length"] != int(meta["length"])
+                or base64.b32encode(hashlib.sha1(raw).digest()).decode() != meta["digest"] or meta["warc_truncated"]):
+            raise ValueError("Invalid Common Crawl preview receipt")
+        return available, "common_crawl"
+    if meta.get("replay_url"):
+        return archive_time(meta["url"], raw, meta), "archive"
+    return stamp(meta["retrieved_at_utc"]), "captured"
+
+
 def archived_preview(raw, meta, game):
     """The old game page held several tabs. Keep only the pre-tip preview paragraphs."""
-    if not game or not meta.get("replay_url"):
+    if not game or not (meta.get("replay_url") or meta.get("warc_url")):
         return
     url = meta["url"]
-    captured = archive_time(url, raw, meta)
+    captured, evidence = league_receipt(raw, meta)
     if captured > stamp(meta["retrieved_at_utc"]) or captured >= stamp(game["scheduled_start_utc"]):
         return
     page = raw.decode()
@@ -395,7 +456,7 @@ def archived_preview(raw, meta, game):
     text = "\n".join(" ".join(strip_html(p).split()) for p in paragraphs)
     if team_mentions(game, text[:1200]) != 2:
         return
-    return game, dict(publisher="NBA.com", evidence="archive", available_utc=captured, published_utc=None,
+    return game, dict(publisher="NBA.com", evidence=evidence, available_utc=captured, published_utc=None,
                       url=url, article_id=url, title=title[1], text=text)
 
 
@@ -419,20 +480,9 @@ def league_story(raw, meta, codes):
             return
         if match[i] and match[i].upper() != team["teamTricode"]:
             return
-    received = stamp(meta["retrieved_at_utc"])
-    if "warc_url" in meta:
-        available = stamp(meta["warc_date"])
-        if (available != utc(meta["timestamp"]) or not meta["warc_url"].startswith("https://data.commoncrawl.org/crawl-data/")
-                or base64.b32encode(hashlib.sha1(raw).digest()).decode() != meta["digest"] or meta["warc_truncated"]):
-            raise ValueError("Invalid Common Crawl preview receipt")
-        evidence = "common_crawl"
-    elif "replay_url" in meta:
-        available = archive_time(url, raw, meta)
-        evidence = "archive"
-    else:
-        available, evidence = received, "captured"
+    available, evidence = league_receipt(raw, meta)
     text = "\n".join(s.strip() for s in story["content"] if s.strip())
-    if available > received or team_mentions(game, text[:1200]) != 2:
+    if available > stamp(meta["retrieved_at_utc"]) or team_mentions(game, text[:1200]) != 2:
         return
     return game, dict(publisher="NBA.com", evidence=evidence, available_utc=available, published_utc=None,
                       url=url, article_id=state["gameId"], title=story["header"]["headline"], text=text)

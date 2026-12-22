@@ -715,7 +715,11 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                 and mentions_opponent(game, team, opening) and re.search(r"\btonight\b", opening, re.I)):
             return None
     if legacy and re.search(r"(?:^|[-/])\d{6}/?$", target.path):
-        date_format = "%m%d%y" if team == "CHI" and BULLS_COLUMN.search(title) else "%y%m%d"
+        # Use the series' convention, never whichever interpretation happens to match.
+        month_first = (team == "CHI" and (BULLS_COLUMN.search(title)
+                                           or target.path.startswith("/bulls/gameday/keys-game-"))
+                       or team == "TOR" and target.path.startswith("/raptors/gameday-"))
+        date_format = "%m%d%y" if month_first else "%y%m%d"
         if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
             return None
     kind, body = article_body(team, item)

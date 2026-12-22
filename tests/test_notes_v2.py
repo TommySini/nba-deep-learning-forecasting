@@ -549,23 +549,28 @@ class NotesV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             articles.legacy_article(markup, url[:-1] + "6", captured)
 
-    def test_archived_bulls_column_date_is_month_day_year(self):
-        g = dict(game("g", "2021-02-17T23:00Z", "BOS", "CLE"), away_abbr="CHI", away_team="Chicago Bulls")
-
-        def record(digits):
-            url = "https://www.nba.com/bulls/gameday/chuck-checks-" + digits
-            raw = (f'<title>Chuck Checks In - 02.17.21</title><link rel="canonical" href="{url}">'
+    def test_archived_bulls_and_raptors_columns_use_month_day_year(self):
+        def record(team, name, path, headline, digits):
+            g = dict(game("g", "2021-02-17T23:00Z", "BOS", "CLE"), away_abbr=team, away_team=name)
+            url = "https://www.nba.com/" + path + digits
+            raw = (f'<title>{headline}</title><link rel="canonical" href="{url}">'
                    '<span class="article__post-date">Posted: Feb 17, 2021</span>'
-                   '<div class="field-name-body"><p>GAME NIGHT FROM BOSTON: Bulls at Celtics</p>'
-                   '<p>CCI PREVIEW: ' + "The Bulls face the Celtics tonight in Boston. " * 15 + '</p></div>').encode()
+                   f'<div class="field-name-body"><p>GAME NIGHT FROM BOSTON: {name} at Celtics</p>'
+                   '<p>CCI PREVIEW: ' + f"The {name} face the Celtics tonight in Boston. " * 15 + '</p></div>').encode()
             receipt = dict(cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode(),
                            replay_url=f"https://web.archive.org/web/20210217180000id_/{url}",
                            memento_datetime="Wed, 17 Feb 2021 18:00:00 GMT")
-            return articles.article_record("CHI", url, raw, [g], notes.records_before([g]), 60, archive=receipt)
+            return articles.article_record(team, url, raw, [g], notes.records_before([g]), 60, archive=receipt)
 
-        self.assertEqual(record("021721")["game_id"], "g")
-        self.assertIsNone(record("021621"))
-        self.assertIsNone(record("210217"))
+        for series in [
+            ("CHI", "Chicago Bulls", "bulls/gameday/chuck-checks-", "Chuck Checks In - 02.17.21"),
+            ("CHI", "Chicago Bulls", "bulls/gameday/keys-game-bulls-celtics-", "Keys to the Game: Bulls at Celtics"),
+            ("TOR", "Toronto Raptors", "raptors/gameday-", "Game Preview: Raptors at Celtics"),
+        ]:
+            with self.subTest(path=series[2]):
+                self.assertEqual(record(*series, "021721")["game_id"], "g")
+                self.assertIsNone(record(*series, "021621"))
+                self.assertIsNone(record(*series, "210217"))
         self.assertTrue(articles.dated_path("/nets/news/preview/2021/02/17/home", "2021-02-17"))
 
     def test_archived_story_verifies_bytes_time_and_only_extracts_the_body(self):
@@ -1079,6 +1084,39 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(dateModified="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(headline="Celtics Pregame Primer - Daily Thunder"))
 
+    def test_clippers_column_checks_the_local_tip_and_skips_related_stories(self):
+        game = dict(self.game, home_abbr="LAC", home_team="LA Clippers")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}
+        origin = "https://213hoops.com/"
+        url = origin + "clippers-vs-celtics-preview/"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        times = dict(datePublished="2024-12-17T14:00:00Z", dateModified="2024-12-17T14:30:00Z")
+        page = {"@id": url + "#webpage", "@type": "WebPage", "url": url, **times}
+        author = {"@id": origin + "#writer", "@type": ["Person"], "name": "Contributor"}
+        outlet = {"@id": origin + "#organization", "@type": "Organization", "name": "213 Hoops", "url": origin}
+        post = {"@id": url + "#article", "@type": "Article", "mainEntityOfPage": {"@id": page["@id"]},
+                "author": {"@id": author["@id"]}, "publisher": {"@id": outlet["@id"]}, "articleSection": "Game Coverage",
+                "headline": "Clippers vs Celtics Preview", **times}
+        schema = {"@graph": [page, author, outlet, post]}
+        raw = f'''<link rel="canonical" href="{url}">
+        <script type="application/ld+json">{json.dumps(schema)}</script>
+        <meta property="article:published_time" content="{times["datePublished"]}">
+        <meta property="article:modified_time" content="{times["dateModified"]}">
+        <article><div class="content-inner">
+        <p>The LA Clippers will host the Boston Celtics. Turnovers, rebounds, defense and shooting matter.</p>
+        <p><strong>When:</strong> 4:00 PM PT</p></div></article>
+        <p>Read about what happened in the next game.</p>'''.encode()
+        fixture, row = previews.local_story(raw, meta, fixtures)
+        self.assertEqual(fixture, game)
+        self.assertNotIn("next game", row["text"])
+        joined = raw.replace(b"<strong>When:", b"Where: Los Angeles<br><br><strong>When:").replace(
+            b"PM PT", b"PM PST<br>How to Watch: TV")
+        self.assertEqual(previews.local_story(joined, meta, fixtures)[0], game)
+        for wrong in (raw.replace(b"PM PT", b"PM ET"), raw.replace(b"4:00", b"4:30"),
+                      joined.replace(b"PST", b"PDT"),
+                      raw.replace(b"Game Coverage", b"Recap"), raw.replace(b"Contributor", b"")):
+            self.assertIsNone(previews.local_story(wrong, meta, fixtures))
+
     def test_independent_preview_is_labeled_and_yields_to_a_wire_copy(self):
         with tempfile.TemporaryDirectory(dir=previews.ROOT) as tmp, patch.object(previews, "RAW", Path(tmp)):
             previews.store(*self.local_page())
@@ -1136,6 +1174,18 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(page + page))
         with self.assertRaises(ValueError):
             parse(page, cdx_digest="wrong")
+        warc = dict(replay_url=None, filename="crawl-data/example.warc.gz",
+                    warc_url="https://data.commoncrawl.org/crawl-data/example.warc.gz",
+                    offset="12", length="400", warc_offset=12, warc_length=400, warc_truncated=None,
+                    warc_date="2024-12-17T13:00Z", timestamp="20241217130000",
+                    digest=base64.b32encode(hashlib.sha1(page.encode()).digest()).decode())
+        _, row = parse(page, **warc)
+        self.assertEqual(row["evidence"], "common_crawl")
+        self.assertEqual(row["available_utc"], stamp(warc["warc_date"]))
+        for changes in (dict(warc_offset=0), dict(warc_length=41), dict(filename="crawl-data/different.warc.gz"),
+                        dict(warc_truncated="length"), dict(digest="wrong"), dict(timestamp="20241217140000")):
+            with self.assertRaises(ValueError):
+                parse(page, **(warc | changes))
 
     def test_fox_uses_the_article_revision_and_the_actual_capsule_matchup(self):
         url = previews.FOX + "celtics-knicks-preview"
