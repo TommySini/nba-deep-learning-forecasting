@@ -536,11 +536,14 @@ def hawks_weekly_preview(page, game):
     opponent = opponent.replace("LA Clippers", "Los Angeles Clippers")
     hour = tip.hour % 12 or 12
     clocks = [f"{hour}:{tip:%M}"] if tip.minute else [str(hour), f"{hour}:00"]
-    headings = {f"{tip:%A}, {month} {tip.day}, {tip.year} {opponent} ({clock} p.m.)".replace(" ", "")
+    headings = {f"{weekday}, {month} {tip.day}, {tip.year} {opponent} ({clock} p.m.)".replace(" ", "")
+                for weekday in (tip.strftime("%A"), tip.strftime("%a"))
                 for month in (tip.strftime("%b."), tip.strftime("%B")) for clock in clocks}
     # The last regular-season calendar may announce the playoffs below the games.
     end = next((i for i in range(start, end) if re.match(r"\d{4} NBA Playoffs", lines[i])), end)
-    starts = [i for i in range(start, end) if re.match(r"^[A-Za-z]+day,", lines[i].replace(" ", ""))]
+    # Even a malformed or abbreviated date must end the preceding preview.
+    starts = [i for i in range(start, end)
+              if re.match(r"^[A-Za-z]+\.?,[A-Za-z]+\.?\d{1,2},", lines[i].replace(" ", ""))]
     matches = [(i, j) for i, j in zip(starts, starts[1:] + [end]) if lines[i].replace(" ", "") in headings]
     if len(matches) != 1:
         return

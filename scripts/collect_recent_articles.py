@@ -495,6 +495,7 @@ def legacy_article(markup, url, captured):
     path = urlsplit(url).path.rstrip("/")
     field_pattern = r'<div class="[^"]*\bfield-name-body\b[^"]*">'
     tab = re.fullmatch(r"/warriors/gameday/(20\d{6})", path) if 'id="previewText"' in markup else None
+    boston = re.fullmatch(r"/celtics/game_preview/preview-(20\d{6})-([A-Z]{6})\.html", path)
     cavs = re.fullmatch(r"/cavaliers/news/gameday-preview-[\w-]+-\d{6}", path)
     pacers = re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path) and 'id="left_side"' in markup
     posted_day = None
@@ -503,6 +504,16 @@ def legacy_article(markup, url, captured):
                 or not title.startswith("Gameday: Warriors ")):
             raise ValueError("Mismatched archived game page")
         field_pattern = r'<div id="previewText"[^>]*>'
+    elif boston:
+        # The old Drupal pages have many content panels but only one credited story.
+        posted_day = datetime.strptime(boston[1], "%Y%m%d").date()
+        identifier = f"pid-game-preview-preview-{boston[1]}-{boston[2].lower()}html"
+        if (f'id="{identifier}"' not in markup or not title.startswith("Game Preview: Celtics ")
+                or f'<h1 class="title">{title.split(" | ")[0]}</h1>' not in markup):
+            raise ValueError("Mismatched archived game preview")
+        field_pattern = (r'<div class="content clearfix">(?=\s*<p class="byline">\s*'
+                         r'By STATS LLC and Associated Press<br />\s*'
+                         rf'{posted_day:%B} {posted_day.day}, {posted_day.year}<br />)')
     elif cavs or pacers:
         canonical, = re.findall(r'<meta property="og:url" content="([^"]+)"', markup, re.I)
         target = urlsplit(html.unescape(canonical))

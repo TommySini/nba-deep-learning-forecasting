@@ -37,8 +37,6 @@ GAZETTE = "https://gazette.com/wp-json/wp/v2/posts/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
-LOCAL = re.compile(r"https://(?:([a-z0-9-]+)\.com/(20\d{2}/\d{2}/\d{2})/|"
-                   r"(www\.dailythunder|213hoops)\.com/)[\w-]+/?")
 # Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
     "soaringdownsouth": "ATL", "hardwoodhoudini": "BOS", "swarmandsting": "CHA",
@@ -50,12 +48,14 @@ MARKETS = {
     "orlandomagicdaily": "ORL", "thesixersense": "PHI", "valleyofthesuns": "PHX",
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
     "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR", "nothinbutnets": "BKN",
-    "dailythunder": "OKC", "213hoops": "LAC",
+    "dailythunder": "OKC", "213hoops": "LAC", "cavaliersnation": "CLE",
     "atlallday": "ATL", "houseofhouston": "HOU", "tipofthetower": "TOR", "oldnorthbanter": "CHA",
     "empirewritesback": "NYK", "lasportshub": "LAL", "sportdfw": "DAL", "detroitjockcity": "DET",
     "goldengatesports": "GSW", "milehighmaniac": "DEN",
     "heartland-sports": "OKC", "nowthatsthunderbasketball": "OKC", "fansided": "NBA",
 }
+LOCAL = re.compile(r"https://(" + "|".join(re.escape("www.dailythunder" if site == "dailythunder" else site)
+                                           for site in MARKETS) + r")\.com/(?:(20\d{2}/\d{2}/\d{2})/|posts/)?[\w-]+/?")
 THUNDER_COLUMNS = {"heartland-sports": "Heartland Sports", "nowthatsthunderbasketball": "Now That's Thunder Basketball"}
 PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|moneyline|"
                    r"cover(?:ing)? (?:the )?spread|"
@@ -190,8 +190,24 @@ def ap_capsule(story, before):
         return
     day = date.fromisoformat(game["game_date_et"])
     tip = re.search(rf"; {day:%A}, (\d{{1,2}}(?::\d\d)? p\.m\. E[DS]T)\b", listing)
-    if tip and printed_tip_matches(game, "When: " + tip[1]) and fixture_records(game, listing, before):
-        return story
+    if not tip or not printed_tip_matches(game, "When: " + tip[1]) or not fixture_records(game, listing, before):
+        return
+    # Some syndicators omit linked names from the automated production credit.
+    body = row["text"].partition("The Associated Press created this story")[0].rstrip("_ \r\n")
+    return game, dict(row, text=body)
+
+
+def substantial_preview(game, row):
+    text = row["text"]
+    if len(text.split()) >= 230:
+        return True
+    # Early-season AP capsules can have no last-ten section. Require analysis
+    # of both teams before the injury list, independently of the fixture header.
+    if row["url"].startswith(FOX_CAPSULE) or row["publisher"] == "Associated Press":
+        analysis, _, injuries = text.partition("BOTTOM LINE:")[2].partition("INJURIES:")
+        return (bool(injuries.strip()) and len(analysis.split()) >= 80 and team_mentions(game, analysis) == 2
+                and bool(SCOUTING.search(analysis)))
+    return False
 
 
 def gazette_story(raw, meta, fixtures, before):
@@ -289,18 +305,25 @@ def wordpress_article(page, url, schemas, site):
             return
         start = '<div class="entry-content">'
     else:
-        if site == "raptorsrepublic":
+        if site == "cavaliersnation":
+            suffix, kind, label = "#article", "NewsArticle", "Cavaliers Nation"
+            start = '<div class="entry-content rbct clearfix">'
+        elif site == "raptorsrepublic":
             suffix, kind, label = "#blogposting", "BlogPosting", "Raptors Republic"
             start = '<div class="entry-content" itemprop="text">'
         else:
             suffix, kind, label = "#article", "Article", "213 Hoops"
             start = '<div class="content-inner">'
-        item, web = graph.get(url + suffix), graph.get(url + "#webpage")
+        item = graph.get(url + suffix)
+        web = graph.get(url if site == "cavaliersnation" else url + "#webpage")
         if (not item or not web or item["@type"] != kind or web["@type"] != "WebPage"
                 or web["url"] != url or item["mainEntityOfPage"]["@id"] != web["@id"]
                 or any(item[key] != web[key] for key in ("datePublished", "dateModified"))):
             return
-        if site == "raptorsrepublic":
+        if site == "cavaliersnation":
+            if "Game Reports" not in item["articleSection"] or "Game Preview" not in item["headline"]:
+                return
+        elif site == "raptorsrepublic":
             if "Pre-Game" not in item["articleSection"] or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I):
                 return
         elif (item["articleSection"] not in ("Game Coverage", "Editorials")
@@ -313,7 +336,11 @@ def wordpress_article(page, url, schemas, site):
         return
     body, end, _ = page.partition(start)[2].partition("</article>")
     if end:
-        if site in THUNDER_COLUMNS:
+        if site == "cavaliersnation":
+            body, separator, _ = body.partition('<div class="e-shared-sec entry-sec">')
+            if not separator:
+                return
+        elif site in THUNDER_COLUMNS:
             # Stop before sharing links, the author biography and related stories.
             body = re.split(r'<(?:div [^>]*(?:sharedaddy|author-info|jp-relatedposts)|footer\b)', body, maxsplit=1)[0]
         return item, publisher["name"], body
@@ -370,16 +397,16 @@ def local_story(raw, meta, fixtures, before=None):
     match = LOCAL.fullmatch(url)
     if not match or meta.get("resolved_url") != url:
         return
-    site = (match[1] or match[3]).removeprefix("www.")
-    if site not in MARKETS:
-        return
+    site = match[1].removeprefix("www.")
     page = raw.decode()
     if f'<link rel="canonical" href="{url}"' not in page:
         return
     schemas = (json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
                                                 page, re.S))
-    wordpress = site in ("raptorsrepublic", "213hoops") or site in THUNDER_COLUMNS
+    wordpress = site in ("raptorsrepublic", "213hoops", "cavaliersnation") or site in THUNDER_COLUMNS
     thunder = site == "dailythunder"
+    if wordpress and site != "213hoops" and not match[2]:
+        return
     if wordpress or thunder:
         article = wordpress_article(page, url, schemas, site) if wordpress else thunder_article(page, url, schemas)
         if not article:
@@ -395,7 +422,7 @@ def local_story(raw, meta, fixtures, before=None):
         if (not end or not item["author"].get("name") or item["mainEntityOfPage"]["@id"] != url
                 or not re.search(r"\b(?:preview(?:ing)?|game[ -]?day|pre[ -]?game|game outlook|keys (?:to|vs)|"
                                  r"(?:things|players|matchups|storylines|what) to watch|scouting report|"
-                                 r"matchup breakdown|hosts?|faces?|takes? on|travels? to|"
+                                 r"matchup breakdown|injury report|hosts?|faces?|takes? on|travels? to|"
                                  r"(?:looks?|hopes?|aims?|seeks?) (?:to|for))\b", item["headline"], re.I)):
             return
     for key, tag in (("datePublished", "published_time"), ("dateModified", "modified_time")):
@@ -456,6 +483,22 @@ def local_story(raw, meta, fixtures, before=None):
                             publisher, url, url, title, text, market=MARKETS[site], before=before)
     if not story:
         return
+    if not (wordpress or thunder) and (not match[2] or "injury report" in title.lower()):
+        # Recent FanSided links omit the game date. Look for the actual date
+        # of this fixture, or verify the printed tip and both records.
+        game = story[0]
+        lead = text[:520]
+        tip = re.search(r"\bat (\d{1,2}(?::\d\d)? p\.m\. E[DS]?T)\b", lead)
+        names = {side: re.escape(game[side + "_team"]) for side in SIDES}
+        if tip or any(re.search(rf"\b\d{{1,2}}-\d{{1,2}} {name}\b", lead) for name in names.values()):
+            if not tip or not printed_tip_matches(game, "When: " + tip[1]):
+                return
+            for side, name in names.items():
+                record = (before or {}).get((game["game_id"], side))
+                if not record or not re.search(rf"\b{record[0]}-{record[1]} {name}\b", lead):
+                    return
+        elif not explicit_fixture_date(game, title, lead):
+            return
     labeled = re.search(r"\bpreview\b", title, re.I)
     if (site not in THUNDER_COLUMNS or labeled) and len(SCOUTING.findall(text)) >= 4:
         return story
@@ -474,6 +517,17 @@ def local_story(raw, meta, fixtures, before=None):
     teams = re.findall(r"^Projected Starters (.+?) PG: .+ SG: .+ SF: .+ PF: .+ C: .+$", text, re.M)
     if len(teams) == 2 and team_mentions(game, " ".join(teams)) == 2 and printed_tip_matches(game, text):
         return story
+
+
+def explicit_fixture_date(game, title, lead):
+    """A date in a two-team headline or an explicit meeting date, never a past score."""
+    day = date.fromisoformat(game["game_date_et"])
+    printed = rf"(?:{day:%B}|{day:%b}\.?) {day.day}(?:st|nd|rd|th)?\b"
+    if re.search(r"\b" + printed, title, re.I):
+        return team_mentions(game, lead) == 2
+    meeting = re.search(r"\bwill meet on " + printed + r"(?:,? 20\d\d)?", lead, re.I)
+    return bool(meeting and title_date_matches(meeting[0], game["game_date_et"])
+                and team_mentions(game, lead[:meeting.start()].rsplit(". ", 1)[-1]) == 2)
 
 
 def printed_tip_matches(game, lead):
@@ -544,6 +598,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         if clock is False:
             return
         if not (reference or clock or re.search(r"\bgame[ -]?day\b", title, re.I)
+                or explicit_fixture_date(game, title, lead[:520])
                 or before and fixture_records(game, title + "\n" + lead, before)):
             return
     elif day.strftime("%A") not in (listing or lead) and not (day.month == 12 and day.day == 25 and "Christmas" in lead):
@@ -639,6 +694,7 @@ def preview_rows(games, config, syndicated=()):
         if digest(raw) != meta["sha256"] or path.stem != meta["sha256"]:
             raise ValueError(f"Corrupt preview source {path}")
         received = stamp(meta["retrieved_at_utc"])
+        kind = "wire"
         if meta["url"].startswith(FEED):
             reviews = meta.get("reviews", {})
             matches = (wire_game(item, received, fixtures, reviews.get(str(item["id"]))) for item in json.loads(raw))
@@ -647,8 +703,10 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith(GAZETTE):
             matches = [gazette_story(raw, meta, fixtures, before)]
         elif LOCAL.fullmatch(meta["url"]):
+            kind = "independent"
             matches = [local_story(raw, meta, fixtures, before)]
         else:
+            kind = "league"
             matches = [league_story(raw, meta, codes)]
         for match in matches:
             if not match:
@@ -656,7 +714,7 @@ def preview_rows(games, config, syndicated=()):
             game, row = match
             gid, text = game["game_id"], row["text"]
             cutoff = cutoff_of(game, config)
-            if (row["available_utc"] > cutoff or len(text.split()) < 230 or not SCOUTING.search(text)
+            if (row["available_utc"] > cutoff or not substantial_preview(game, row) or not SCOUTING.search(text)
                     or RESULT.search(text)):
                 continue
             if "home_score" in game:
@@ -666,9 +724,6 @@ def preview_rows(games, config, syndicated=()):
             key = digest(text.encode())
             if texts.setdefault(key, gid) != gid:
                 raise ValueError(f"Same story matched different games at {gid}")
-            kind = "league" if row["publisher"] == "NBA.com" else "wire"
-            if LOCAL.fullmatch(row["url"]):
-                kind = "independent"
             # Independent columns fill gaps only, including when the wire copy is hosted by a team.
             rank = (kind == "independent", received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
                     -row["available_utc"].timestamp(), received)

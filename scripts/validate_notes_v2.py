@@ -436,6 +436,12 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert d["team"] == "ATL" and d["kind"] == "archived_origin" and d["pages"] == 1
                 assert urlsplit(source["url"]).hostname == "atlantahawkspr.files.wordpress.com"
                 page, = pdf_pages(source["raw_path"])
+                if "ocr_path" in source:
+                    # A subset font can leave glyph codes in place of letters.
+                    assert page.lstrip().startswith("/g") and source["ocr_reviewed"] is True
+                    ocr = resolve_source_path(ROOT, source["ocr_path"]).read_bytes()
+                    assert hashlib.sha256(ocr).hexdigest() == source["ocr_sha256"]
+                    page = ocr.decode()
                 assert hawks_weekly_preview(page, game) == (source["source_lines"], text)
             if source.get("raw_format") == "pdf_prefix":
                 assert source["scope"] == "first_page_excerpt" and d["pages"] == 1

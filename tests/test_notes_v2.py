@@ -605,6 +605,25 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(match("The Celtics host Cleveland on Tuesday."), (None, None))
         self.assertEqual(match("The Celtics host Dallas on Friday."), (None, None))
 
+    def test_archived_wire_story_requires_the_dated_byline_and_matchup(self):
+        url = "http://www.nba.com/celtics/game_preview/preview-20140317-BOSDAL.html"
+        captured = stamp("2014-03-17T21:49:55Z")
+        markup = ('<title>Game Preview: Celtics at Mavericks | Boston</title>'
+                  '<body id="pid-game-preview-preview-20140317-bosdalhtml">'
+                  '<h1 class="title">Game Preview: Celtics at Mavericks</h1>'
+                  '<div class="content clearfix">Other headlines</div>'
+                  '<div class="content clearfix"><p class="byline">By STATS LLC and Associated Press<br />'
+                  'March 17, 2014<br /></p><p>Boston heads to Dallas.</p></div><div>Scoreboard</div>')
+        item = articles.legacy_article(markup, url, captured)
+        body = item["contentExpanded"][0]["text"]
+        self.assertIn("Boston heads to Dallas.", body)
+        self.assertNotIn("Other headlines", body)
+        self.assertNotIn("Scoreboard", body)
+        self.assertEqual(articles.wire_credit(dict(kind="matchup_preview", text=body)), "STATS / Associated Press")
+        for changed in ("March 17", "bosdalhtml", "STATS LLC", "Celtics at Mavericks |"):
+            with self.assertRaises(ValueError):
+                articles.legacy_article(markup.replace(changed, "wrong"), url, captured)
+
     def test_archived_preview_tabs_must_belong_to_the_dated_fixture(self):
         captured = stamp("2014-01-10T17:51:00Z")
         url = "http://www.nba.com/warriors/gameday/20140110"
@@ -739,6 +758,12 @@ class NotesV2Tests(unittest.TestCase):
         self.assertNotIn("Cleveland", text)
         other_lines, other_text = notes.hawks_weekly_preview(page, second)
         self.assertEqual(other_lines, [6, 7])
+        abbreviated = page.replace("Wednesday,", "Wed,")
+        self.assertEqual(notes.hawks_weekly_preview(abbreviated, first), (lines, text))
+        self.assertEqual(notes.hawks_weekly_preview(abbreviated, second)[0], other_lines)
+        wrong_day = page.replace("Wednesday,", "Sat,")
+        self.assertEqual(notes.hawks_weekly_preview(wrong_day, first), (lines, text))
+        self.assertIsNone(notes.hawks_weekly_preview(wrong_day, second))
         self.assertNotIn("Boston", other_text)
         self.assertNotIn("Unrelated", other_text)
         for bad in ("Celtics", "Nov. 19", "Monday", "vs.", "7:3 0", "UPCOMING GAMES", "PRACTICE/SHOOTAROUND"):
@@ -1137,6 +1162,35 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNotNone(read("Celtics (0-0) at Knicks (0-0): Three things to watch"))
         self.assertIsNone(read("Celtics (0-0) at Knicks (0-1): Three things to watch"))
 
+    def test_injury_preview_with_an_inline_tip_requires_both_matching_records(self):
+        before = {("first", "home"): (3, 4), ("first", "away"): (6, 1)}
+        raw, meta = self.local_page(headline="Knicks vs. Celtics injury report Dec. 17")
+        url = meta["url"].replace("2024/12/17/", "")
+        lead = b"On Tuesday, the 3-4 New York Knicks will host the 6-1 Boston Celtics at 7 p.m. ET."
+        raw = raw.replace(meta["url"].encode(), url.encode()).replace(self.lead.encode(), lead)
+        meta.update(url=url, resolved_url=url)
+        self.assertEqual(previews.local_story(raw, meta, self.fixtures, before)[0], self.game)
+        for old, new in ((b"7 p.m.", b"7:30 p.m."), (b"3-4", b"6-1"), (b"6-1", b"3-4"),
+                         (b"Dec. 17", b"Dec. 18"), (b"7 p.m. ET", b"the arena")):
+            self.assertIsNone(previews.local_story(raw.replace(old, new), meta, self.fixtures, before))
+
+    def test_injury_preview_without_a_clock_requires_an_explicit_fixture_date(self):
+        def read(title, lead):
+            raw, meta = self.local_page(headline="Knicks vs Celtics injury report" + title)
+            url = meta["url"].replace("2024/12/17/", "")
+            raw = raw.replace(meta["url"].encode(), url.encode()).replace(self.lead.encode(), lead.encode())
+            return previews.local_story(raw, dict(meta, url=url, resolved_url=url), self.fixtures)
+
+        lead = "The Knicks will host the Boston Celtics tonight at the Garden."
+        self.assertIsNone(read("", lead))
+        self.assertIsNone(read(" Dec. 16", lead))
+        self.assertEqual(read(" Dec. 17", lead)[0], self.game)
+        meeting = "The Knicks and Celtics will meet on December 17 for the second time."
+        self.assertEqual(read("", meeting)[0], self.game)
+        for bad in ("December 16", "December 17, 2023", "December 17, 2025"):
+            self.assertIsNone(read("", meeting.replace("December 17", bad)))
+        self.assertIsNone(read("", "The Celtics play tonight. The Knicks and Heat will meet on December 17."))
+
     def test_scheduled_toronto_column_checks_both_clocks_and_omits_embeds(self):
         game = dict(self.game, home_abbr="TOR", home_team="Toronto Raptors")
         fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}
@@ -1260,6 +1314,34 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(datePublished="2024-12-16T14:00:00Z"))
         self.assertIsNone(parse(dateModified="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(headline="Celtics Pregame Primer - Daily Thunder"))
+
+    def test_cleveland_column_requires_a_preview_and_stops_before_the_shared_links(self):
+        origin = "https://cavaliersnation.com/"
+        url = origin + "2024/12/17/cleveland-cavaliers-vs-boston-celtics-game-preview/"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        game = dict(self.game, home_abbr="CLE", home_team="Cleveland Cavaliers")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}
+        times = dict(datePublished="2024-12-17T14:00:00Z", dateModified="2024-12-17T14:30:00Z")
+        page = {"@id": url, "@type": "WebPage", "url": url, **times}
+        author = {"@id": origin + "#writer", "@type": "Person", "name": "Contributor"}
+        outlet = {"@id": origin + "#organization", "name": "Cavaliers Nation", "url": origin}
+        post = {"@id": url + "#article", "@type": "NewsArticle", "mainEntityOfPage": {"@id": url},
+                "author": {"@id": author["@id"]}, "publisher": {"@id": outlet["@id"]},
+                "articleSection": ["Game Reports"], "headline": "Cavaliers vs. Celtics Game Preview", **times}
+        schema = {"@graph": [page, author, outlet, post]}
+        raw = f'''<link rel="canonical" href="{url}">
+        <script type="application/ld+json">{json.dumps(schema)}</script>
+        <meta property="article:published_time" content="{times["datePublished"]}">
+        <meta property="article:modified_time" content="{times["dateModified"]}">
+        <article><div class="entry-content rbct clearfix"><p>The Cavaliers host the Celtics tonight.
+        Cleveland needs defense, shooting, rebounds, steals and assists.</p></div>
+        <div class="e-shared-sec entry-sec"><p>Later coverage of the result follows this paragraph.</p></div>
+        </article>'''.encode()
+        fixture, row = previews.local_story(raw, meta, fixtures)
+        self.assertEqual(fixture, game)
+        self.assertNotIn("Later coverage", row["text"])
+        for marker in (b"Game Preview", b"Game Reports", b"e-shared-sec", b"Contributor"):
+            self.assertIsNone(previews.local_story(raw.replace(marker, b""), meta, fixtures))
 
     def test_clippers_column_checks_the_local_tip_and_skips_related_stories(self):
         game = dict(self.game, home_abbr="LAC", home_team="LA Clippers")
@@ -1436,6 +1518,15 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(dict(capsule, articleBody=body.replace("(0-0)", "(0-1)", 1))))
         self.assertEqual(previews.capsule_text("Boston\nLINE: Celtics -2\nBOTTOM LINE: details"),
                          "Boston\nBOTTOM LINE: details")
+        summary = "Boston and New York rely on their defense and shooting. " * 9
+        short = body.replace(self.lead, summary + "INJURIES: None. ___")
+        fixture, row = parse(dict(capsule, articleBody=short))
+        self.assertTrue(row["text"].endswith("INJURIES: None."))
+        self.assertTrue(previews.substantial_preview(fixture, row))
+        for fragment in (summary, "INJURIES:", "Boston"):
+            shortened = dict(row, text=row["text"].replace(fragment, ""))
+            self.assertFalse(previews.substantial_preview(fixture, shortened))
+        self.assertFalse(previews.substantial_preview(fixture, dict(row, url=previews.FOX + "other-preview")))
 
     def test_gazette_checks_identity_and_both_publisher_clocks(self):
         url = previews.GAZETTE + "187"
@@ -1460,6 +1551,13 @@ class MatchupPreviewTests(unittest.TestCase):
         for changes in (dict(id=188), dict(class_list=["category-sports"]), dict(slug="other"),
                         dict(modified="2024-12-17T16:01:00"), dict(modified_gmt="2024-12-17T23:01:00")):
             self.assertIsNone(parse(**changes))
+        with tempfile.TemporaryDirectory(dir=previews.ROOT) as tmp, patch.object(previews, "RAW", Path(tmp)):
+            analysis = "The Knicks and Celtics rely on shooting and defense. " * 30
+            item["content"]["rendered"] = body.replace(self.lead, analysis)
+            raw = json.dumps(item).encode()
+            previews.store(raw, dict(meta, sha256=previews.digest(raw)))
+            wire, = previews.preview_rows([self.game], CONFIG)
+            self.assertEqual(wire["preview_kind"], "wire")
 
 
 if __name__ == "__main__":
