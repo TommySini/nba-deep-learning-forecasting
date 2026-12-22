@@ -34,7 +34,7 @@ FOX_OTHER = "https://www.foxsports.com/stories/other/"
 NBA = "https://www.nba.com"
 GAME = re.compile(r"https://www\.nba\.com/game/(?:([a-z]{3})-vs-([a-z]{3})-)?(00[26]\d{7})(?:/preview)?/?")
 LEGACY_GAME = re.compile(r"https?://www\.nba\.com(?::80)?/games/(20\d{6}/[A-Z]{6})/gameinfo\.html")
-LOCAL = re.compile(r"https://(?:([a-z0-9]+)\.com/(20\d{2}/\d{2}/\d{2})/|"
+LOCAL = re.compile(r"https://(?:([a-z0-9-]+)\.com/(20\d{2}/\d{2}/\d{2})/|"
                    r"(www\.dailythunder|213hoops)\.com/)[\w-]+/?")
 # Independent publications. A market is a fixture check, never a team credit.
 MARKETS = {
@@ -48,7 +48,12 @@ MARKETS = {
     "ripcityproject": "POR", "aroyalpain": "SAC", "airalamo": "SAS", "raptorsrapture": "TOR",
     "thejnotes": "UTA", "wizofawes": "WAS", "raptorsrepublic": "TOR", "nothinbutnets": "BKN",
     "dailythunder": "OKC", "213hoops": "LAC",
+    "atlallday": "ATL", "houseofhouston": "HOU", "tipofthetower": "TOR", "oldnorthbanter": "CHA",
+    "empirewritesback": "NYK", "lasportshub": "LAL", "sportdfw": "DAL", "detroitjockcity": "DET",
+    "goldengatesports": "GSW", "milehighmaniac": "DEN",
+    "heartland-sports": "OKC", "nowthatsthunderbasketball": "OKC", "fansided": "NBA",
 }
+THUNDER_COLUMNS = {"heartland-sports": "Heartland Sports", "nowthatsthunderbasketball": "Now That's Thunder Basketball"}
 PICKS = re.compile(r"\b(?:bets?|betting|sportsbook|odds\w*|fantasy|picks|predictions?|point spread|moneyline|"
                    r"cover(?:ing)? (?:the )?spread|"
                    r"favou?rites? by|favou?red by|point (?:favou?rites?|underdogs?)|against the spread|"
@@ -61,7 +66,10 @@ PROMO = re.compile(
     r"add new talent|join (?:us|our)|contributors?|comments?|newsletter|subscribe|game thread|"
     r"check out|watch online|livestream|let us know|click here|sign up)\b|\b[a-z]{4,}\.[a-z]{3,}\b", re.I)
 SIDES = ("away", "home")
-TIP_TIME = re.compile(r"(?:When|Tip[ -]?off|Game time)\s*:\s*(\d{1,2})(?::(\d\d))?\s*p\.?m\.?\s*([PE][DS]?T)", re.I)
+TIP_TIME = re.compile(
+    r"(?:When|Tip[ -]?off|Game time)\s*:\s*(?:(?P<day>\w+, \d\d \w+ 20\d\d) at )?"
+    r"(?P<hour>\d{1,2})(?::(?P<minute>\d\d))?\s*(?(day)(?:pm)?|p\.?m\.?)\s*(?P<zone>[PCE][DS]?T)", re.I)
+TIP_ZONES = {"E": ET, "C": ZoneInfo("America/Chicago"), "P": ZoneInfo("America/Los_Angeles")}
 FORWARD = re.compile(
     r"\b(?:will|when|look(?:s|ing)? (?:to|for)|hosts?|visits?|try|set to|aims?|faces?|meets?|travels?|"
     r"takes? on|welcomes?|seeks?|heads? to|plays?|chases?|attempts?|clash|hopes?|against|can|battle|"
@@ -217,32 +225,46 @@ def fox_story(raw, meta, fixtures):
 
 def wordpress_article(page, url, schemas, site):
     """Bind a signed pregame column to its page, author and publisher in the metadata graph."""
-    if site == "raptorsrepublic":
-        suffix, kind, label = "#blogposting", "BlogPosting", "Raptors Republic"
-        start = '<div class="entry-content" itemprop="text">'
+    nodes = [node for schema in schemas for node in schema.get("@graph", [])]
+    graph = {node["@id"]: node for node in nodes if "@id" in node}
+    if site in THUNDER_COLUMNS:
+        # These WordPress themes link the Article directly to the canonical URL.
+        posts = [node for node in nodes if node.get("@type") == "Article"]
+        if len(posts) != 1 or posts[0]["mainEntityOfPage"]["@id"] != url:
+            return
+        item, label = posts[0], THUNDER_COLUMNS[site]
+        titles = re.findall(r'<h1 class="entry-title">(.*?)</h1>', page, re.S)
+        if len(titles) != 1 or strip_html(titles[0]).split() != item["headline"].split():
+            return
+        start = '<div class="entry-content">'
     else:
-        suffix, kind, label = "#article", "Article", "213 Hoops"
-        start = '<div class="content-inner">'
-    graph = {node["@id"]: node for schema in schemas for node in schema.get("@graph", [])}
-    item, web = graph.get(url + suffix), graph.get(url + "#webpage")
-    if not item or not web or item["@type"] != kind or web["@type"] != "WebPage":
-        return
+        if site == "raptorsrepublic":
+            suffix, kind, label = "#blogposting", "BlogPosting", "Raptors Republic"
+            start = '<div class="entry-content" itemprop="text">'
+        else:
+            suffix, kind, label = "#article", "Article", "213 Hoops"
+            start = '<div class="content-inner">'
+        item, web = graph.get(url + suffix), graph.get(url + "#webpage")
+        if (not item or not web or item["@type"] != kind or web["@type"] != "WebPage"
+                or web["url"] != url or item["mainEntityOfPage"]["@id"] != web["@id"]
+                or any(item[key] != web[key] for key in ("datePublished", "dateModified"))):
+            return
+        if site == "raptorsrepublic":
+            if "Pre-Game" not in item["articleSection"] or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I):
+                return
+        elif (item["articleSection"] not in ("Game Coverage", "Editorials")
+              or not re.search(r"\bpreview\b", item["headline"], re.I)):
+            return
     publisher = graph.get(item["publisher"]["@id"], {})
     author = graph.get(item["author"]["@id"], {})
     if (publisher.get("name") != label or publisher.get("url") != f"https://{site}.com/"
-            or author.get("@type") not in ("Person", ["Person"]) or not author.get("name")
-            or web["url"] != url or item["mainEntityOfPage"]["@id"] != web["@id"]):
-        return
-    if site == "raptorsrepublic":
-        if "Pre-Game" not in item["articleSection"] or not re.search(r"\bgame[ -]?day\b", item["headline"], re.I):
-            return
-    elif (item["articleSection"] not in ("Game Coverage", "Editorials")
-          or not re.search(r"\bpreview\b", item["headline"], re.I)):
-        return
-    if any(item[key] != web[key] for key in ("datePublished", "dateModified")):
+            or author.get("@type") not in ("Person", ["Person"]) or not author.get("name")):
         return
     body, end, _ = page.partition(start)[2].partition("</article>")
     if end:
+        if site in THUNDER_COLUMNS:
+            # Stop before sharing links, the author biography and related stories.
+            body = re.split(r'<(?:div [^>]*(?:sharedaddy|author-info|jp-relatedposts)|footer\b)', body, maxsplit=1)[0]
         return item, publisher["name"], body
 
 
@@ -264,6 +286,33 @@ def thunder_article(page, url, schemas):
         return item, publisher["name"], body
 
 
+def thunder_column_lines(body):
+    """Keep scouting paragraphs and labeled lists with their team headings."""
+    section = team = ""
+    for tag, content in re.findall(r"<(p|h2|h4|ul|ol)\b[^>]*>(.*?)</\1>", body, re.S):
+        label = " ".join(strip_html(content).split())
+        if tag == "h2":
+            section, team = label, ""
+            if section == "Game Notes":  # Links to rolling PDFs, followed by social media.
+                break
+        elif tag == "h4":
+            team = label
+        elif tag == "ul":
+            if label.startswith("When:"):
+                yield tag, "", label.partition(" Where:")[0]
+            elif section in ("Projected Starters", "Injuries", "Head-to-Head") and "<a " not in content:
+                yield tag, "", f"{section} {team} {content}"
+            elif team and re.match(r"PG [–-] ", label) and content.count("<li>") == 5:
+                yield tag, "", f"Probable starters {team} {content}"
+        elif tag == "ol":
+            if "keys" in team.lower():
+                for key in re.findall(r"<li>(.*?)</li>", content, re.S):
+                    yield tag, "", key
+        elif not re.match(r"^(?:Radio|Twitter|Television|Location|Game Notes)\s*:", label, re.I):
+            team = label if len(label.split()) <= 6 else ""
+            yield tag, "", content
+
+
 def local_story(raw, meta, fixtures, before=None):
     """Select dated editorial text. Keep site navigation and dynamically inserted headlines out."""
     url = meta["url"]
@@ -278,7 +327,8 @@ def local_story(raw, meta, fixtures, before=None):
         return
     schemas = (json.loads(s) for s in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
                                                 page, re.S))
-    wordpress, thunder = site in ("raptorsrepublic", "213hoops"), site == "dailythunder"
+    wordpress = site in ("raptorsrepublic", "213hoops") or site in THUNDER_COLUMNS
+    thunder = site == "dailythunder"
     if wordpress or thunder:
         article = wordpress_article(page, url, schemas, site) if wordpress else thunder_article(page, url, schemas)
         if not article:
@@ -305,7 +355,7 @@ def local_story(raw, meta, fixtures, before=None):
     title = html.unescape(item["headline"]).strip()
     if thunder:
         title = title.removesuffix(" - Daily Thunder")
-    if (re.sub("[^a-z0-9]", "", publisher.lower()) != site or PICKS.search(title)
+    if (re.sub("[^a-z0-9]", "", publisher.lower()) != site.replace("-", "") or PICKS.search(title)
             or (match[2] and published.astimezone(ET).strftime("%Y/%m/%d") != match[2])
             or re.search(r"\b(?:draft|series|preseason|recap|postgame|playoffs?|stream|week|game thread|"
                          r"highlights|takeaways|grades|lessons)\b", title, re.I)):
@@ -318,6 +368,8 @@ def local_story(raw, meta, fixtures, before=None):
             # The lineup and keys to the game precede the reader poll and prior comment.
             body = re.split(r"<h[23][^>]*>\s*(?:Game poll|Poll|#?\s*COTN)\b", body, maxsplit=1, flags=re.I)[0]
             lines = [(tag, "", p) for tag, p in re.findall(r"<(h3|p|li)>(.*?)</\1>", body, re.S)]
+        elif site in THUNDER_COLUMNS:
+            lines = thunder_column_lines(body)
         else:
             if site == "213hoops":
                 # Some editions put venue, tip time and broadcast information in one paragraph.
@@ -349,10 +401,28 @@ def local_story(raw, meta, fixtures, before=None):
             continue
         paragraphs.append(line)
     text = "\n".join(paragraphs)
-    if len(SCOUTING.findall(text)) < 4:
+    story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
+                            publisher, url, url, title, text, market=MARKETS[site], before=before)
+    if not story:
         return
-    return published_story(fixtures, stamp(meta["retrieved_at_utc"]), published, modified,
-                           publisher, url, url, title, text, market=MARKETS[site], before=before)
+    labeled = re.search(r"\bpreview\b", title, re.I)
+    if (site not in THUNDER_COLUMNS or labeled) and len(SCOUTING.findall(text)) >= 4:
+        return story
+    if site != "heartland-sports":
+        return
+    game, _ = story
+    if not labeled:
+        # Some editions use just the regular-season game number and opponent.
+        number = re.match(r"^(?:OKC|Oklahoma City) Thunder \| Game #(\d+): ", title)
+        side = "home" if game["home_abbr"] == "OKC" else "away"
+        record = (before or {}).get((game["game_id"], side))
+        if not number or not record or int(number[1]) != sum(record) + 1:
+            return
+    # Two complete projected lineups are substantial scouting evidence even
+    # when the players' names account for most of the words in the column.
+    teams = re.findall(r"^Projected Starters (.+?) PG: .+ SG: .+ SF: .+ PF: .+ C: .+$", text, re.M)
+    if len(teams) == 2 and team_mentions(game, " ".join(teams)) == 2 and printed_tip_matches(game, text):
+        return story
 
 
 def printed_tip_matches(game, lead):
@@ -362,11 +432,11 @@ def printed_tip_matches(game, lead):
         clock = TIP_TIME.fullmatch(line)
         if not clock:
             continue
-        label = clock[3].upper()
-        zone = ET if label.startswith("E") else ZoneInfo("America/Los_Angeles")
-        tip = stamp(game["scheduled_start_utc"]).astimezone(zone)
-        if (len(label) == 3 and label != tip.tzname() or tip.hour < 12
-                or int(clock[1]) != (tip.hour % 12 or 12) or int(clock[2] or 0) != tip.minute):
+        label = clock["zone"].upper()
+        tip = stamp(game["scheduled_start_utc"]).astimezone(TIP_ZONES[label[0]])
+        if (clock["day"] and clock["day"] != tip.strftime("%A, %d %B %Y")
+                or len(label) == 3 and label != tip.tzname() or tip.hour < 12
+                or int(clock["hour"]) != (tip.hour % 12 or 12) or int(clock["minute"] or 0) != tip.minute):
             return False
         found = True
     return True if found else None
@@ -389,7 +459,7 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         strength = team_mentions(game, listing or title)
         # A preview can mention the next game in passing. A two-team
         # headline or capsule must identify this exact matchup.
-        if market and (market not in (game["home_abbr"], game["away_abbr"])
+        if market and (market not in ("NBA", game["home_abbr"], game["away_abbr"])
                        or game["game_date_et"] != published.astimezone(ET).date().isoformat()):
             continue
         if (listing or market or publisher == "FOX Sports") and strength != 2:

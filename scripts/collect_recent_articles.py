@@ -32,6 +32,7 @@ PREVIEW = re.compile(
     r"what to (?:watch|know)|how to watch|what \d watch|key matchup|game (?:guide|capsule|primer)|sneak peek)\b", re.I)
 BULLS_COLUMN = re.compile(r"^Chuck(?:['’]s Daily Check In| Checks In)\b", re.I)
 PELICANS_COLUMN = re.compile(r"^Pelicans shootaround\b", re.I)
+SPURS_WIRE = re.compile(r"Spurs (?:at|vs\.?|@) [\w .-]+:? \d{1,2}/\d{1,2}/\d{2}(?: pg2)?")
 FIXTURE = re.compile(
     r"\b(?:vs\.?|versus|at|play|takes? on|hosts?|visits?|faces?|look to|head to|welcome|battle|"
     r"return home|squares? off|run it back|match[- ]?up|rematch with|clash|meet|travel to|set for|"
@@ -98,8 +99,7 @@ def wire_credit(row):
         return "Associated Press"
     # The dated Spurs series names the posting editor in the CMS. Some
     # installments omit the syndicated writer or the original credit line.
-    if row.get("publisher") == "SAS" and re.fullmatch(
-            r"Spurs (?:at|vs\.?|@) [\w .-]+ \d{1,2}/\d{1,2}/\d{2}(?: pg2)?", row.get("title", "")):
+    if row.get("publisher") == "SAS" and SPURS_WIRE.fullmatch(row.get("title", "")):
         return "Syndicated preview"
 
 
@@ -418,8 +418,10 @@ def candidate_title(title, *, notes_column=False, fixture_hint=False):
     # Regular-season previews can discuss the playoff race or the All-Star break.
     if PREVIEW.search(title) or notes_column:
         title = re.sub(r"\b(?:all[- ]star break|(?:playoff|play-in) (?:race|push|picture|position(?:ing)?|spots?|"
-                       r"hopes|berth|implications|hunt|seeding)|playoffs approaching|potential playoff preview|"
-                       r"on fan appreciation night)\b", "", title, flags=re.I)
+                       r"hopes|berth|implications|hunt|seeding|chase|fortunes|business|contender|rematch)|"
+                       r"playoff, lottery implications|sprint to the playoffs|playoffs approaching|potential playoff preview|"
+                       r"wrap up (?:lengthy )?(?:home ?stand|road trip|seeding games)|on fan appreciation night)\b",
+                       "", title, flags=re.I)
     if "game preview" in title.lower():
         title = re.sub("^Get tickets to Timberwolves", "Timberwolves", title, flags=re.I)
     if "recap" in title.lower() and not re.search(r"recap.*\bpreview\b", title, re.I):
@@ -838,7 +840,9 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     dated_shootaround = (team == "NOP" and same_day and named
                          and re.search(r"^Shootaround(?: update)?: .*\(\d{1,2}/\d{1,2}/\d{2,4}\)", title, re.I)
                          and mentions_opponent(game, team, opening) and SCOUTING.search(body))
-    preview = PREVIEW.search(title) or column or shootaround or dated_shootaround or thunder or confirmed or (
+    spurs_wire = (team == "SAS" and same_day and named and in_lead and detailed
+                  and kind == "matchup_preview" and SPURS_WIRE.fullmatch(title))
+    preview = PREVIEW.search(title) or column or shootaround or dated_shootaround or thunder or confirmed or spurs_wire or (
         named and (section or labeled and printed)) or (
         item.get("category") in ("Game Preview", "WU Game Preview")) or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))

@@ -373,18 +373,42 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record("GAME NIGHT FROM BOSTON: Bulls at Celtics", "TV and radio " * 40))
         self.assertIsNone(record("GAME NIGHT FROM MIAMI: Heat at Bulls", "CCI PREVIEW: " + "Matchup " * 90))
 
+    def test_dated_spurs_column_is_a_shared_preview(self):
+        fixture = dict(game("sa", "2015-03-20T23:30Z", "CLE", "BOS", 2014),
+                       home_abbr="SAS", home_team="San Antonio Spurs")
+        url = "https://www.nba.com/spurs/spurs-vs-celtics-3/20/15"
+        body = "The San Antonio Spurs face the Boston Celtics Friday night. " + (
+            "Boston averages 40 rebounds per game and ranks first in assists. " * 23)
+
+        def record(title, text=body):
+            item = dict(title=title, permalink=url, type="article", status="publish", date="2015-03-20T12:00Z",
+                        modified="2015-03-20T12:30Z", contentExpanded=[dict(type="paragraph", text=text)])
+            raw = ('<script id="__NEXT_DATA__">' + json.dumps({"props": {"pageProps": {"pageObject": item}}})
+                   + '</script>').encode()
+            return articles.article_record("SAS", url, raw, [fixture], notes.records_before([fixture]), 60)
+
+        for title in ("Spurs vs Celtics 3/20/15", "Spurs vs. Celtics: 3/20/15"):
+            self.assertEqual(articles.wire_credit(record(title)), "Syndicated preview")
+        self.assertIsNone(record("Spurs vs Celtics 3/21/15"))
+        self.assertIsNone(record("Spurs vs Hawks 3/20/15"))
+        self.assertIsNone(record("Spurs vs Celtics 3/20/15", body.replace("Boston Celtics", "Miami Heat")
+                                 .replace("Boston", "Miami")))
+
     def test_title_dates_records_and_result_headlines(self):
         title = "Wizards wrap homestand with Monday matinee against Bucks"
         self.assertFalse(articles.title_date_matches(title, "2018-01-06"))
         self.assertTrue(articles.title_date_matches(title, "2018-01-15"))
         for title in ["Things to Know: Cavs at Boston 11-29-26", "Game Preview | Sixers (12-10, 7-6 away) at Boston",
                       "Preview: Wizards face Raptors with Play-In seeding at stake",
+                      "Preview: Nuggets wrap up road trip against the Raptors",
+                      "Mavs-Suns preview: Playoff rematch should be entertaining",
                       "Game Notes: Celtics vs Sixers, Nov. 29, 2026", "Game Preview | Sixers 31/82"]:
             self.assertTrue(articles.candidate_title(title), title)
             self.assertTrue(articles.title_date_matches(title, "2026-11-29"), title)
         for title in ["Game Preview: Cavs at Boston 11/28", "Game Preview 11-29-25", "Game Preview November 28, 2026"]:
             self.assertFalse(articles.title_date_matches(title, "2026-11-29"))
         for title in ["Post-Game Notes: Celtics 107, 76ers 106", "Gameday: Celtics win 100-95",
+                      "Game Preview and Wrap Up: Celtics vs Sixers", "Playoffs Game 4 Preview: Hawks vs Celtics",
                       "Cavs vs Celtics Game Time Change", "Knicks vs Celtics Injury Report",
                       "Magic's Top Performers vs. Pelicans: Nikola Vucevic",
                       "Oladipo Gives Advice to Current Indiana Hoosiers Basketball Team"]:
@@ -1112,6 +1136,57 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertNotIn("five points", row["text"])
         self.assertIsNone(parse(edited="2024-12-17T23:00:01Z"))
         self.assertIsNone(parse(override="2024-12-16T22:00:00Z"))
+
+    def test_signed_thunder_columns_preserve_lineups_and_exclude_rolling_links(self):
+        game = dict(self.game, home_abbr="OKC", home_team="Oklahoma City Thunder")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, game)]}
+        for host, name in previews.THUNDER_COLUMNS.items():
+            origin = f"https://{host}.com/"
+            url = origin + "2024/12/17/celtics-thunder-preview/"
+            meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+            title = "Thunder vs. Celtics Preview"
+            published = "2024-12-17T14:00:00Z"
+            writer = {"@id": origin + "#person", "@type": "Person", "name": "Writer"}
+            outlet = {"@id": origin + "#organization", "@type": "Organization", "name": name, "url": origin}
+            article = {"@type": "Article", "mainEntityOfPage": {"@id": url}, "author": {"@id": writer["@id"]},
+                       "publisher": {"@id": outlet["@id"]}, "headline": title,
+                       "datePublished": published, "dateModified": published}
+            graph = {"@graph": [writer, outlet, article]}
+            raw = f'''<link rel="canonical" href="{url}">
+            <script type="application/ld+json">{json.dumps(graph)}</script>
+            <meta property="article:published_time" content="{published}">
+            <meta property="article:modified_time" content="{published}">
+            <article><h1 class="entry-title">{title}</h1><div class="entry-content">
+            <ul><li>When: Tuesday, 17 December 2024 at 6:00 PM CST</li><li>Where: Arena</li></ul>
+            <p>Tonight the Thunder will face the Celtics. Turnovers, rebounds, defense and shooting matter.</p>
+            <p>Game Notes : Thunder Official Game Notes, Boston Official Game Notes</p>
+            <h2>Projected Starters</h2><h4>Thunder</h4><ul><li>PG: First Player</li><li>C: Second Player</li></ul>
+            <h2>Game Notes</h2><p>Rolling links to the teams' most recent notes.</p>
+            <div class="sharedaddy"><p>More information from a later matchup on another day.</p></div>
+            </div></article>'''.encode()
+            fixture, row = previews.local_story(raw, meta, fixtures)
+            self.assertEqual(fixture, game)
+            self.assertIn("Projected Starters Thunder PG: First Player C: Second Player", row["text"])
+            self.assertNotIn("Official Game Notes", row["text"])
+            self.assertNotIn("Rolling", row["text"])
+            self.assertNotIn("later matchup", row["text"])
+            for bad in (raw.replace(b"Tuesday, 17", b"Monday, 16"), raw.replace(b"PM CST", b"PM EST"),
+                        raw.replace(b"Person", b"Organization"), raw.replace(b"h1 class", b"h3 class"),
+                        raw.replace(b"/#organization", b"/#other", 1)):
+                self.assertIsNone(previews.local_story(bad, meta, fixtures))
+            if host == "heartland-sports":
+                numbered = raw.replace(title.encode(), b"OKC Thunder | Game #1: Celtics")
+                lineups = (b"<p>Tip-Off: 6 PM CT</p><h2>Projected Starters</h2>"
+                           b"<h4>Thunder</h4><ul>PG: A SG: B SF: C PF: D C: E</ul>"
+                           b"<h4>Celtics</h4><ul>PG: F SG: G SF: H PF: I C: J</ul>")
+                numbered = numbered.replace(b"<h2>Projected Starters</h2><h4>Thunder</h4><ul>"
+                                            b"<li>PG: First Player</li><li>C: Second Player</li></ul>", lineups)
+                before = notes.records_before([game])
+                self.assertTrue(previews.local_story(numbered, meta, fixtures, before))
+                for bad in (numbered.replace(b"#1:", b"#2:"), numbered.replace(b"6 PM CT", b"6 PM CDT"),
+                            numbered.replace(b"6 PM CT", b"5 PM CT"), numbered.replace(b"<h4>Celtics", b"<h4>Mavs"),
+                            numbered.replace(b"PF: I", b"")):
+                    self.assertIsNone(previews.local_story(bad, meta, fixtures, before))
 
     def test_daily_thunder_primer_needs_a_dated_edition_and_ignores_the_reader_poll(self):
         game = dict(self.game, home_abbr="OKC", home_team="Oklahoma City Thunder")
