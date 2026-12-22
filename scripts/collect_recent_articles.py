@@ -646,13 +646,23 @@ def legacy_article(markup, url, captured, *, revision=False):
         else:
             raise ValueError("Incomplete archived article")
     if revision:
-        if path.startswith("/cavaliers/preview/"):
+        if path.startswith(("/cavaliers/preview/", "/cavaliers/news/preview-")):
             body = re.split(r"(?m)^\s*Where to Catch the Action", body, maxsplit=1)[0]
             body = re.sub(r"(?ms)^\s*(?:Cavs|Cavaliers) [^\n]+\n\s*From where to catch.*?Game Notes:\s*\n[^\n]*", "", body)
+            body = re.sub(r"(?m)^\s*Get Tickets:\s+Great seats are still available!\s*$", "", body)
         if path.startswith("/grizzlies/"):
             body = re.split(r"(?m)^\s*Grizzlies E-News\s*$", body, maxsplit=1)[0]
         if path.startswith("/clippers/"):
             body = re.sub(r"^\s*\d+:\d{2}pm PT\s*\|\s*Fox Sports Prime Ticket\s*\|\s*AM 570 LA Sports\s*", "", body)
+        if path.startswith("/timberwolves/"):
+            footer = (r"\s+(?:You can read our scouting report and get more information on how to watch "
+                      r"|For more news and notes on the team follow ).*$")
+            body = re.sub(footer, "", body.rstrip())
+            body = re.sub(r"(?m)^\s*Where to (?:Watch|Listen):[^\n]*$", "", body)
+        if path.startswith("/raptors/gameday-"):
+            body = re.sub(r"(?m)^[^\n]*pic\.twitter\.com/\w+\s*\n— Toronto Raptors \(@Raptors\)[^\n]*$", "", body)
+        if path.startswith("/warriors/gameday/"):
+            body = re.sub(r"(?m)^\s*(?:FIND TICKETS|RADIO:[^\n]*)\s*$", "", body)
         body = "\n".join(line.strip() for line in body.splitlines() if line.strip() and not re.match(
             r"(?:Watch:|Listen:|Broadcast info:|For the Grizzlies complete game notes,)", line.strip(), re.I)
                           and not (path.startswith("/timberwolves/") and line.strip().lower() == "tickets"))
@@ -941,6 +951,45 @@ def reviewed_selection(game, team, kind, title, opening, body, lines, tags, befo
     return heading or kind, selected
 
 
+def archived_edition(game, team, path, title, opening, kind, body, before, *, same):
+    """Require independent fixture evidence for a preview preserved after tip."""
+    day = game["game_date_et"]
+    tip = datetime.fromisoformat(day)
+    key_notes = team == "MEM" and title.lower().startswith("bear necessities: key notes")
+    outlook = False
+    # In earlier Sixers columns the named opponent follows a long profile.
+    # Isolate the matchup section and leave out the broadcast footer.
+    if team == "PHI" and same and title.startswith("Game Preview") and kind == "matchup_preview":
+        section = re.search(r"(?ms)^(?:Opponent Outlook|(?:\w+ )?Keys to the Game):\n.+?(?=^Follow Along:)", body)
+        if section and len(section[0].split()) >= 80:
+            listed = "\n".join(line for line in body.splitlines() if re.search(r"\(\d+-\d+\)", line))
+            if fixture_sentence(game, team, section[0], same) or fixture_records(game, listed, before):
+                kind, body = "scouting_section", section[0].strip()
+                opening = body[:1500]
+                outlook = True
+    # An availability column must name tonight's matchup and both
+    # entering records in a single paragraph before qualifying.
+    availability = False
+    if same and re.search(r"\bout\b.*\btonight\b", title, re.I) and len(body.split()) >= 230:
+        availability = any(fixture_records(game, p, before) and fixture_sentence(game, team, p, same)
+                           for p in opening.splitlines())
+    cavs = (team == "CLE" and re.fullmatch(r"/cavaliers/preview/\d{6}", path)
+            and dated_path(path, day) and title.endswith(" Game Preview"))
+    dated_title = title.endswith(tip.strftime("%m/%d/%y")) and path.endswith(tip.strftime("%m%d%Y"))
+    practice = (same and title.startswith("Shootaround") and tip.strftime("%A") in opening[:600]
+                and (fixture_sentence(game, team, opening[:600], same)
+                     or (f"held shootaround {tip:%A}" in opening[:160]
+                         and "opener versus" in opening[:160] and mentions_opponent(game, team, opening[:200]))))
+    if (not mentions_opponent(game, team, opening) or not (PREVIEW.search(title) or key_notes or availability)
+            or not (cavs or practice or availability or outlook
+                    or fixture_records(game, opening, before)
+                    or mentions_opponent(game, team, title) and (
+                        dated_title or dated_path(path, day) or dated_header(opening, day)
+                        or fixture_sentence(game, team, opening[:600], same)))):
+        return None
+    return kind, body, opening, key_notes, availability
+
+
 def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None,
                    reviewed_lines=None):
     """Reproduce the game assignment, eligible revision and fixed article body from original bytes."""
@@ -987,6 +1036,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         return None
     cutoff = stamp(game["scheduled_start_utc"]) - timedelta(minutes=cutoff_minutes)
     day = game["game_date_et"]
+    tip = datetime.fromisoformat(day)
     if max(times) > cutoff or (revision and captured <= cutoff) or not title_date_matches(title, day):
         return None
     if team == "IND" and re.search(r"/preview-[^/]+-\d{6}/?$", target.path) and not dated_path(target.path, day):
@@ -1000,17 +1050,14 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if any(team in (g["away_abbr"], g["home_abbr"]) and g["game_id"] != game["game_id"]
                and reference < stamp(g["scheduled_start_utc"]) <= cutoff for g in fixtures):
             return None
-    key_notes = revision and team == "MEM" and title.lower().startswith("bear necessities: key notes")
+    kind, body = article_body(team, item)
+    key_notes = availability = False
     if revision:
-        same = reference.astimezone(ET).date().isoformat() == day
-        cavs = (team == "CLE" and re.fullmatch(r"/cavaliers/preview/\d{6}", target.path)
-                and dated_path(target.path, day) and title.endswith(" Game Preview"))
-        if (not mentions_opponent(game, team, opening) or not (PREVIEW.search(title) or key_notes)
-                or not (cavs or fixture_records(game, opening, before)
-                        or mentions_opponent(game, team, title) and (
-                            dated_path(target.path, day) or dated_header(opening, day)
-                            or fixture_sentence(game, team, opening[:600], same)))):
+        edition = archived_edition(game, team, target.path, title, opening, kind, body, before,
+                                   same=reference.astimezone(ET).date().isoformat() == day)
+        if not edition:
             return None
+        kind, body, opening, key_notes, availability = edition
     if legacy and not published and not dated_path(target.path, day):
         if not (item["posted_day"] == day and mentions_opponent(game, team, title)
                 and mentions_opponent(game, team, opening) and re.search(r"\btonight\b", opening, re.I)):
@@ -1023,7 +1070,6 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         date_format = "%m%d%y" if month_first else "%y%m%d"
         if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
             return None
-    kind, body = article_body(team, item)
     if revision and team == "MIN":
         # One home preview prints the right date, start and weekday twice
         # but gives a different weekday in a series-history paragraph.
@@ -1130,7 +1176,6 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     confirmed = section_fixture or (named and in_lead and (notes_match or printed and (labeled or detailed))) or stated
     if rockets and not stated:
         return None
-    tip = datetime.fromisoformat(day)
     old_preview = (team == "OKC" and same_day and in_lead
                    and re.fullmatch(rf"/thunder/news/preview_[a-z0-9]+_{tip:%y%m%d}/?", target.path)
                    and mentions_opponent(game, team, target.path.replace("_", " ")))
@@ -1145,11 +1190,11 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                    and (section or (kind == "matchup_preview" and fixture_tag and detailed and len(body.split()) >= 230
                                     and (stated_game or printed))))
     if reviewed_lines is None and not candidate_title(
-            title, notes_column=shootaround or section_fixture, fixture_hint=thunder or confirmed):
+            title, notes_column=shootaround or section_fixture, fixture_hint=thunder or confirmed or availability):
         return None
     if team == "BKN" and kind == "matchup_preview" and section:
         section = fixture_tag
-    if not (named or column or thunder or rockets or shootaround and fixture_tag or reviewed_lines):
+    if not (named or column or thunder or rockets or availability or shootaround and fixture_tag or reviewed_lines):
         if re.search(r"\b(?:vs|versus|against)\b| @ ", title, re.I):
             return None
         outlook = (same_day and kind == "scouting_section" and body.startswith("Opponent Outlook")
@@ -1164,7 +1209,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                          and mentions_opponent(game, team, opening) and SCOUTING.search(body))
     spurs_wire = (team == "SAS" and same_day and named and in_lead and detailed
                   and kind == "matchup_preview" and SPURS_WIRE.fullmatch(title))
-    preview = PREVIEW.search(title) or key_notes or column or shootaround or dated_shootaround or thunder or (
+    preview = PREVIEW.search(title) or key_notes or availability or column or shootaround or dated_shootaround or thunder or (
         confirmed or spurs_wire) or (named and (section or labeled and printed)) or (
         item.get("category") in ("Game Preview", "WU Game Preview")) or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))

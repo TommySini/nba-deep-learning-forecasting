@@ -1000,6 +1000,33 @@ class NotesV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             record(posted="Oct 31")
 
+    def test_archived_columns_require_an_independent_matchup(self):
+        fixture = game("g", "2024-11-01T23:00Z", "PHI", "CLE")
+        before = {("g", "home"): (3, 1), ("g", "away"): (1, 3)}
+        detail = "The Cavaliers have been using a smaller starting lineup. " * 26
+
+        def check(title, text, same=True, path="/sixers/news"):
+            return articles.archived_edition(fixture, "PHI", path, title, text[:1500],
+                                             "matchup_preview", text, before, same=same)
+
+        lead = "Philadelphia (3-1) will host Cleveland (1-3) tonight."
+        title = "Forward Ruled Out Tonight"
+        self.assertTrue(check(title, lead + detail)[-1])
+        self.assertIsNone(check(title, lead + detail, False))
+        self.assertIsNone(check(title, lead))
+        for old, new in (("3-1", "0-4"), ("tonight", "tomorrow"), ("host", "host\n")):
+            self.assertIsNone(check(title, lead.replace(old, new) + detail))
+
+        section = "Opponent Outlook:\nCleveland visits on Friday. " + detail.strip()
+        profile = "About the player. " * 120 + "\n" + section + "\nFollow Along:\nTickets"
+        self.assertEqual(check("Game Preview", profile)[:2], ("scouting_section", section))
+        self.assertIsNone(check("Game Preview", profile.replace("Follow Along:", "")))
+        self.assertTrue(check("Shootaround Notes", "Philadelphia faces Cleveland Friday. " + detail))
+        self.assertIsNone(check("Shootaround Notes", "Philadelphia faces Cleveland Thursday. " + detail))
+        title = "Game Preview vs Cavaliers 11/01/24"
+        self.assertTrue(check(title, detail, path="/sixers/news/cle11012024"))
+        self.assertIsNone(check(title, detail, path="/sixers/news/cle11022024"))
+
     def test_archived_story_verifies_bytes_time_and_only_extracts_the_body(self):
         games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE")]
         url = "http://www.nba.com/celtics/preview-241101"
@@ -2618,6 +2645,27 @@ class MatchupPreviewTests(unittest.TestCase):
             for changes in (("Tuesday", "Thursday"), ("Knicks", "Raptors"), (" on", ". Next on")):
                 self.assertFalse(articles.fixture_sentence(self.game, "BOS", phrase.replace(*changes), True))
 
+    def test_signed_leads_link_the_matchup_to_the_right_market_and_day(self):
+        def match(game, market, title, passage, day, signed=True):
+            posted = stamp("2024-12-17T15:00:00Z")
+            fixtures = {posted.date(): [(self.cutoff, game)]}
+            proof = dict(game_id=game["game_id"], passage=passage)
+            return previews.published_story(fixtures, self.received, posted, posted, "FanSided",
+                                            "https://example.org", "article", title, passage + " " + day,
+                                            proof, market=market, signed_lead=signed)
+
+        lead = "The New York Knicks are set to host the Boston Celtics."
+        self.assertTrue(match(self.game, "NYK", "Knicks Preview", lead, "Tip is tonight."))
+        self.assertIsNone(match(self.game, "NYK", "Knicks Preview", lead, "Tip is tomorrow."))
+        self.assertIsNone(match(self.game, "BOS", "Celtics Preview", lead, "Tip is tonight."))
+        self.assertIsNone(match(self.game, "NYK", "Knicks Preview", lead, "Tip is tonight.", False))
+        washington = dict(self.game, home_abbr="WAS", home_team="Washington Wizards")
+        title = "Celtics Play in D.C."
+        lead = "The Celtics will face the Washington Wizards on Tuesday."
+        self.assertTrue(match(washington, "BOS", title, lead, ""))
+        self.assertIsNone(match(washington, "BOS", title, lead.replace("Tuesday", "Wednesday"), ""))
+        self.assertIsNone(match(self.game, "BOS", title, self.lead, ""))
+
     def test_nbc_column_checks_migrated_clock_and_preserves_wire_credit(self):
         url = previews.NBC + "knicks-host-celtics"
         link = "https://www.nbcsports.com/sitemap-202412.xml"
@@ -2757,6 +2805,9 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(row["available_utc"], stamp("2024-12-17T22:59:59Z"))
         self.assertEqual(row["evidence"], "publisher_revision")
         self.assertEqual(row["text"], "Boston (16-8) will visit the Knicks (12-12) on Tuesday.")
+        repeated = page.replace('<time class=', '<time datetime="2024-12-17T22:59:59Z" class=')
+        self.assertEqual(self.parsed_fox_issue(repeated)[1], row)
+        self.assertIsNone(self.parsed_fox_issue(repeated.replace('22:59:59Z" class=', '22:59:58Z" class=')))
         for old, new in [("21:12:03", "20:12:03"), ("5:59p", "4:59p"), ('source=" ap"', 'source=" other"'),
                          ("{text}", "Boston (16-7) will visit the Knicks (12-12) on Tuesday."),
                          ("articleBody", "other"), ("December 17", "December 16")]:
@@ -2829,7 +2880,7 @@ class MatchupPreviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse(page, warc_truncated="time")
 
-    def test_msn_missing_fixture_box_requires_weekday_and_both_named_records(self):
+    def test_msn_missing_fixture_box_requires_weekday_and_evidence_for_both_teams(self):
         before = {("first", "away"): (16, 8), ("first", "home"): (12, 12)}
         text = self.lead + " Boston (16-8) has won three straight. The Knicks (12-12) are at .500."
         self.assertTrue(previews.msn_fixture(self.game, "", text, before))
@@ -2837,6 +2888,28 @@ class MatchupPreviewTests(unittest.TestCase):
                          ("Knicks (12-12)", "Celtics (12-12)"), ("Knicks (12-12)", "Knicks")):
             self.assertFalse(previews.msn_fixture(self.game, "", text.replace(old, new), before))
         self.assertFalse(previews.msn_fixture(self.game, "gameStoryGameTraxHdrStatus", text, before))
+
+    def test_ap_can_verify_a_missing_record_against_the_last_game_only(self):
+        prior = game("prior", "2024-12-15T20:00:00Z", "BOS", "CLE")
+        fixtures = self.fixtures | {date(2024, 12, 15): [(notes.cutoff_of(prior, CONFIG), prior)]}
+        before = {("first", "away"): (16, 8), ("first", "home"): (12, 12)}
+        text = self.lead + " The Knicks (12-12) are home. Boston beat Cleveland 110-100."
+
+        def matches(story, revised=self.cutoff):
+            return previews.msn_fixture(self.game, "", story, before, fixtures, revised)
+
+        self.assertTrue(matches(text))
+        for old, new in (("110-100", "110-101"), ("Cleveland", "Philadelphia"),
+                         ("Cleveland 110", "Cleveland.\nThe score was 110"), ("Boston beat", "Boston (16-7) beat")):
+            self.assertFalse(matches(text.replace(old, new)))
+        self.assertFalse(matches(text, stamp(prior["scheduled_start_utc"])))
+        next_game = game("next", "2024-12-16T20:00:00Z", "PHI", "BOS", home_score=115)
+        fixtures[date(2024, 12, 16)] = [(notes.cutoff_of(next_game, CONFIG), next_game)]
+        self.assertFalse(matches(text))
+        fixtures = self.fixtures
+        before = {("first", "away"): (0, 0), ("first", "home"): (1, 0)}
+        self.assertFalse(matches(self.lead + " The Knicks (1-0) are home."))
+        self.assertTrue(matches(self.lead + " Boston opens its season against the Knicks (1-0)."))
 
     def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
         url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"
@@ -2855,7 +2928,8 @@ class MatchupPreviewTests(unittest.TestCase):
             meta = dict(url=source, replay_url=f"https://web.archive.org/web/20241217{timestamp}id_/" + source,
                         retrieved_at_utc=self.received.isoformat(), memento_datetime=f"Tue, 17 Dec 2024 {clock} GMT",
                         cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
-            return previews.stats_preview(raw, meta | changes, self.fixtures)
+            before = {("first", "away"): (16, 8), ("first", "home"): (12, 12)}
+            return previews.stats_preview(raw, meta | changes, self.fixtures, before)
 
         match, row = parse()
         self.assertEqual(match, self.game)
@@ -2888,6 +2962,33 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(parse(source=source))
         with self.assertRaises(ValueError):
             parse(cdx_digest="unrelated capture")
+
+        lead = "(AP) -- " + self.lead + " Boston (16-8) visits the Knicks (12-12)."
+        details = " ".join(["Both clubs have rebounded well and forced more turnovers."] * 25)
+        text = lead + "\n" + details
+        story = edition.replace(self.lead, lead + '</p><p class="shsParagraph2">' + details)
+        proof = dict(game_id=self.game["game_id"], update_day="2024-12-16", text_sha256=previews.digest(text.encode()))
+        link = url + "&final=true"
+        _, bounded = parse(story, source=link, late=True, review=proof)
+        self.assertEqual(bounded["text"], text)
+        self.assertEqual(bounded["available_utc"], stamp("2024-12-17T12:00:00Z"))
+        self.assertEqual(bounded["evidence"], "publisher_date_bound")
+        self.assertIsNone(bounded["published_utc"])
+        for old, new in (("December 16", "December 17"), ("shsParagraph2", "shsParagraph3"),
+                         ("shsBulletList", "shsMastheadScoreboard"), ("Boston (16-8)", "Boston (16-7)"),
+                         ("TITLE TEAMS", "NO TEAMS"), ("shsHeadlineList", "shsRecap")):
+            self.assertIsNone(parse(story.replace(old, new), source=link, late=True, review=proof))
+        self.assertIsNone(parse(story, source=link, late=True, review=proof | dict(update_day="2024-12-17")))
+        self.assertIsNone(parse(story, source=link, late=True))
+
+        headline = "Knicks look for a third win against Celtics"
+        column = story.replace("Celtics-Knicks Preview", headline).replace("(AP) -- ", "")
+        feature = dict(proof, headline=headline, text_sha256=previews.digest(text.removeprefix("(AP) -- ").encode()))
+        self.assertTrue(parse(column, source=link, late=True, review=feature))
+        self.assertIsNone(parse(column, source=link, late=True, review=feature | dict(headline="Another title")))
+        short = headline.removesuffix(" against Celtics")
+        self.assertIsNone(parse(column.replace(headline, short), source=link, late=True,
+                                review=feature | dict(headline=short)))
 
     def test_archived_new_orleans_tricode_is_specific_to_hornets_season(self):
         fixture = dict(self.game, season=2012, game_date_et="2012-11-20", scheduled_start_utc="2012-11-21T01:00Z",

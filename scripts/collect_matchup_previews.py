@@ -45,7 +45,7 @@ NBC = "https://www.nbcsports.com/nba/news/"
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
     r"|stats\.(?:washingtonpost|nesn)|hosted\.stats)\.com"
-    r"(?::80)?/nba/preview\.asp\?g=(20\d{6})(\d{2})(?:&home=(\d{1,2})&vis=(\d{1,2}))?")
+    r"(?::80)?/nba/preview\.asp\?g=(20\d{6})(\d{2})(?:&home=(\d{1,2})&vis=(\d{1,2})(?:&final=true)?)?")
 # In the syndicated STATS feed the two-digit suffix is the home team's ID.
 STATS_TEAMS = {abbr: code for code, abbr in enumerate((
     "ATL BOS NOP CHI CLE DAL DEN DET GSW HOU IND LAC LAL MIA MIL MIN "
@@ -1839,14 +1839,22 @@ def published_story(fixtures, received, published, modified, publisher, url, art
         # A signed team column can name just one club in the headline.
         # Require both in the reviewed passage and a dated fixture, or a
         # same-day "Game Preview: <opponent>" on the team's own channel.
+        if (signed_lead and review and strength == 1 and not listing and not advance
+                and market == game["away_abbr"] and game["home_abbr"] == "WAS"
+                and re.search(r"\bplay in D\.C\.$", title, re.I)
+                and fixture_sentence(game, market, review["passage"], True)):
+            strength = team_mentions(game, re.sub(r"D\.C\.$", "Washington", title, flags=re.I))
         if ((publisher == "On SI" or signed_lead) and review and strength == 1 and not listing
                 and not re.search(r"\b(?:vs|versus|against|at|hosts?|visits?|faces?|plays?)\b| @ ", title, re.I)):
             passage = review["passage"]
             if signed_lead and (passage not in " ".join(lead[:1100].split())
                                 or re.search(r"(?<=[.!?])\s+", passage)):
                 continue
+            hosted = (signed_lead and not advance and market == game["home_abbr"] and lead.startswith(passage)
+                      and re.search(r"\bset to host\b", passage, re.I)
+                      and re.search(rf"\b(?:tonight|{date.fromisoformat(game['game_date_et']):%A})\b", lead[:600], re.I))
             if team_mentions(game, passage) == 2 and (
-                    fixture_sentence(game, market, passage, not advance)
+                    hosted or fixture_sentence(game, market, passage, not advance)
                     or publisher == "On SI" and not advance and title.startswith("Game Preview: ")
                     and mentions_opponent(game, market, title)):
                 strength = 2
@@ -2041,8 +2049,26 @@ def stats_names(game):
             for s in ("away", "home")]
 
 
-def msn_fixture(game, header, text, before):
-    """Check every GameTrax field, or both entering records when the box is absent."""
+def prior_game_evidence(game, team, record, text, fixtures, revised):
+    """Check a recent score against the team's immediately preceding game."""
+    if not fixtures or not revised or record is None:
+        return False
+    day = date.fromisoformat(game["game_date_et"])
+    recent = (g for i in range(8) for _, g in fixtures.get(day - timedelta(days=i), ())
+              if g["season"] == game["season"] and g["game_date_et"] < game["game_date_et"]
+              and team in (g["home_abbr"], g["away_abbr"]))
+    previous = max(recent, key=lambda g: g["game_date_et"], default=None)
+    if record == (0, 0):
+        return previous is None and bool(re.search(r"\b(?:opener against|opens? (?:its|the) season)\b", text[:600], re.I))
+    if not previous or "home_score" not in previous or stamp(previous["scheduled_start_utc"]) >= revised:
+        return False
+    high, low = sorted((previous["home_score"], previous["away_score"]), reverse=True)
+    score = re.compile(rf"\b(?:{high}-{low}|{low}-{high})\b")
+    return any(score.search(p) and mentions_opponent(previous, team, p) for p in text.splitlines())
+
+
+def msn_fixture(game, header, text, before, fixtures=None, revised=None):
+    """Check the GameTrax box or independently corroborate both clubs in the story."""
     refs = re.findall(r'/nba/headToHeadTeamResults\?statsId1=(\d+)&statsId2=(\d+)&gameId=(\d{10})"', header)
     tips = re.findall(r'<div id="gameStoryGameTraxHdrTime">\s*([^<]+?)\s*</div>', header)
     start = stamp(game["scheduled_start_utc"]).astimezone(ET)
@@ -2067,10 +2093,13 @@ def msn_fixture(game, header, text, before):
             labels.extend(["Los Angeles", "LA"])
         pattern = r"\b(?:" + "|".join(map(re.escape, labels)) + r") \((\d{1,2})-(\d{1,2})\)"
         records = re.findall(pattern, text)
+        expected = before.get((game["game_id"], side))
+        if any(tuple(map(int, record)) != expected for record in records):
+            return False
         if not records and not box:
-            return False
-        if any(tuple(map(int, record)) != before.get((game["game_id"], side)) for record in records):
-            return False
+            if team_mentions(game, text[:800]) != 2 or not prior_game_evidence(
+                    game, game[side + "_abbr"], expected, text, fixtures, revised):
+                return False
     return True
 
 
@@ -2126,7 +2155,7 @@ def msn_preview(page, url, filename, captured, evidence, fixtures, before):
         return
     text = ap_text(body)
     if (team_mentions(game, text) != 2 or not FORWARD.search(text)
-            or not msn_fixture(game, header, text, before)):
+            or not msn_fixture(game, header, text, before, fixtures, available)):
         return
     # The feed gives only a publication date. A later archive capture
     # preserves the publisher revision but cannot itself prove availability.
@@ -2142,7 +2171,8 @@ def fox_revision_times(page, canonical, title, day):
             or f'publish-date="{day:%B} {day.day}, {day.year}"' not in page
             or f'<time datetime="{day}" pubdate>' not in page):
         return
-    times = re.findall(r'<time class="byline-timestamp" itemprop="dateModified"([^>]*)>(.*?)</time>', page, re.S)
+    times = re.findall(r'<time ((?:datetime="[^"]+" )?class="byline-timestamp" itemprop="dateModified"[^>]*)>'
+                       r'(.*?)</time>', page, re.S)
     issued = re.findall(r'property="article:published_time" content="([^"]+)"', page)
     if len(issued) != 1 or len(times) != 1:
         return
@@ -2157,6 +2187,9 @@ def fox_revision_times(page, canonical, title, day):
     published = local.replace(tzinfo=ET, fold=1).astimezone(UTC)
     starts = re.findall(r'itemprop="datePublished" class="screen-reader-text" content="([^"]+)"', page)
     revisions = re.findall(r'content="([^"]+)"', times[0][0])
+    repeated = re.findall(r'datetime="([^"]+)"', times[0][0])
+    if repeated and repeated != revisions:
+        return
     if starts or revisions:
         if len(starts) != 1 or len(revisions) != 1 or stamp(starts[0]) != published:
             return
@@ -2230,7 +2263,8 @@ def fox_ap_revision(page, canonical, match, fixtures, before, captured, evidence
                             "Associated Press", match[0], match[0], title, text)
     if story:
         game, row = story
-        if title != "-".join(stats_names(game)) + " Preview" or not msn_fixture(game, "", text, before):
+        if (title != "-".join(stats_names(game)) + " Preview"
+                or not msn_fixture(game, "", text, before, fixtures, updated)):
             return
         row["published_utc"] = published
         cutoff = next(c for c, g in fixtures[(published or updated).date()] if game == g)
@@ -2285,7 +2319,7 @@ def archived_fox_story(raw, meta, fixtures, before=None):
         return game, dict(row, evidence=evidence)
 
 
-def stats_preview(raw, meta, fixtures):
+def stats_preview(raw, meta, fixtures, before=None):
     """Syndicated STATS matchup pages contain a dated story and a separate scouting list."""
     url = meta["url"]
     key = STATS_GAME.fullmatch(url)
@@ -2305,8 +2339,21 @@ def stats_preview(raw, meta, fixtures):
     matchup = re.findall(r"<h2>([^<]+)</h2>", scouting)
     if len(title) != 1:
         return
-    games = [g for cutoff, g in fixtures.get(captured.date(), ())
-             if captured <= cutoff <= captured + timedelta(hours=48)
+    review = meta.get("review") or {}
+    available = captured
+    if review.get("update_day"):
+        # A prior-day revision has ended everywhere by noon UTC on game day
+        # (UTC-12 is the last offset). This is an upper bound, never an issue time.
+        available = datetime.strptime(key[1], "%Y%m%d").replace(hour=12, tzinfo=UTC)
+        prior = available.date() - timedelta(days=1)
+        if (not key[3] or available > captured or prior.isoformat() != review["update_day"]
+                or updated != f"{prior:%B} {prior.day}, {prior.year}"):
+            return
+        evidence = "publisher_date_bound"
+    elif url.endswith("&final=true"):
+        return
+    games = [g for cutoff, g in fixtures.get(available.date(), ())
+             if available <= cutoff <= available + timedelta(hours=48)
              and g["game_date_et"].replace("-", "") == key[1]
              and STATS_TEAMS[g["home_abbr"]] == int(key[2])]
     if len(games) != 1:
@@ -2331,7 +2378,27 @@ def stats_preview(raw, meta, fixtures):
         return
     notes = re.findall(r'<li class="shsBullet shsBullet\d+">(.*?)</li>', scouting, re.S)
     paragraphs = re.findall(r'<p class="shsParagraph\d+"[^>]*>(.*?)</p>', block, re.S)
-    if review := meta.get("review"):
+    if evidence == "publisher_date_bound":
+        # Some archive links end in final=true yet serve the standalone
+        # preview. Reject scoreboards and keep only its numbered paragraphs.
+        numbers = re.findall(r'<p class="shsParagraph(\d+)"', block)
+        text = "\n".join(" ".join(strip_html(p).split()) for p in paragraphs)
+        names = stats_names(game)
+        ap = text.startswith("(AP) -- ") and title[0] == "-".join(names) + " Preview"
+        # Later STATS editions have a descriptive headline. Require both
+        # nicknames in it and a dated matchup in the opening paragraphs.
+        feature = (game["season"] >= 2017 and review.get("headline") == title[0]
+                   and all(re.search(rf"\b{re.escape(name)}\b", title[0]) for name in names)
+                   and fixture_sentence(game, game["home_abbr"], text[:800], False))
+        if (review.get("game_id") != game["game_id"] or review.get("text_sha256") != digest(text.encode())
+                or not labels or not (ap or feature)
+                or re.search(r"<!--FINAL-->|shs(?:Masthead|Recap|Scoreboard|BoxScore)", block, re.I)
+                or numbers != [str(i + 1) for i in range(len(paragraphs))]
+                or len(text.split()) < 230 or not FORWARD.search(text)
+                or not msn_fixture(game, "", text, before or {}, fixtures, available)):
+            return
+        notes = []
+    elif review:
         # The separate scouting list can quote records from other seasons.
         # A reviewed story-only selection starts at the complete opening paragraph.
         if (not paragraphs or review.get("game_id") != game["game_id"]
@@ -2342,7 +2409,7 @@ def stats_preview(raw, meta, fixtures):
     text = "\n".join(" ".join(strip_html(p).split()) for p in notes + paragraphs)
     if not paragraphs or team_mentions(game, text[:1200]) != 2:
         return
-    return game, dict(publisher="STATS", evidence=evidence, available_utc=captured, published_utc=None,
+    return game, dict(publisher="STATS", evidence=evidence, available_utc=available, published_utc=None,
                       url=url, article_id=url, title=html.unescape(title[0]), text=text)
 
 
@@ -2458,7 +2525,7 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith(NIGERIAN_VOICE):
             matches = [nbf_story(raw, meta, fixtures)]
         elif STATS_GAME.fullmatch(meta["url"]):
-            matches = [stats_preview(raw, meta, fixtures)]
+            matches = [stats_preview(raw, meta, fixtures, before)]
         elif meta["url"].startswith((FUBO, IHEART)):
             kind = "statistical"
             extract = radio_story if meta["url"].startswith(IHEART) else statistical_story
@@ -2507,7 +2574,8 @@ def preview_rows(games, config, syndicated=()):
                 raise ValueError(f"Same story matched different games at {gid}")
             # Keep editorial coverage ahead of fallback statistical tables.
             tier = {"independent": 1, "statistical": 2, "commercial_excerpt": 3}.get(kind, 0)
-            rank = (tier, received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
+            rank = (tier, row["evidence"] == "publisher_date_bound",
+                    received > cutoff and row["evidence"] == "publisher_revision", kind != "league",
                     -row["available_utc"].timestamp(), received)
             if gid not in found or rank < found[gid][0]:
                 reviewed = bool(meta.get("review")) or row["article_id"] in meta.get("reviews", {})
