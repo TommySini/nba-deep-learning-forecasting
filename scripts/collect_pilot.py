@@ -1,6 +1,8 @@
-"""Collect NBA schedules and outcomes. Share cached source and injury-report readers."""
+"""Collect NBA schedules, separate outcomes and timestamped league injury reports."""
 import argparse
-from datetime import datetime, timedelta, timezone
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 import hashlib
 import io
 import json
@@ -72,7 +74,8 @@ class Cache:
             request = urllib.request.Request(url, headers={"User-Agent": "CS230-academic-data-pilot/0.1"})
             with urllib.request.urlopen(request, timeout=15) as response:
                 body = response.read()
-                meta.update(status=response.status, content_type=response.headers.get("Content-Type"),
+                meta.update(status=response.status, resolved_url=response.geturl(), retrieved_at_utc=iso(datetime.now(UTC)),
+                            content_type=response.headers.get("Content-Type"),
                             last_modified=response.headers.get("Last-Modified"),
                             sha256=hashlib.sha256(body).hexdigest(),
                             bytes=len(body), raw_path=str(body_path.relative_to(ROOT)))
@@ -86,6 +89,10 @@ class Cache:
         write_json(meta_path, meta)
         time.sleep(self.delay)
         return body, meta
+
+
+def scoreboard_url(day):
+    return "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day.strftime("%Y%m%d")
 
 
 def normalize_game(event, source):
@@ -148,7 +155,7 @@ def collect_games(cache, config, *, failure_path=None):
         day = datetime.fromisoformat(f'{year}-{config["history_start_month_day"]}')
         end = datetime.fromisoformat(max(w["end"] for w in windows if w["season"] == year))
         while day <= end:
-            url = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day.strftime("%Y%m%d") + "&limit=100"
+            url = scoreboard_url(day) + "&limit=100"
             body, meta = cache.get(url, "scoreboards", ".json")
             if body is None:
                 failures.append(meta)
@@ -199,6 +206,9 @@ def prior_features(game, games, side):
 
 REPORT_TIME = r"Injury\s+Report:\s*(\d{2}/\d{2}/\d{2})\s+(\d{2}:\d{2})\s*(AM|PM)"
 GAME_HEADER = re.compile(r"(?:(\d{2}/\d{2}/\d{4})\s+)?(?:(\d{2}:\d{2})\s*\(ET\)\s*)?([A-Z]{2,3}@[A-Z]{2,3})")
+INJURY_BASE = "https://ak-static.cms.nba.com/referee/injury/Injury-Report_"
+INJURIES = ROOT / "data/raw/injuries"
+INJURY_INDEX = ROOT / "data/supplements/injury_reports.parquet"
 
 
 def parse_injury(body):
@@ -214,9 +224,13 @@ def parse_injury_pages(pages):
     report_time = datetime.strptime(" ".join(found.groups()), "%m/%d/%y %I:%M %p").replace(tzinfo=ET)
     cleaned = []
     for page in pages:
+        if any(m.groups() != found.groups() for m in re.finditer(REPORT_TIME, page)):
+            raise ValueError("Conflicting injury-report timestamps")
         page = re.sub(REPORT_TIME, "", page)
         page = re.sub(r"Page\s+\d+\s+of\s+\d+", "", page)
-        page = re.sub(r"Game\s+Date\s+Game\s+Time\s+Matchup\s+Team\s+Player\s+Name\s+Current\s+Status\s+Reason", "", page)
+        page = re.sub(r"Game Date Game Time Matchup Team Player Name "
+                      r"(?:Current Status Reason|(?:Category )?Reason Current Status)(?: Previous Status)?",
+                      "", " ".join(page.split()))
         cleaned.append(page)
     text = " ".join(cleaned)
     headers = list(GAME_HEADER.finditer(text))
@@ -231,60 +245,154 @@ def parse_injury_pages(pages):
 
 
 def injury_urls(cutoff):
-    local = cutoff.astimezone(ET).replace(minute=0, second=0, microsecond=0)
-    # Probe a bounded window. Legacy filenames can contain a report 30 minutes
-    # later than the filename suggests, so every candidate is checked internally.
-    for hours_back in range(4):
-        t = local - timedelta(hours=hours_back)
-        for fmt in ("%I%p", "%I_00%p", "%I_30%p"):
-            yield f'https://ak-static.cms.nba.com/referee/injury/Injury-Report_{t:%Y-%m-%d}_{t.strftime(fmt)}.pdf'
+    # A 5 PM legacy filename often contains a 5:30 PM edition. The upload
+    # itself can take several more seconds. Never round a receipt down.
+    local = cutoff.astimezone(ET) - timedelta(seconds=1)
+    quarter_hour = local.date() >= date(2025, 12, 22)
+    step = 15 if quarter_hour else 60
+    local = local.replace(minute=local.minute // step * step, second=0, microsecond=0)
+    for minutes in range(0, 360, step):
+        t = local - timedelta(minutes=minutes)
+        fmt = "%I_%M%p" if quarter_hour else "%I%p"
+        yield f"{INJURY_BASE}{t:%Y-%m-%d}_{t.strftime(fmt)}.pdf"
+
+
+def injury_match(game, cutoff, report_time, blocks, meta):
+    """Check both the printed edition and the bytes' availability before isolating one matchup."""
+    edition = stamp(report_time)
+    revised = parsedate_to_datetime(meta["last_modified"]) if meta.get("last_modified") else edition
+    available = max(edition, revised)
+    received = stamp(meta["retrieved_at_utc"])
+    if available > received:
+        return None, "future_revision"
+    if not meta.get("last_modified"):
+        available = received
+    if available > cutoff or ("home_score" not in game and received > cutoff):
+        return None, "after_cutoff"
+    if cutoff - edition > timedelta(hours=6):
+        return None, "stale"
+    expected = game["away_abbr"] + "@" + game["home_abbr"]
+    matches = [b for b in blocks if b["game_date_et"] == game["game_date_et"] and b["matchup"] == expected]
+    if len(matches) != 1 or not matches[0]["text"]:
+        return None, "matchup_not_found_or_ambiguous"
+    block = matches[0]
+    if re.search(r"NOT\s*(?:YET\s*)?SUBMITTED", block["text"], re.I):
+        return None, "not_submitted"
+    teams = [game[s + "_team"] for s in ("away", "home") if game[s + "_team"] in block["text"]]
+    if not teams:
+        return None, "no_team_rows"
+    return dict(block, report_time_utc=report_time, available_utc=iso(available),
+                source=meta, teams_with_rows=teams), "eligible"
 
 
 def get_injuries(cache, game, cutoff):
-    attempts, eligible = [], []
-    expected = game["away_abbr"] + "@" + game["home_abbr"]
-    for url in injury_urls(cutoff):
+    attempts = []
+    for url in injury_urls(min(cutoff, datetime.now(UTC))):
         body, meta = cache.get(url, "injuries", ".pdf")
         attempt = {"url": url, "status": meta["status"]}
         if body is not None:
             try:
                 report_time, blocks = parse_injury(body)
                 attempt["report_time_utc"] = report_time
-                if stamp(report_time) > cutoff:
-                    attempt["decision"] = "after_cutoff"
-                elif cutoff - stamp(report_time) > timedelta(hours=6):
-                    attempt["decision"] = "stale"
-                else:
-                    matches = [b for b in blocks if b["game_date_et"] == game["game_date_et"] and b["matchup"] == expected]
-                    if len(matches) == 1 and matches[0]["text"]:
-                        block = matches[0]
-                        attempt["decision"] = "eligible"
-                        eligible.append(dict(block, report_time_utc=report_time, source=meta,
-                                             not_yet_submitted="NOT YET SUBMITTED" in block["text"].upper(),
-                                             teams_with_rows=[game[s + "_team"] for s in ("home", "away") if game[s + "_team"] in block["text"]]))
-                    else:
-                        attempt["decision"] = "matchup_not_found_or_ambiguous"
+                report, attempt["decision"] = injury_match(game, cutoff, report_time, blocks, meta)
             except Exception as exc:
                 attempt["decision"] = "parse_error"
                 attempt["error"] = str(exc)
         attempts.append(attempt)
-        # A valid candidate within 60 minutes of cutoff is sufficient for this
-        # audit. We explicitly do NOT claim it is the latest possible snapshot.
-        if eligible and cutoff - stamp(eligible[-1]["report_time_utc"]) <= timedelta(hours=1):
+        if attempt.get("decision") == "eligible":
+            return report, attempts
+        if attempt.get("decision") == "stale":
             break
-    if eligible:
-        return max(eligible, key=lambda x: x["report_time_utc"]), attempts
     return None, attempts
+
+
+def injury_rows(games, config):
+    """Read each league PDF once and retain the newest eligible edition per game."""
+    from collect_notes_v2 import cutoff_of
+    scheduled = defaultdict(list)
+    for game in games:
+        scheduled[game["game_date_et"]].append(game)
+    found = {}
+    for path in sorted(INJURIES.glob("*.meta.json")):
+        meta = json.loads(path.read_bytes())
+        if meta["status"] != 200:
+            continue
+        url = meta["url"]
+        pdf = path.with_name(path.name.removesuffix(".meta.json") + ".pdf")
+        raw = pdf.read_bytes()
+        if (not url.startswith(INJURY_BASE) or meta.get("resolved_url", url) != url
+                or pdf.stem != hashlib.sha256(url.encode()).hexdigest()[:24]
+                or meta["raw_path"] != str(pdf.relative_to(ROOT))
+                or meta["sha256"] != hashlib.sha256(raw).hexdigest()):
+            raise ValueError(f"Invalid injury-report source {path}")
+        edition, blocks = parse_injury(raw)
+        for day in {b["game_date_et"] for b in blocks}:
+            for game in scheduled.get(day, []):
+                gid = game["game_id"]
+                cutoff = cutoff_of(game, config)
+                match, _ = injury_match(game, cutoff, edition, blocks, meta)
+                if not match or (gid in found and found[gid]["report_time_utc"] >= stamp(edition)):
+                    continue
+                text = match["text"]
+                found[gid] = dict(game_id=gid, season=game["season"], game_date_et=date.fromisoformat(day),
+                                  schedule_scope=game.get("schedule_scope", "release"),
+                                  matchup=match["matchup"], teams_with_rows=match["teams_with_rows"],
+                                  report_time_utc=stamp(edition), available_utc=stamp(match["available_utc"]),
+                                  retrieved_at_utc=stamp(meta["retrieved_at_utc"]), cutoff_utc=cutoff, url=url,
+                                  raw_path=meta["raw_path"], source_sha256=meta["sha256"],
+                                  text=text, text_sha256=hashlib.sha256(text.encode()).hexdigest())
+    return [found[g["game_id"]] for g in games if g["game_id"] in found]
+
+
+def injury_stage(day, validate):
+    from capture_pregame_notes import slate_lock
+    from collect_notes_v2 import CONFIG_PATH, cutoff_of
+    from index_pregame_notes import schedule
+    from nba_dataset import write_table
+    import pyarrow.parquet as pq
+
+    config = json.loads(CONFIG_PATH.read_text())
+    games = schedule(config)
+    INJURIES.mkdir(parents=True, exist_ok=True)
+    with slate_lock(INJURIES):
+        if day:
+            cache = Cache(delay=2)
+            for game in games:
+                if game["game_date_et"] != day.isoformat():
+                    continue
+                cutoff = cutoff_of(game, config)
+                if datetime.now(UTC) < cutoff - timedelta(hours=6):
+                    continue
+                report, attempts = get_injuries(cache, game, cutoff)
+                print(game["game_id"], report["report_time_utc"] if report else attempts[-1])
+            return
+        rows = injury_rows(games, config)
+        if not rows:
+            raise ValueError("No eligible injury reports")
+        if validate:
+            if pq.read_table(INJURY_INDEX).to_pylist() != rows:
+                raise ValueError("Injury report table differs from saved sources")
+        else:
+            write_table(INJURY_INDEX, rows)
+    print(f"{len(rows)} games with submitted injury reports")
 
 
 def main():
     from nba_dataset import write_table
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Rebuild entirely from saved source responses")
-    parser.add_argument("--stage", choices=("schedules",), default="schedules", help=argparse.SUPPRESS)
-    parser.add_argument("--config", required=True, help="Config path relative to repository root")
-    parser.add_argument("--output", required=True, type=Path, help="Empty unpublished collection directory")
+    parser.add_argument("--stage", choices=("schedules", "injuries"), default="schedules")
+    parser.add_argument("--date", type=date.fromisoformat, help="Capture injury reports for this Eastern date")
+    parser.add_argument("--validate", action="store_true", help="Compare the injury supplement with saved PDFs")
+    parser.add_argument("--config", help="Schedule config path relative to repository root")
+    parser.add_argument("--output", type=Path, help="Empty unpublished schedule collection directory")
     args = parser.parse_args()
+    if args.stage == "injuries":
+        if args.config or args.output or (args.date and (args.validate or args.offline)):
+            parser.error("Choose an injury capture date or an offline rebuild/validation")
+        return injury_stage(args.date, args.validate)
+    if args.date or args.validate or not args.config or not args.output:
+        parser.error("The schedules stage requires --config and --output")
     config = json.loads((ROOT / args.config).read_text())
     processed_dir = args.output.resolve()
     failure_path = processed_dir / "schedule_failures.json"

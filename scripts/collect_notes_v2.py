@@ -16,7 +16,7 @@ replays, one at a time with backoff; CDN files), html (Knicks/Blazers posts), re
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import gzip
 import hashlib
@@ -31,13 +31,15 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+import zlib
+from zoneinfo import ZoneInfo
 
-from collect_pilot import Cache, ROOT, iso, stamp, write_json
+from collect_pilot import Cache, ET, ROOT, iso, normalize_game, scoreboard_url, stamp, write_json
 from postgame_screen import postgame_flags
 
 CONFIG_PATH = ROOT / "config/notes_v2.json"
 DATA = ROOT / "data/processed"
-REPLAY = re.compile(r"https://web\.archive\.org/web/(\d{14})id_/(.+)")
+REPLAY = re.compile(r"https://(?:web\.archive\.org/web|arquivo\.pt/noFrame/replay)/(\d{14})id_/(.+)")
 DATED_NAME = re.compile(r"/(\d{6})-([a-z]{2,4})([a-z]{3})-notes\.pdf$")
 
 
@@ -128,13 +130,124 @@ def load_history(config, directory=None):
     return sorted(games.values(), key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
 
 
-def records_before(history):
-    """Each team's (wins, losses) before every game, from completed results only."""
+def league_page(raw):
+    state = re.search(rb'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', raw, re.S)
+    return json.loads(state[1])["props"]["pageProps"] if state else {}
+
+
+def earlier_tipoffs(games, directory):
+    """Apply earlier NBA scheduled starts to the local collection only."""
+    base = Path(directory) / "tipoffs"
+    finals = defaultdict(list)
+    for path in sorted(base.glob("????-??-??.json")):
+        day = path.stem
+        meta = json.loads(path.read_bytes())
+        raw = gzip.decompress(path.with_suffix(".html.gz").read_bytes())
+        url = "https://www.nba.com/games?date=" + day
+        if meta["url"] != url or meta["resolved_url"] != url or hashlib.sha256(raw).hexdigest() != meta["sha256"]:
+            raise ValueError(f"Invalid NBA tipoff receipt for {day}")
+        page = league_page(raw)
+        if page.get("selectedDate") != day:
+            raise ValueError(f"Unexpected NBA schedule for {day}")
+        for module in page["gameCardFeed"]["modules"]:
+            for card in module["cards"]:
+                row = card.get("cardData", {})
+                if row.get("gameStatus") != 3 or not row.get("gameId", "").startswith(("002", "006")):
+                    continue
+                # Use the scheduled time, never the actual opening jump or the final whistle.
+                tip = stamp(row["gameTimeUtc"])
+                if tip.astimezone(ET).date().isoformat() != day or tip >= stamp(meta["retrieved_at_utc"]):
+                    raise ValueError(f"Invalid NBA game time for {day}")
+                away, home = row["awayTeam"], row["homeTeam"]
+                key = away["teamTricode"], home["teamTricode"]
+                finals[key].append((tip, day, int(away["score"]), int(home["score"])))
+
+    result = []
+    for game in games:
+        # ESPN sometimes shifts an evening game to the following morning.
+        # Scores corroborate identity only and never enter the selected text.
+        start = stamp(game["scheduled_start_utc"])
+        earlier = [row for row in finals[game["away_abbr"], game["home_abbr"]]
+                   if start - timedelta(hours=12) <= row[0] < start]
+        if len(earlier) > 1:
+            raise ValueError(f"Ambiguous NBA tipoff for {game['game_id']}")
+        if earlier:
+            tip, day, away, home = earlier[0]
+            if (away, home) != (game.get("away_score"), game.get("home_score")):
+                raise ValueError(f"NBA final disagrees for {game['game_id']}")
+            game = dict(game, scheduled_start_utc=iso(tip), game_date_et=day)
+        result.append(game)
+    return sorted(result, key=lambda g: (g["scheduled_start_utc"], g["game_id"]))
+
+
+def working_history(config, supplement, directory=None):
+    """Join corroborated season-end games and check the local collection calendar."""
+    history = load_history(config, directory)
+    base = Path(supplement) / "scoreboards"
+    if not base.is_dir():
+        return earlier_tipoffs(history, supplement)
+    receipts = json.loads((base / "manifest.json").read_bytes())
+
+    def read(key, url):
+        meta = receipts[key]
+        raw = gzip.decompress((base / (key + ".json.gz")).read_bytes())
+        if (meta["url"] != url or meta["resolved_url"] != url
+                or hashlib.sha256(raw).hexdigest() != meta["sha256"]):
+            raise ValueError(f"Invalid schedule receipt for {key}")
+        return json.loads(raw), stamp(meta["retrieved_at_utc"])
+
+    last, seen = {}, set()
+    for game in history:
+        last[game["season"]] = max(last.get(game["season"], ""), game["game_date_et"])
+        seen.add(game["game_id"])
+    # Match the complete remaining regular-season slate to the NBA calendar.
+    expected = {}
+    for year in (key for key in receipts if len(key) == 4):
+        league, _ = read(year, f"https://data.nba.com/data/10s/v2015/json/mobile_teams/nba/{year}/league/00_full_schedule.json")
+        for month in league["lscd"]:
+            for row in month["mscd"]["g"]:
+                if row["gid"].startswith("002") and row["gdte"] > last[int(year)]:
+                    if row["gcode"] in expected:
+                        raise ValueError(f"Duplicate NBA fixture {row['gcode']}")
+                    expected[row["gcode"]] = stamp(f"{row['gdtutc']}T{row['utctm']}:00Z")
+    extra = []
+    for day in sorted(key for key in receipts if len(key) != 4):
+        date = datetime.strptime(day, "%Y-%m-%d")
+        url = scoreboard_url(date)
+        board, received = read(day, url)
+        teams = set(config["slugs"].values())
+        for event in board["events"]:
+            game = normalize_game(event, url)
+            if (not game or game["game_date_et"] != day or game["season"] != date.year - 1
+                    or game["game_id"] in seen or game["home_abbr"] == game["away_abbr"]
+                    or not {game["away_abbr"], game["home_abbr"]} <= teams):
+                raise ValueError(f"Invalid or overlapping season-end game on {day}")
+            code = date.strftime("%Y%m%d/") + game["away_abbr"] + game["home_abbr"]
+            tip = stamp(game["scheduled_start_utc"])
+            if expected.pop(code, None) != tip or received <= tip:
+                raise ValueError(f"Unconfirmed season-end fixture {code}")
+            teams.difference_update((game["away_abbr"], game["home_abbr"]))
+            seen.add(game["game_id"])
+            extra.append(dict(game, schedule_scope="season_end"))
+    if expected or not extra:
+        raise ValueError("Incomplete season-end schedule")
+    return earlier_tipoffs(history + extra, supplement)
+
+
+# The ESPN schedules include the championship. Its result never enters the
+# regular-season standings printed in subsequent previews.
+CUP_FINALS = {"espn:401607495", "espn:401734908", "espn:401809839", "espn:401909456"}
+
+
+def records_before(history, *, standings=False):
+    """Use scheduled games for release replay, official standings for new previews."""
     record, before = Counter(), {}
     for g in history:
         for side in ("home", "away"):
             key = (g["season"], g[side + "_abbr"])
             before[g["game_id"], side] = (record[key, "w"], record[key, "l"])
+        if standings and g["game_id"] in CUP_FINALS:
+            continue
         home_won = g["home_score"] > g["away_score"]
         record[(g["season"], g["home_abbr"]), "w" if home_won else "l"] += 1
         record[(g["season"], g["away_abbr"]), "l" if home_won else "w"] += 1
@@ -463,6 +576,161 @@ def header_checks(front, game, publisher, before, config):
     return reasons, checks
 
 
+def archived_page_bytes(body, header):
+    """Decode the complete Flate stream at a reviewed PDF object header."""
+    if not header:
+        raise ValueError("Missing PDF stream header")
+    end = header.end() + int(header[1])
+    if not body.startswith((b"\nendstream\nendobj", b"\r\nendstream\r\nendobj"), end):
+        raise ValueError("Incomplete page stream")
+    decoder = zlib.decompressobj()
+    page = decoder.decompress(body[header.end():end], 2**21)
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError("Invalid compressed page")
+    return page
+
+
+def archived_text_stream(body, header):
+    from pypdf.generic import ContentStream, DecodedStreamObject
+    page = archived_page_bytes(body, header)
+    stream = DecodedStreamObject()
+    stream.set_data(page)
+    lines = []
+    for args, op in ContentStream(stream, None).operations:
+        if op not in (b"Tj", b"TJ"):
+            continue
+        parts = []
+        for token in args if op == b"Tj" else args[0]:
+            if isinstance(token, (bytes, str)):
+                value = token.original_bytes.decode("utf-16-be")
+                if not value.isprintable():
+                    raise ValueError("Invalid text in cover")
+                parts.append(value)
+            elif token < -150:
+                parts.append(" ")
+        line = " ".join("".join(parts).split())
+        if line:
+            lines.append(line)
+    return page, "\n".join(lines)
+
+
+def archived_cover_text(body):
+    """Read a complete first-page stream in team PDFs archived before their font tables."""
+    header = re.match(
+        rb"%PDF-1\.4\n(?:%[^\n]*\n)*3 0 obj\n<</Type /Page\n/Parent 1 0 R\n"
+        rb"(?:(?!endobj|/Contents).){0,2048}/Contents 4 0 R>>\nendobj\n4 0 obj\n"
+        rb"<</Filter /FlateDecode /Length (\d+)>>\nstream\n", body, re.S)
+    _, text = archived_text_stream(body, header)
+    if "PAGE 1" not in " ".join(text.upper().split())[:256]:
+        raise ValueError("Missing page number")
+    return "=== PDF PAGE 1 ===\n" + text
+
+
+def archived_matchup_excerpt(body, number, bounds, opponent):
+    """Keep the cover and the reviewed lines of the current opponent's page.
+
+    In these Word exports the page tree and content streams precede the
+    missing cross-reference table. Verify both streams in the original bytes
+    before using MuPDF's glyph positions to preserve repeated letters/digits.
+    """
+    import pymupdf
+
+    def page_lines(page):
+        obj, = page.get_contents()
+        header = re.search(
+            rb"\r\n%d 0 obj\r\n<</Type/Page/Parent 2 0 R(?:(?!endobj|/Contents).){0,9600}/Contents %d 0 R"
+            rb"(?:(?!endobj).){0,900}>>\r\nendobj\r\n%d 0 obj\r\n<</Filter/FlateDecode/Length (\d+)>>\r\nstream\r\n"
+            % (page.xref, obj, obj), body, re.S)
+        if archived_page_bytes(body, header) != page.parent.xref_stream(obj):
+            raise ValueError("PDF repair changed an archived page")
+        chars, last = [], None
+        for span in page.get_texttrace():
+            if span["type"] != 0 or not span["opacity"]:
+                continue
+            for code, _, (_, y), _ in span["chars"]:
+                if last is not None and abs(y - last) > 2.5:
+                    chars.append("\n")
+                chars.append(chr(code))
+                last = y
+        text = unicodedata.normalize("NFKC", "".join(chars)).replace("\xad", "")
+        text = text.translate(str.maketrans("–—\uf0b7\uf0d8\uf0a7\uf0fc", "--•••✓"))
+        return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+
+    # A truncated tail triggers diagnostics about unrelated missing objects.
+    # Preserve the caller's logging preference and propagate extraction errors.
+    show_errors = pymupdf.TOOLS.mupdf_display_errors()
+    try:
+        pymupdf.TOOLS.mupdf_display_errors(False)
+        with pymupdf.open(stream=body, filetype="pdf") as pdf:
+            if type(number) is not int or not 1 < number <= len(pdf):
+                raise ValueError("Invalid opponent page")
+            cover, lines = page_lines(pdf[0]), page_lines(pdf[number - 1])
+    finally:
+        pymupdf.TOOLS.mupdf_display_errors(show_errors)
+    first, last = bounds
+    if type(first) is not int or type(last) is not int or not 1 <= first <= last <= len(lines):
+        raise ValueError("Invalid opponent section")
+    section = lines[first - 1:last]
+    if any(re.match(r"^NEXT (?:GAME DETAILS|OPPONENT(?! BREAKDOWN))", s) for s in section):
+        raise ValueError("Section includes the next opponent")
+    front, matchup = "\n".join(cover), "\n".join(section)
+    # Missing subset fonts in two Phoenix covers corrupt these fields.
+    # Omit the whole field, including the wrapped line of the player note.
+    front = re.sub(r"(?m)^KEY NOTE: [^\n]*\ufffd{2}[^\n]*\n[^\n]*\n(?=LAST GAME: )"
+                   r"|^LAST GAME INACTIVES: [^\n]*\ufffd{2}[^\n]*\n(?=PRONUNCIATIONS)", "", front)
+    if (len(front.split()) < 120 or len(matchup.split()) < 120
+            or not re.search(rf"\b{re.escape(normalized(opponent))}\b", normalized(matchup))):
+        raise ValueError("Missing cover or opponent notes")
+    text = f"=== PDF PAGE 1 ===\n{front}\n\n=== PDF PAGE {number} ===\n{matchup}"
+    if "\ufffd\ufffd" in text or any(not c.isprintable() and c != "\n" for c in text):
+        raise ValueError("Unreadable archived notes")
+    # A single lost separator in a list must not fuse adjacent words.
+    return text.replace("\ufffd", " ")
+
+
+def mavericks_excerpt(body, game, before):
+    """Recover the lineup, roster and current series from Dallas's 2019–20 layout.
+
+    The page streams hold the page numbers. The text is in separate, ordered
+    form objects. Stop before the preview of the following opponent on page 4.
+    """
+    if game["season"] != 2019 or "DAL" not in (game["home_abbr"], game["away_abbr"]):
+        raise ValueError("Wrong season or publisher")
+    forms = re.finditer(
+        rb"\n\d+ 0 obj\n<</Filter /FlateDecode /Type /XObject\n/Subtype /Form\n/FormType 1\n"
+        rb"/BBox \[0\.00 0\.00 576\.00 756\.00\]\n(?:(?!endobj).){1,2048}?/Length (\d+) >>\nstream\n", body, re.S)
+    pages = []
+    for number in (1, 2, 3):
+        obj = 2 * number + 2
+        page = re.search(
+            rb"\n%d 0 obj\n<</Type /Page\n/Parent 1 0 R\n(?:(?!endobj|/Contents).){0,2048}"
+            rb"/Contents %d 0 R>>\nendobj\n%d 0 obj\n<</Filter /FlateDecode /Length (\d+)>>\nstream\n"
+            % (obj - 1, obj, obj), body, re.S)
+        operators, label = archived_text_stream(body, page)
+        if (" ".join(label.split()) != f"2019-20 DALLAS MAVERICKS Game Notes PAGE {number}"
+                or re.findall(rb"/TPL(\d+) Do", operators) != [str(number).encode()]):
+            raise ValueError("Wrong Dallas page or template")
+        _, content = archived_text_stream(body, next(forms, None))
+        pages.append(f"=== PDF PAGE {number} ===\n{label}\n{content}")
+
+    first, roster, series = (" ".join(p.split()) for p in pages)
+    side, other = ("home", "away") if game["home_abbr"] == "DAL" else ("away", "home")
+    opponent = game[other + "_team"].upper()
+    record = before[game["game_id"], side]
+    visit = "VS." if side == "home" else "@"
+    heading = "DALLAS MAVERICKS (%d-%d) %s %s (%d-%d)" % (
+        *record, visit, opponent, *before[game["game_id"], other])
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ZoneInfo("America/Chicago"))
+    city = game["home_team"].rsplit(" ", 1)[0]
+    listing = f"{tip.month}/{tip.day}/{tip:%y} {city} {tip.hour % 12 or 12}:{tip:%M} {tip:%p}".lower()
+    if (heading not in first or f"Regular Season Game #{sum(record) + 1} " not in first
+            or "PROBABLE STARTERS" not in first or "HOW THE MAVERICKS WERE BUILT" not in roster
+            or "SERIES HISTORY VS. " + opponent.split()[-1] not in series
+            or f" {listing} " not in series.partition("SERIES HISTORY")[0].lower()):
+        raise ValueError("Dallas forms do not match the scheduled game")
+    return "\n\n".join(pages)
+
+
 def pdf_pages(raw_path):
     from pypdf import PdfReader
     from nba_dataset import resolve_source_path
@@ -471,6 +739,94 @@ def pdf_pages(raw_path):
     if not body.startswith(b"%PDF"):
         raise ValueError("not a PDF")
     return [page.extract_text() or "" for page in PdfReader(io.BytesIO(body)).pages]
+
+
+def packet_excerpt(page, number, opponent=None):
+    """Keep a complete lineup cover or a separately labeled opponent section."""
+    if type(number) is not int or number < 1:
+        return
+    # These two bullet glyphs use private encodings in the Bucks and Pistons packets.
+    lines = [" ".join(line.replace("\x01", "•").replace("\uf0b7", "•").split())
+             for line in page.splitlines()]
+    if not opponent:
+        if number != 1:
+            return
+        if not re.search(r"\bprobable start(?:ers|ing lineup)\b", " ".join(lines), re.I):
+            return
+    elif number == 1:
+        # The Memphis front page has its own scouting column between the
+        # previous lineup and the historical anniversary feature.
+        header, footer = "BEAR NECESSITIES", "THIS DAY IN GRIZZLIES HISTORY"
+        if lines.count(header) != 1 or lines.count(footer) != 1:
+            return
+        lines = [line for line in lines[lines.index(header):lines.index(footer)] if line not in {".", "+"}]
+    else:
+        header = r"^(?:TONIGHT['’]S OPPONENT(?:$|:)|OPPONENT NOTES\b)"
+        starts = [i for i, line in enumerate(lines) if re.match(header, line)]
+        if len(starts) != 1:
+            return
+        start, = starts
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("NEXT OPPONENT")), len(lines))
+        lines = lines[start:end]
+    if opponent and not re.search(rf"\b{re.escape(opponent)}\b", " ".join(lines)[:500], re.I):
+        return
+    text = "\n".join(filter(None, lines))
+    if len(text.split()) >= 150:
+        return f"=== PDF PAGE {number} ===\n{text}"
+
+
+def packet_statistics(page, number, game, before, through):
+    """A comparison page must identify both teams and their actual entering records."""
+    day = date.fromisoformat(through)
+    if number <= 1 or not 0 < (date.fromisoformat(game["game_date_et"]) - day).days <= 7:
+        return
+    lines = [" ".join(line.split()) for line in page.splitlines() if line.strip()]
+    headings = set()
+    for side in ("home", "away"):
+        wins, losses = before[game["game_id"], side]
+        season = game["season"]
+        headings.add(f"Through {day:%B} {day.day} ({wins}-{losses}) {game[side + '_team'].upper()} "
+                     f"{season}-{season + 1} REGULAR SEASON STATISTICS")
+    tables = [line for line in lines if line.startswith("Through ")]
+    if len(tables) == 2 and set(tables) == headings and len(" ".join(lines).split()) >= 300:
+        return f"=== PDF PAGE {number} ===\n" + "\n".join(lines)
+
+
+def hawks_weekly_preview(page, game):
+    """Select one dated matchup in the Hawks' weekly calendar, with 1-based PDF text lines."""
+    home = game["home_abbr"] == "ATL"
+    if not home and game["away_abbr"] != "ATL":
+        return
+    lines = [" ".join(line.split()) for line in page.splitlines()]
+    if (not page.lstrip().startswith("ATLANTA HAWKS WEEKLY CALENDAR") or lines.count("UPCOMING GAMES") != 1
+            or lines.count("PRACTICE/SHOOTAROUND SCHEDULE") != 1):
+        return
+    start, end = lines.index("UPCOMING GAMES") + 1, lines.index("PRACTICE/SHOOTAROUND SCHEDULE")
+    # PDF spacing can split words and even the minutes in a tip time.
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    if tip.date().isoformat() != game["game_date_et"] or tip.hour < 12:
+        return
+    opponent = "vs. " + game["away_team"] if home else "at " + game["home_team"]
+    opponent = opponent.replace("LA Clippers", "Los Angeles Clippers")
+    hour = tip.hour % 12 or 12
+    clocks = [f"{hour}:{tip:%M}"] if tip.minute else [str(hour), f"{hour}:00"]
+    headings = {f"{weekday}, {month} {tip.day}, {tip.year} {opponent} ({clock} p.m.)".replace(" ", "")
+                for weekday in (tip.strftime("%A"), tip.strftime("%a"))
+                for month in (tip.strftime("%b."), tip.strftime("%B")) for clock in clocks}
+    # The last regular-season calendar may announce the playoffs below the games.
+    end = next((i for i in range(start, end) if re.match(r"\d{4} NBA Playoffs", lines[i])), end)
+    # Even a malformed or abbreviated date must end the preceding preview.
+    starts = [i for i in range(start, end)
+              if re.match(r"^[A-Za-z]+\.?,[A-Za-z]+\.?\d{1,2},", lines[i].replace(" ", ""))]
+    matches = [(i, j) for i, j in zip(starts, starts[1:] + [end]) if lines[i].replace(" ", "") in headings]
+    if len(matches) != 1:
+        return
+    first, last = matches[0]
+    while not lines[last - 1]:
+        last -= 1
+    text = "\n".join(lines[first:last])
+    if len(text.split()) >= 80 and re.search(r"\b(?:series|meetings?|averag\w+|points)\b", text, re.I):
+        return [first + 1, last], "=== PDF PAGE 1 ===\n" + text
 
 
 def extract(job):
