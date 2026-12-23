@@ -114,7 +114,7 @@ Count how often each listed player appeared by name outside injury lists over th
 
 Hold all 1,794 DEV readings fixed while expanding TRAIN. The first 345 extra shared previews replace 303 readings and fill 42 gaps. They move the directional article score from 0.24210 to 0.24202. Keep that 13,013-reading TRAIN snapshot fixed for the four-factor and player studies below.
 
-The next source delivery has another 476 usable previews and 51 excluded ESPN records. Across both deliveries, 821 shared previews replace 755 team readings and fill 66 gaps. That gives 13,037 TRAIN games with text. The remaining 171 still contribute outcomes. With all 821 additions, directional MPNet scores 0.24225 and the pooled article correction to lineups moves from 0.20416 to 0.20412. Its paired date interval for the change is −0.00022 to +0.00013.
+Across the later deliveries, the expansion reaches 855 shared previews and 11 team readings. Of the 866 additions, 788 replace prior team material and 78 fill gaps. This gives 13,049 TRAIN games with text. The remaining 159 still contribute outcomes. All 1,794 DEV readings stay fixed. The expansion moves directional MPNet from 0.24210 to 0.24222. Its pooled article correction to lineups moves from 0.20416 to 0.20409 (paired date interval for the change −0.00025 to +0.00011).
 
 Use the same directional MPNet inputs to predict a win directly or to predict shooting efficiency, turnovers, offensive rebounding and free throw rate. For the latter, 13,197 TRAIN boxes supply four signed gaps. Assign neutral factor targets where a box is incomplete. Normalize against errors from earlier seasons. Give each game the same total weight across factors. One version emphasizes large realized gaps. Another emphasizes a gap when a pregame estimate, fitted on previous seasons, pointed the same way. These are training targets. Evaluation sees only pregame text. Use 9,519 earlier-season predictions to fit the conversion to a win probability or an adjustment to the lineup forecast.
 
@@ -128,6 +128,19 @@ Use the same directional MPNet inputs to predict a win directly or to predict sh
 Resample dates together across 44 comparisons in this factor study and use the 95th percentile of the largest standardized absolute deviation. For the text reading, the DEV difference from predicting wins directly is −0.00211 (simultaneous interval −0.00391 to −0.00031). It changes to +0.00004 on earlier seasons. Field Level Media supplies 1,760 DEV previews but only 1,130 in TRAIN, including 1,020 from 2022–23. A [publisher-specific feature expansion](https://aclanthology.org/P07-1033/) at calibration raised the DEV score to 0.24094. Removing each team in turn left the DEV improvement between 0.00176 and 0.00248. Season and publisher effects are difficult to separate.
 
 Against lineups alone, the small adjustment changes DEV Brier by −0.00020 (simultaneous interval −0.00041 to +0.00002) and earlier loss by +0.00012. On the 1,789 quoted DEV games, it scores 0.20399 against 0.20142. On the 246 eligible games it leads the market by 0.00073, with a paired interval spanning zero. The gate learns on 5,829 earlier forecasts and gives the standalone reading 24.8% mean weight. It loses to the constant blend on DEV. These tests use the previews before any Claude reports. The simultaneous intervals only cover this comparison family. DEV remains exploratory.
+
+### Which pregame facts survive the reading?
+
+Adapt the [concept bottleneck](https://proceedings.mlr.press/v119/koh20a.html) approach to teach the text encoder to recover 17 pregame measurements. Give the win model either the inferred measurements or a separate numeric control using the real ones. The text-only forecast reads the material before the numerical card. Use earlier-season predictions to test an adjustment to the lineup model. Count a side as correct only when the measurement has a nonzero gap. Average the two sides equally.
+
+| On all DEV games with a measurable gap | Season record | Last five wins | Rest | Injury list |
+| --- | ---: | ---: | ---: | ---: |
+| Compact Qwen | 63.4% | 63.9% | 50.1% | 51.3% |
+| MPNet with both team assignments | 69.3% | 74.6% | 55.8% | 57.1% |
+| Phrases near each team name | 71.0% | 76.2% | 56.1% | 55.6% |
+| Phrases with quantity ranges | 71.0% | 75.8% | 56.3% | 55.4% |
+
+Rest measures the difference in back-to-back status. The injury measure gives more weight to players listed as out. MPNet moves from 0.24170 when trained on wins to 0.23975 when predicting through these measurements. Its correction to lineups scores 0.20404 on the 1,789 quoted DEV games versus 0.20419 for lineups and 0.20142 for the market. On the 246 games eligible for scouts the scores are 0.19024, 0.19074 and 0.19131. The difference from the market there is −0.00107 (simultaneous date interval −0.00949 to +0.00735 over six comparisons).
 
 ### What does the reader add to the numbers?
 
@@ -223,9 +236,21 @@ On the first 60 DEV games with all reports, the guided writer changes its pick 8
 
 Practicing all 12 question wordings after the guided column reduces the fraction of games favoring Home with whole-word answers to 60%. The letter answers still pick Home every time. Averaging the four question types gives 0.22075 versus 0.20534 for that adapter’s forecast head.
 
+Ask for a probability beginning with `0.` and use the predicted distribution over tenths digits with each decile represented by its midpoint. Compare the answer for Home with one minus the answer for Away. Practicing after the guided column reduces the mean gap from 19.2 percentage points to 3.0. Every paired mean then falls between 45% and 55%. Its standard deviation is 1.2 percentage points versus 21.2 for the forecast head. Brier worsens to 0.24277 versus 0.20505 for that head.
+
 **Repeating three observations.** Test [sensitivity to position in long contexts](https://aclanthology.org/2024.tacl-1.9/) by repeating one paragraph from each of the three reports before asking for a prediction. The original input stays complete. On 108 unseen TRAIN games, a classifier trained on past teacher selections picks a marked passage 47.5% of the time, compared with 46.0% from paragraph position and 17.9% at random. Actual selections stay out of every evaluation prompt.
 
 Use the same two answer orders for letters and whole words. Fit a correction to the forecast head from older answers. On the same 60 DEV games, the guided adapter gives 0.21113 with no excerpts, 0.21323 with the predicted highlights, 0.20880 with position alone and 0.21033 with random excerpts. The difference between repeating the predicted highlights and asking directly is +0.00209 (simultaneous interval +0.00014 to +0.00405 over 39 comparisons). The highlights and position controls use a median of 462 and 481 tokens respectively. The random control uses 364. A longer prompt alone cannot explain which observation matters.
+
+**What each scout says about the two teams.** Use [natural language inference](https://aclanthology.org/D19-1404/) to test paired claims about shooting, ball security, offensive rebounds, free throws, health and overall advantage. Switch the team labels and require the inferred advantage to reverse. A local DeBERTa reader got the direction right on 22 of 24 invented basketball examples for the specific claim. This is a wiring check. On 3,894 real paragraphs, the result also depends on which scout wrote each one.
+
+On the first 60 DEV games, adding the six directional signals to lineups gives 0.19221. Keeping all three scouts separate gives 0.18892. Applied to a lineup model with player news, it gives 0.18809 versus 0.19206 for player news alone (simultaneous interval for the change −0.01775 to +0.00980 across 34 comparisons). The same adjustment lost 0.00443 on 54 earlier TRAIN games. On the 162 teacher pairs, differences in how the guided and blind columns aligned with actual box-score factors also spanned zero.
+
+Dropping the home, away or matchup scout one at a time yields 0.18634, 0.19383 and 0.18823 respectively. Randomly assigning the three roles within each game gives 0.19080. None of the differences from using all three roles separately clears the interval adjusted over 15 comparisons. The original 162 TRAIN games define a fixed correction for checking later reports.
+
+**PDF availability.** In the 246 eligible DEV packets, the moneyline scores 0.18595 on 156 games with screened team PDF prose versus 0.20059 on 90 without. Lineups also score better on the first subset, 0.18547 versus 0.19986. The 156 include 35 Cleveland games. Recomputing the MPNet adjustment’s difference from the moneyline after excluding each team in turn gives a range of −0.00420 to +0.00179.
+
+On the first 60 games with completed scouts, the context gate’s change from lineups was −0.00012 with PDF prose and −0.00293 without. The difference between those changes was +0.00281 (simultaneous date interval −0.00662 to +0.01225 over 35 comparisons). Compare the same games with the text removed to isolate its contribution.
 
 **Holding the writer fixed.** Swap only what the fitted writer reads, using each input’s own prompt. On the first 60 DEV games, guided compact Qwen scores 0.20549 with Claude’s three reports, 0.20176 with all screened sources and 0.19946 with the usual article input. Replacing the full sources with the reports changes probabilities by 1.64 percentage points on average in absolute value and switches the favorite twice. The Brier difference is +0.00373 (simultaneous date interval −0.00278 to +0.01024 over 15 comparisons). The blind writer shows a similar difference of +0.00397. With only 108 earlier forecasts of report games, neither teacher has a clear advantage.
 
