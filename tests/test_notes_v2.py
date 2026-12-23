@@ -3308,7 +3308,9 @@ class MatchupPreviewTests(unittest.TestCase):
                 '<p class="shsParagraph2">Unrelated scores</p></div>')
 
         def parse(markup=page, source=url, *, encoded=False, late=False, **changes):
-            raw = gzip.compress(markup.encode()) if encoded else markup.encode()
+            raw = markup if isinstance(markup, bytes) else markup.encode()
+            if encoded:
+                raw = gzip.compress(raw)
             timestamp = "230001" if late else "160000"
             clock = "23:00:01" if late else "16:00:00"
             meta = dict(url=source, replay_url=f"https://web.archive.org/web/20241217{timestamp}id_/" + source,
@@ -3371,12 +3373,39 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(bounded["available_utc"], stamp("2024-12-17T12:00:00Z"))
         self.assertEqual(bounded["evidence"], "publisher_date_bound")
         self.assertIsNone(bounded["published_utc"])
+        # The result widget is outside the article and may only be
+        # discarded when the older story has its own bound and digest.
+        panel = ('<!--FINAL--><div id="shsMastheadScoreboard"><div class="shsScoreBoard">'
+                 'Knicks 118, Celtics 110</div><div class="shsLiveNav"><ul><li>'
+                 '<a href="/nba/boxscore.asp?gamecode=2024121718&amp;home=18&amp;vis=2&amp;final=true">'
+                 'Box</a></li></ul></div></div>')
+        full = story.replace('<p class="shsHeadline">', panel + '\n<p class="shsHeadline">').replace(
+            'shsParagraph2">', 'shsParagraph2" style="">')
+        locked = proof | dict(story_only=True)
+        self.assertEqual(parse(full, source=link, late=True, review=locked)[1], bounded)
+        changed = full.replace("Knicks 118, Celtics 110", "Knicks 90, Celtics 91")
+        self.assertEqual(parse(changed, source=link, late=True, review=locked)[1], bounded)
+        self.assertEqual(parse(full.encode() + b"\xa9", source=link, late=True, review=locked)[1], bounded)
+        self.assertIsNone(parse(page.encode().replace(b"Boston", b"Bost\xa9n")))
+        self.assertIsNone(parse(full, source=link, late=True, review=proof))
+        self.assertIsNone(parse(full, review={"story_only": True}))
+        self.assertIsNone(parse(story, source=link, late=True, review=locked))
+        for bad in (full.replace("vis=2", "vis=4"), full.replace("December 16", "December 17"),
+                    full.replace("<!--FINAL-->", ""), full.replace("shsLiveNav", "shsPreview"),
+                    full.replace("Both clubs", "Knicks 118, Celtics 110", 1),
+                    full.replace('<p class="shsParagraph2"', '<span>Scores</span><p class="shsParagraph2"'),
+                    full.replace("shsHeadlineList", "shsScoreBoard")):
+            self.assertIsNone(parse(bad, source=link, late=True, review=locked))
         for old, new in (("December 16", "December 17"), ("shsParagraph2", "shsParagraph3"),
                          ("shsBulletList", "shsMastheadScoreboard"), ("Boston (16-8)", "Boston (16-7)"),
                          ("TITLE TEAMS", "NO TEAMS"), ("shsHeadlineList", "shsRecap")):
             self.assertIsNone(parse(story.replace(old, new), source=link, late=True, review=proof))
         self.assertIsNone(parse(story, source=link, late=True, review=proof | dict(update_day="2024-12-17")))
         self.assertIsNone(parse(story, source=link, late=True))
+        dateline = "NEW YORK (AP) - "
+        news = story.replace("(AP) -- ", dateline)
+        credit = proof | dict(text_sha256=previews.digest(text.replace("(AP) -- ", dateline).encode()))
+        self.assertTrue(parse(news, source=link, late=True, review=credit))
 
         headline = "Knicks look for a third win against Celtics"
         column = story.replace("Celtics-Knicks Preview", headline).replace("(AP) -- ", "")
@@ -3386,6 +3415,16 @@ class MatchupPreviewTests(unittest.TestCase):
         short = headline.removesuffix(" against Celtics")
         self.assertIsNone(parse(column.replace(headline, short), source=link, late=True,
                                 review=feature | dict(headline=short)))
+        opening = text.removeprefix("(AP) -- ").splitlines()[0]
+        receipt = feature | dict(headline=short, passage=opening)
+        self.assertTrue(parse(column.replace(headline, short), source=link, late=True, review=receipt))
+        self.assertIsNone(parse(column.replace(headline, short), source=link, late=True,
+                                review=receipt | dict(passage=self.lead)))
+        lead = "The visiting Celtics hope to end the Knicks' streak Tuesday."
+        signed = lead + "\n--Field Level Media"
+        self.assertTrue(previews.stats_column(self.game, headline, signed, feature))
+        self.assertFalse(previews.stats_column(self.game, headline, lead, feature))
+        self.assertFalse(previews.stats_column(self.game, headline, signed.replace("Tuesday", "Friday"), feature))
 
     def test_archived_new_orleans_tricode_is_specific_to_hornets_season(self):
         fixture = dict(self.game, season=2012, game_date_et="2012-11-20", scheduled_start_utc="2012-11-21T01:00Z",

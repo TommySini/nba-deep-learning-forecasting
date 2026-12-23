@@ -2607,6 +2607,58 @@ def cbs_preview(raw, meta, fixtures):
                       url=url, article_id=url, title=title, text=text)
 
 
+def stats_story(block, key):
+    """Isolate a separately dated story when the archive also supplies a game status panel."""
+    head, marker, story = block.partition('<p class="shsHeadline">')
+    panel = head.strip()
+    final = panel.startswith("<!--FINAL-->")
+    link = f"{key[1]}{key[2]}&home={key[3]}&vis={key[4]}" + ("&final=true" if final else "")
+    if (not marker or not panel.removeprefix("<!--FINAL-->").startswith('<div id="shsMastheadScoreboard">')
+            or not panel.endswith("</ul></div></div>") or panel.count('class="shsLiveNav"') != 1
+            or re.findall(r'<a href="/nba/boxscore\.asp\?gamecode=([^"]+)">', html.unescape(panel)) != [link]
+            or "shsParagraph" in head or "shsStoryDate" in head):
+        return
+    # The dated body is a contiguous sequence of plain, numbered paragraphs
+    # terminating at shsStoryDate. No scoreboard elements may occur within it.
+    start = story.find('<p class="shsParagraph1"')
+    if start < 0 or "shsParagraph" in story[:start]:
+        return
+    if not re.fullmatch(r'(?:<p class="shsParagraph\d+" style="">[^<]+</p>\s*)+', story[start:]):
+        return
+    return marker + story
+
+
+def stats_column(game, title, text, review):
+    """Verify a descriptive headline using the dated lead, separate from the game widget."""
+    if game["season"] < 2016 or review.get("headline") != title:
+        return False
+    named = team_mentions(game, title)
+    opening = text[:800]
+    lines = opening.splitlines()
+    weekday = date.fromisoformat(game["game_date_et"]).strftime("%A")
+    if named == 1:
+        passage = review.get("passage")
+        return bool(passage in lines and team_mentions(game, passage) == 2 and weekday in passage
+                    and all(fixture_sentence(game, game[s + "_abbr"], passage, False) for s in SIDES))
+    if named != 2:
+        return False
+    if any(fixture_sentence(game, game[s + "_abbr"], opening, False) for s in SIDES):
+        return True
+    for line in lines:
+        if weekday not in line:
+            continue
+        if (team_mentions(game, lines[0]) == 2
+                and re.search(r"\b(?:they square off|face each other) at the\b", line)):
+            return True
+        if text.endswith("\n--Field Level Media"):
+            if team_mentions(game, line) == 2 and re.search(r"\b(?:will|visiting)\b", line):
+                return True
+            if (line == lines[0] and len(lines) > 1 and team_mentions(game, lines[1]) == 2
+                    and re.search(r"\bwhen they host\b", lines[1])):
+                return True
+    return False
+
+
 def stats_preview(raw, meta, fixtures, before=None):
     """Syndicated STATS matchup pages contain a dated story and a separate scouting list."""
     url = meta["url"]
@@ -2617,9 +2669,11 @@ def stats_preview(raw, meta, fixtures, before=None):
     if captured > stamp(meta["retrieved_at_utc"]):
         return
     # Some archived responses retain the original HTTP content encoding.
-    page = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode()
+    # The NBC footer sometimes uses a Latin-1 copyright symbol. Require
+    # intact UTF-8 inside the preview, irrespective of the footer encoding.
+    page = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode(errors="replace")
     blocks = re.findall(r'<div id="shsPreview">(.*?)<p id="shsStoryDate">Updated ([^<]+)</p>', page, re.S)
-    if len(blocks) != 1:
+    if len(blocks) != 1 or "\ufffd" in blocks[0][0]:
         return
     block, updated = blocks[0]
     title = re.findall(r'<p class="shsHeadline">([^<]+)</p>', block)
@@ -2640,6 +2694,12 @@ def stats_preview(raw, meta, fixtures, before=None):
         evidence = "publisher_date_bound"
     elif url.endswith("&final=true"):
         return
+    if review.get("story_only"):
+        if evidence != "publisher_date_bound" or review["story_only"] is not True:
+            return
+        block = stats_story(block, key)
+        if not block:
+            return
     games = [g for cutoff, g in fixtures.get(available.date(), ())
              if available <= cutoff <= available + timedelta(hours=48)
              and g["game_date_et"].replace("-", "") == key[1]
@@ -2682,14 +2742,11 @@ def stats_preview(raw, meta, fixtures, before=None):
     if evidence == "publisher_date_bound":
         # A link ending in final=true requires a pinned prior-day edition.
         names = stats_names(game)
-        ap = text.startswith("(AP) -- ") and title[0] == "-".join(names) + " Preview"
-        # Later STATS editions have a descriptive headline. Require both
-        # nicknames in it and a dated matchup in the opening paragraphs.
-        feature = (game["season"] >= 2017 and review.get("headline") == title[0]
-                   and all(re.search(rf"\b{re.escape(name)}\b", title[0]) for name in names)
-                   and fixture_sentence(game, game["home_abbr"], text[:800], False))
+        # Early AP editions include a city dateline before the credit.
+        ap = (title[0] == "-".join(names) + " Preview"
+              and re.match(r"^(?:[A-Z][A-Z .'\-]+(?:, [A-Z][a-z]+\.)? )?\(AP\) --? ", text))
         if (review.get("game_id") != game["game_id"] or review.get("text_sha256") != digest(text.encode())
-                or not labels or not (ap or feature)):
+                or not labels or not (ap or stats_column(game, title[0], text, review))):
             return
     elif incomplete:
         # Require either the ordered team comment with one team in the
