@@ -19,7 +19,8 @@ from capture_pregame_notes import DEST, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, CUP_FINALS, cutoff_of, league_page, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
 from collect_recent_articles import (RESULT, SCOUTING, SLUGS, archive_time, article_has_result, crawl_time, fixture_records,
-                                     fixture_sentence, mentions_opponent, reports_final, title_date_matches)
+                                     fixture_sentence, mentions_opponent, premature_result, reports_final,
+                                     title_date_matches)
 from collect_rich_stats import NBA_ABBR
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
@@ -2175,7 +2176,20 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                               text[:1600], re.I)
         clock = printed_tip_matches(game, lead)
         if clock is False:
-            return
+            # The numbered Thunder columns print CST even during daylight time.
+            # Require the entire local fixture and omit that mislabeled line.
+            local = stamp(game["scheduled_start_utc"]).astimezone(TIP_ZONES["C"])
+            side = "away" if game["away_abbr"] == "OKC" else "home"
+            record = (before or {}).get((game["game_id"], side))
+            listing, _, body = text.partition("\n")
+            if (publisher != THUNDER_COLUMNS["nowthatsthunderbasketball"] or market != "OKC"
+                    or not record or local.tzname() != "CDT" or not body
+                    or listing != local.strftime("When: %A, %d %B %Y at %-I:%M %p CST")
+                    or printed_tip_matches(game, body) is not None
+                    or " ".join(title.split()) != f'{game["away_team"]} vs. {game["home_team"]} preview '
+                                                 f'(Game {sum(record) + 1} of 82)'):
+                return
+            text = body
         if not (review or reference or clock or re.search(r"\bgame[ -]?day\b", title, re.I)
                 or explicit_fixture_date(game, title, lead[:520])
                 or before and fixture_records(game, title + "\n" + lead, before)):
@@ -2209,8 +2223,10 @@ def preview_receipt(raw, meta):
 
 def wire_screen_text(text):
     """Ignore common basketball phrases only while checking wire copy for ads."""
-    return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from|"
-                  r"what you sign up for|against all odds(?=[,.])|defied the odds by|with the points coming from)\b",
+    return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round|other top) picks|look for (?:even )?more from|"
+                  r"need more from him|what you sign up for|against all odds(?=[,.])|defied the odds by|"
+                  r"odds of catching [A-Z][\w ]{1,25} for the No\. \d spot|with the points coming from|"
+                  r"apologized via Twitter|wrote on Twitter that|(?:told|said to) (?:NBA|ESPN|Cleveland)\.com)\b",
                   "", text, flags=re.I)
 
 
@@ -2903,8 +2919,14 @@ def espn_wire_preview(raw, meta, fixtures, before=None):
                 return
     check = wire_screen_text(text)
     # With a dated package, the bylined story is also verified in full against its game ID.
-    if ("\ufffd" in text or team_mentions(game, text if published else text[:1500]) != 2 or PICKS.search(check)
-            or PROMO.search(check) or not FORWARD.search(text)):
+    if team_mentions(game, text if published else text[:1500]) != 2:
+        # An AP feature can open with a long interview with the hosts.
+        # Require the visit on the scheduled weekday and both entering records.
+        weekday = date.fromisoformat(game["game_date_et"]).strftime("%A")
+        if (publisher != "Associated Press" or not before or not re.search(rf"\bvisits {weekday}\b", text)
+                or any(named_records(game, s, text) != [before[game["game_id"], s]] for s in SIDES)):
+            return
+    if "\ufffd" in text or PICKS.search(check) or PROMO.search(check) or not FORWARD.search(text):
         return
     return game, dict(publisher=publisher, evidence=evidence, available_utc=available, published_utc=published,
                       url=url, article_id=url, title=title, text=text)
@@ -3346,6 +3368,12 @@ def preview_rows(games, config, syndicated=()):
                 continue
             if not prior_totals_match(game, text, games):
                 continue
+            if received > cutoff and row["evidence"] == "publisher_revision":
+                revision = row["available_utc"]
+                # The fixture index is keyed by cutoff, not tipoff.
+                day = (revision - timedelta(minutes=config["cutoff_minutes"] + 90)).date()
+                if premature_result(game, (g for _, g in fixtures.get(day, ())), before, text, revision, cutoff):
+                    continue
             if not substantial_preview(game, row):
                 if not reviewed_comparison(game, row, meta.get("review")):
                     continue

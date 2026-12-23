@@ -59,12 +59,12 @@ RESULT = re.compile(r"(?:^|\n)\s*(?:final(?: score)?\s*:|behind the box score|po
                     r"\bbox score\s*\|?\s*highlights\b|\b(?:tonight|today)['’]s (?:win|loss|victory|defeat)\b", re.I)
 RESULT_PATH = re.compile(r"[/_-](?:post-?game|box-?score|game-?recap|recap|rewind|highlights|press-release)(?:[/_-]|$)", re.I)
 SCOUTING = re.compile(
-    r"\b(?:points?|scor(?:e[ds]?|ing)|assists?|rebounds?|turnovers?|defen[cs]\w*|offen[cs]\w*|"
+    r"\b(?:points?|scor(?:e[ds]?|ing)|assists?|rebounds?|turnovers?|defen[cs]\w*|defenders?|offen[cs]\w*|"
     r"shot[s]?|shooting|rotation|lineup|starters?|matchup|three[- ]point\w*|percent|streak|possession[s]?|"
     r"last (?:game|meeting)|per game|record|field goals?|averag(?:e[sd]?|ing)|ppg|rpg|apg)\b", re.I)
 LOOKAHEAD = re.compile(
     r"\b(?:tonight|tomorrow|this (?:evening|afternoon)|will (?:take|face|play|look|meet|be|host|visit|travel)|"
-    r"tip[- ]?off|tips? (?:at|off)|set to|look(?:s|ing)? to|ahead of|when (?:the|they)|to watch for|"
+    r"tip[- ]?off|tips? (?:at|off)|beginning today at \d{1,2}|set to|look(?:s|ing)? to|ahead of|when (?:the|they)|to watch for|"
     r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (?:night|evening|afternoon) at \d{1,2})\b", re.I)
 NICKNAMES = {"CLE": ["Cavs"], "DEN": ["Nugs"], "DAL": ["Mavs"], "PHI": ["Sixers", "Philly"], "IND": ["Indy"],
              "MIN": ["Wolves"], "POR": ["Trailblazers"], "GSW": ["Dubs"], "LAC": ["Clips"],
@@ -135,12 +135,21 @@ def story_text(blocks):
     text = re.sub(r"(?m)^var switchTo5x=true;stLight\.options\([^\n]*\);\s*", "", text)
     text = re.split(r'(?m)^jQuery\(document\)\.ready\([^\n]+\n\s*jQuery\("#buybtn"\)', text, maxsplit=1)[0]
     text = re.sub(r'\[\[\{"fid":.*?\}\]\]', '', text, flags=re.S)
+    text = re.sub(r'(?m)^[ \t]*\[swf file="[^"\n]+" player="onepixelout"\]\s*', '', text)
     text = re.sub(r'\(function\(d, s, id\).*?"twitter-wjs"\);', '', text, flags=re.S)
     text = re.sub(r'\(function \(\$\) \{.*?\}\)\(jQuery\);', '', text, flags=re.S)
     return re.sub(r'try\{Typekit\.load\(\);\}catch\(e\).*?\{\}', '', text).strip()
 
 
 def weekly_url(team, url):
+    if team == "WAS":
+        return bool(re.fullmatch(r"https://www\.nba\.com/wizards/(?:(?:wizards-)?road-trip-report-[\d/-]+"
+                                 r"|wizards-embark-pivotal-12-day-road-trip)", url))
+    if team == "BKN":
+        return bool(re.fullmatch(r"https://www\.nba\.com/nets/news/feature/\d{4}/\d\d/\d\d/"
+                                 r"(?:preview-)?brooklyn-nets-(?:road-trip-\w+-games-at-a-glance|"
+                                 r"[\w-]*tip-off-homestand[\w-]*|[\w-]+-game-(?:road-trip[\w-]*|swing)|"
+                                 r"bring-it-back-hom[\w-]+)", url))
     return ((team == "ORL" and url.startswith("https://www.nba.com/magic/magic-weekly-preview-"))
             or (team == "MIN" and url.startswith("https://www.nba.com/timberwolves/week-ahead-")))
 
@@ -153,6 +162,13 @@ def weekly_sections(team, item):
         text = re.sub(r"(?=MAGIC (?:VS\. |AT )[A-Z0-9])", "\n", text)
         text = re.sub(r"\s*Game Time Info:\s*", "\nGame Time Info: ", text)
         heading = r"^MAGIC (?:VS\. |AT )"
+    elif team == "BKN":
+        heading = (r"^(?:(?:\w+day, )?[A-Z][a-z]+ \d+ (?:vs\.|at) |"
+                   r"[A-Z0-9 ]+[A-Z][a-z]+day, [A-Z][a-z]+\.? \d+$)")
+        if item["title"].endswith("-Game Swing"):
+            heading = r"^[A-Z0-9]+(?: [A-Z0-9]+)+$"
+    elif team == "WAS":
+        heading = r"^(?:[A-Za-z ]+ \(\d+-\d+;|(?:\w+ \d+ - )?Wizards at )"
     else:
         text = re.sub(r"day(?=Wolves)", "day ", text)
         heading = r"^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:,| |$)"
@@ -160,12 +176,19 @@ def weekly_sections(team, item):
     starts = [n for n, line in enumerate(lines) if re.match(heading, line)]
     if len(starts) < 2:
         return
+    if team == "WAS" and "THE MATCHUPS" in lines:
+        if "RETURNING HOME" not in lines or starts[0] != lines.index("THE MATCHUPS") + 1:
+            return
+        lines = lines[:lines.index("RETURNING HOME")]
+    if team == "BKN" and re.fullmatch(r"Brooklyn Nets Host .+ to Tip Off Homestand", item["title"]):
+        # The opening matchup gets the headline, the remaining games get dated subheads.
+        starts.insert(0, 0)
     for start, end in zip(starts, starts[1:] + [len(lines)]):
         section = "\n".join(lines[start:end])
         if team == "ORL":
             if section.count("Game Time Info:") != 1 or "Key Matchup:" not in section or "Instant Analysis:" not in section:
                 continue
-        elif section.count("Why you should") != 1 or "Opposing player" not in section:
+        elif team == "MIN" and (section.count("Why you should") != 1 or "Opposing player" not in section):
             continue
         yield [start + 1, end], section
 
@@ -175,14 +198,46 @@ def printed_clock(tip):
     return rf"{tip.hour % 12 or 12}{minutes} {tip.strftime('%p')[0]}\.m\."
 
 
-def weekly_matchup(team, game, section):
-    """Verify the weekday, opponent, home court and printed local start time together."""
-    tip = stamp(game["scheduled_start_utc"]).astimezone(ET if team == "ORL" else ZoneInfo("America/Chicago"))
+def weekly_matchup(team, game, section, *, title="", url=""):
+    """Verify the opponent, home court, date and any printed start time together."""
+    zone = ZoneInfo("America/Chicago") if team == "MIN" else ET
+    # The six-game Brooklyn road swing lists arena times, including the three Central stops.
+    if team == "BKN" and "Six-Game Road Trip" in title and game["home_abbr"] in {"CHI", "NOP", "OKC"}:
+        zone = ZoneInfo("America/Chicago")
+    tip = stamp(game["scheduled_start_utc"]).astimezone(zone)
     home = game["home_abbr"] == team
     venue = r"vs\." if home else "at"
     opponent = game["away_team" if home else "home_team"].rsplit(" ", 1)[-1]
     name = r"(?:Trail )?Blazers" if opponent == "Blazers" else re.escape(opponent)
     clock = printed_clock(tip)
+    if team == "WAS":
+        if home:
+            return
+        header, _, body = section.partition("\n")
+        date = rf"(?:{tip:%A}, )?{tip:%B} {tip.day}"
+        if re.fullmatch(rf"{date} - Wizards at {name} [–-] {tip.hour % 12 or 12}:{tip:%M%p} \(.+\)", header, re.I):
+            return header.split(" (")[0] + "\n" + body
+        when, _, report = body.partition("\n")
+        if (re.fullmatch(re.escape(game["home_team"]) + r" \(\d+-\d+; [^)]+\)", header, re.I)
+                and re.fullmatch(rf"{date} // {clock} ET // .+ // .+", when, re.I)
+                and report.startswith("SERIES HISTORY\n") and report.count(" LEADERS\n") == 1):
+            return header + "\n" + when.rsplit(" // ", 1)[0] + "\n" + report
+        return
+    if team == "BKN":
+        header, _, body = section.partition("\n")
+        if (home and dated_path(url, game["game_date_et"]) and title.startswith("Brooklyn Nets Host ")
+                and mentions_opponent(game, team, title) and mentions_opponent(game, team, section[:600])
+                and f"{tip:%A}’s game" in section and not re.match(r"^\w+ \d+ vs\.", header)):
+            return section
+        if not home and "Road Trip" in title and header == f'{game["home_team"].upper()}{tip:%A}, {tip:%b}. {tip.day}':
+            return header.replace(f"{tip:%A},", f" {tip:%A},") + "\n" + body
+        if not home and title.endswith("-Game Swing") and header == game["home_team"].upper():
+            if re.match(rf"{tip:%A}, (?:{tip:%B}|{tip:%b}\.) {tip.day}; {clock}\n", body, re.I):
+                return section
+        if re.fullmatch(rf"(?:{tip:%A}, )?{tip:%B} {tip.day} {venue} {name}, {tip.hour % 12 or 12}:{tip:%M}"
+                        rf"\s*{tip.strftime('%p')[0]}\.?M\.?", header, re.I):
+            return section
+        return
     if team == "ORL":
         date = rf"{tip:%A}, (?:{tip:%B}|{tip:%b}\.?) {tip.day}"
         if re.match(rf"MAGIC {venue} {name} Game Time Info: Date: {date} Time: {clock} Location:",
@@ -271,6 +326,9 @@ def scouting_section(team, blocks):
     if team not in {"GSW", "CHA", "OKC", "BKN", "PHI", "LAC", "DAL"}:
         return ""
     lines = story_lines(blocks)
+    if team == "GSW" and len(lines) == 1:
+        # On the archived game hub a single field holds both the page and the report.
+        lines = [s.strip() for s in lines[0].splitlines() if s.strip()]
     if team == "BKN":
         # The archived format has the whole story in a single HTML field.
         # Check modern capsules that print a record once we know the fixture.
@@ -325,6 +383,13 @@ def scouting_section(team, blocks):
                 opening = lines[:3]
             if line.endswith("SCOUTING REPORT") and i + 1 < len(lines):
                 line += "\n" + lines[i + 1]
+            elif len(lines) - i <= 5:
+                # The inline heading can introduce several short paragraphs.
+                for paragraph in lines[i + 1:]:
+                    if (len(paragraph.split()) < 15 or not SCOUTING.search(paragraph)
+                            or re.search(r"\b(?:tickets?|promotion|sponsor|watch live)\b|https?://", paragraph, re.I)):
+                        break
+                    line += "\n" + paragraph
             # The city in the heading sometimes belongs to a prior opponent.
             # Keep the scouting prose and require it to name the actual opponent.
             return "\n".join(opening + ["SCOUTING REPORT", line.partition("SCOUTING REPORT")[2].strip()])
@@ -499,11 +564,17 @@ def candidate_title(title, *, notes_column=False, fixture_hint=False):
     # Keep dated titles and team records distinct from headlines with final scores.
     title = re.sub(r"\(\d{1,2}[-–]\d{1,2}(?:, \d{1,2}[-–]\d{1,2} (?:away|home))?\)", "", title, flags=re.I)
     # Regular-season previews can discuss the playoff race or the All-Star break.
-    if PREVIEW.search(title) or notes_column:
-        title = re.sub(r"\b(?:all[- ]star break|(?:playoff|play-in) (?:race|push|picture|position(?:ing)?|spots?|"
-                       r"hopes|berth|implications|hunt|seeding|chase|fortunes|business|contender|rematch)|"
-                       r"playoff, lottery implications|sprint to the playoffs|playoffs approaching|potential playoff preview|"
-                       r"wrap up (?:lengthy )?(?:home ?stand|road trip|seeding games)|on fan appreciation night)\b",
+    preview = PREVIEW.search(title) or notes_column
+    if preview or fixture_hint or FIXTURE.search(title):
+        title = re.sub(r"\b(?:(?:playoff|play-in)[- ](?:race|push|picture|position(?:ing)?|spots?|hopes|berth|"
+                       r"implications|hunt|seed(?:ing)?|chase|fortunes|business|contender|re-?match|bound|"
+                       r"chatter|goal|feel|type|altering)|(?:close[sd]? in on|secure|miss|rhythm for) (?:the )?playoffs|"
+                       r"playoffs or play-in|like (?:a )?playoff series|last season['’]s playoff loss|"
+                       r"playoff, lottery implications|sprint to the playoffs|playoffs approaching|potential playoff preview)\b",
+                       "", title, flags=re.I)
+    if preview:
+        title = re.sub(r"\b(?:all[- ]star break|wrap up (?:lengthy )?(?:home ?stand|road trip|seeding games)|"
+                       r"on fan appreciation night)\b",
                        "", title, flags=re.I)
     if "game preview" in title.lower():
         title = re.sub("^Get tickets to Timberwolves", "Timberwolves", title, flags=re.I)
@@ -647,7 +718,15 @@ def legacy_article(markup, url, captured, *, revision=False):
             raise ValueError("Archived article has a different canonical URL")
         # Two layouts display the fixture date instead of a byline date.
         # Require same-day publication and the full NewsArticle metadata.
-        if revision and re.fullmatch(r"/blazers/gamedayhub/[\w-]+/\d{6}", path):
+        if (not revision and "__post-date" not in markup
+                and (hub := re.fullmatch(r"/warriors/gameday/(20\d{6})/preview", path))):
+            # Older Warriors hubs have no posting clock. The receipt bounds availability.
+            day = datetime.strptime(hub[1], "%Y%m%d").date()
+            if (f'ng-init="thisGameID={hub[1]}"' not in markup
+                    or not title.startswith("Game Preview: Warriors ")
+                    or not title.split(" | ")[0].endswith(f" - {day.month}/{day.day}/{day:%y}")):
+                raise ValueError("Mismatched Warriors preview")
+        elif revision and re.fullmatch(r"/blazers/gamedayhub/[\w-]+/\d{6}", path):
             day, = re.findall(r'data-gameurl="(\d{8})/[A-Z]{3}POR"', markup)
             posted_day = datetime.strptime(day, "%Y%m%d").date()
         elif revision and re.fullmatch(r"/wizards/game-preview-[\w-]+-\d{6}", path):
@@ -663,7 +742,7 @@ def legacy_article(markup, url, captured, *, revision=False):
         if (revision and path.startswith(("/blazers/gamedayhub/", "/wizards/game-preview-"))
                 and not path.endswith(posted_day.strftime("%m%d%y"))):
             raise ValueError("Archived fixture date disagrees with the permalink")
-        if not revision and not 0 <= (captured.date() - posted_day).days <= 7:
+        if not revision and posted_day and not 0 <= (captured.date() - posted_day).days <= 7:
             raise ValueError("Stale article in archive")
     metadata = {}
     for script in re.findall(r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', markup, re.I | re.S):
@@ -676,6 +755,8 @@ def legacy_article(markup, url, captured, *, revision=False):
     if revision:
         publisher = "NBA.com/" + path.split("/")[1]
         zone = {"NBA.com/lakers": ZoneInfo("America/Los_Angeles"),
+                "NBA.com/warriors": ZoneInfo("America/Los_Angeles"),
+                "NBA.com/nuggets": ZoneInfo("America/Denver"),
                 "NBA.com/bulls": ZoneInfo("America/Chicago")}.get(publisher, ET)
         # Older HTTP captures can already cite the HTTPS edition. Both
         # metadata links must agree, with no other change to the URL.
@@ -695,8 +776,9 @@ def legacy_article(markup, url, captured, *, revision=False):
         credit = re.search(r'addByline\((?:[^()\n]*?,\s*)?"(STATS LLC|FIELD LEVEL MEDIA)"', markup, re.I)
         if credit:
             author["name"] = credit[1].upper()
-        markup = re.sub(r"<!--.*?-->|<blockquote\b[^>]*class=\"(?:instagram-media|twitter-tweet)\".*?</blockquote>",
-                        "", markup, flags=re.S | re.I)
+    # A pre-tip capture can include unpublished drafts and stale embeds in the HTML.
+    markup = re.sub(r"<!--.*?-->|<blockquote\b[^>]*class=\"(?:instagram-media|twitter-(?:tweet|video))\".*?</blockquote>",
+                    "", markup, flags=re.S | re.I)
     markup = re.sub(r"<(?:script|style)\b[^>]*/\s*>", " ", markup, flags=re.I)
     markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", markup, flags=re.I | re.S)
     if cavs:
@@ -730,7 +812,7 @@ def legacy_article(markup, url, captured, *, revision=False):
         body = report.strip()
     if path.startswith("/cavaliers/preview/"):
         body = re.sub(r"(?m)^\s*Predict & Win:\s+Guess the score and win tickets!\s*$", "", body)
-    if revision:
+    if revision or path.startswith("/cavaliers/preview/"):
         if path.startswith(("/cavaliers/preview/", "/cavaliers/news/preview-", "/cavaliers/news/gameday-preview-")):
             body = re.split(r"(?m)^\s*Where to Catch the Action", body, maxsplit=1)[0]
             body = re.sub(r"(?ms)^\s*(?:BROADCAST INFO|Game Info)\s*\n.*?"
@@ -823,7 +905,7 @@ def fixture_records(game, opening, before):
 def fixture_sentence(game, team, opening, same_day):
     """An opponent, game day and matchup reference must occur together."""
     weekday = datetime.fromisoformat(game["game_date_et"]).strftime("%A")
-    relative = r"tonight|this (?:afternoon|evening)" if same_day else "tomorrow"
+    relative = r"tonight|this (?:afternoon|evening)|today at \d{1,2}" if same_day else "tomorrow"
     # A printed start time or game number often separates the weekday from the opponent.
     opening = re.sub(r"\b([ap]\.m)\.(?=\s+(?:[a-z]|[ECMP][DS]?T\b))|\b(No)\.(?=\s+\d)", r"\1\2", opening)
     for line in re.split(r"(?<=[.!?])\s+|\n", opening):
@@ -933,11 +1015,68 @@ def article_has_result(text, game, *, check_attribution=False):
                 continue
             city = game[side + "_team"].rsplit(" ", 1)[0].removesuffix(" Trail")
             if (re.search(rf"\b{label} (?:have (?:lost|won) \w+ in a row and )?are {record}|"
+                          rf"\b{label} are riding a \w+-game (?:win|losing) streak and currently hold an? {record} record|"
                           rf"\boverall record \({record}\), the {label}\b", text)
                     or re.search(rf"\b{label} \({record}\)", text)
                     or city not in ("Los Angeles", "LA") and re.search(rf"\b{re.escape(city)} \({record}\)", text)):
                 return False
     return True
+
+
+def nearby_games(games, game, revision):
+    if not isinstance(games, dict):
+        return games
+    day = (revision.astimezone(UTC) - timedelta(minutes=90)).date()
+    return [g for team in (game["home_abbr"], game["away_abbr"]) for g in games.get((team, day), ())]
+
+
+def premature_result(game, fixtures, before, text, revision, cutoff):
+    """Screen retrospective editions for signs of an unrecorded later edit.
+
+    Only check earlier fixtures. Use 90 minutes from scheduled tip as a
+    conservative lower bound on a completed game, not its actual end time.
+    """
+    margin = timedelta(minutes=90)
+    for previous in fixtures:
+        if previous["game_id"] == game["game_id"] or "home_score" not in previous:
+            continue
+        tip = stamp(previous["scheduled_start_utc"])
+        if not revision - margin <= tip < cutoff - margin:
+            continue
+        sides = {previous["home_abbr"], previous["away_abbr"]}
+        common = sides & {game["home_abbr"], game["away_abbr"]}
+        a, b = previous["home_score"], previous["away_score"]
+        for score in re.finditer(rf"(?<!\d)(?:{a}{DASH}{b}|{b}{DASH}{a})(?!\d)", text):
+            context = text[max(0, score.start() - 150):score.end() + 120]
+            if common or all(mentions_opponent(previous, code, context) for code in sides):
+                return True
+        for side, other in (("home", "away"), ("away", "home")):
+            code, opponent = game[side + "_abbr"], game[other + "_abbr"]
+            record = before.get((game["game_id"], side))
+            if code not in common or not record:
+                continue
+            w, l = record
+            paired = before.get((game["game_id"], other))
+            for match in re.finditer(rf"(?<![\d-]){w}{DASH}{l}(?![\d-])", text):
+                left = text[max(0, match.start() - 110):match.start()]
+                right = text[match.end():match.end() + 100]
+                if re.search(r"\b(?:would|could|can|if)\b[^.!?]{0,85}$", left, re.I):
+                    continue
+                if left.endswith(("(", "are ", "is ", "at ")) and mentions_opponent(game, opponent, left[-32:]):
+                    return True
+                if paired == record or re.search(r"\bopen the week with an? $", left, re.I):
+                    continue
+                if left.endswith("NOH (") and code == "NOP" and game["season"] == 2012:
+                    return True
+                if (paired and (left.endswith(f"({paired[0]}-{paired[1]}) (")
+                                or right.startswith(f") ({paired[0]}-{paired[1]})"))):
+                    return True
+                if (left.endswith(code + " ") or re.search(r"\b(?:record (?:of|to)|sits? at|at|are|is) $", left, re.I)
+                        or re.match(r" (?:record|on the season|this season|start after)\b", right)
+                        or left.endswith("SCOUTING REPORT The ")):
+                    if mentions_opponent(game, opponent, left + " " + right):
+                        return True
+    return False
 
 
 def pregame_text(game, team, body, before, observed, *, reviewed_section=False):
@@ -949,6 +1088,39 @@ def pregame_text(game, team, body, before, observed, *, reviewed_section=False):
     return not reports_final(game, team, body) and not article_has_result(body, scored, check_attribution=reviewed_section)
 
 
+def article_edition(team, url, raw, archive, retrieved, api_url):
+    """Check the canonical source, archive receipt and publication clocks before matching any games."""
+    captured = archive_time(url, raw, archive) if archive else None
+    markup = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode()
+    legacy = captured and "__NEXT_DATA__" not in markup
+    revision = archive and archive.get("publisher_revision")
+    if revision and (not legacy or not retrieved or captured > stamp(retrieved)):
+        return None
+    if api_url:
+        item = feed_item(team, url, api_url, markup)
+        if archive or not item:
+            return None
+    else:
+        item = legacy_article(markup, url, captured, revision=revision) if legacy else article_state(markup)
+    site = SITE.get(team, SLUGS[team])
+    target = urlsplit(url)
+    if (target.hostname != "www.nba.com" or not target.path.startswith(f"/{site}/")
+            or target.scheme not in (("http", "https") if archive else ("https",))
+            or item["permalink"].rstrip("/") != url.rstrip("/")
+            or item["status"] != "publish" or item["type"] not in ("article", "post")):
+        return None
+    # A dated archive capture provides an upper bound when older templates
+    # contain a day without a timestamp. Never assign midnight to that day.
+    published = stamp(item["date"]) if item.get("date") else None
+    modified = stamp(item["modified"]) if item.get("modified") else None
+    if not legacy and not (published and modified):
+        return None
+    times = [t for t in (published, modified, captured) if t]
+    if any(t.tzinfo is None for t in times) or captured and max(times) > captured:
+        return None
+    return item, published, modified, captured, legacy
+
+
 def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved, archive=None, api_url=None,
                     reviewed_lines=None):
     """A weekly column can give several games separate previews in the same edition."""
@@ -958,38 +1130,81 @@ def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved,
         if row:
             yield row
         return
-    if archive or api_url or reviewed_lines is not None:
+    if api_url or reviewed_lines is not None:
         return
-    item = article_state(raw.decode())
+    edition = article_edition(team, url, raw, archive, retrieved, api_url)
+    if not edition:
+        return
+    item, published, modified, captured, _ = edition
     title = html.unescape(item["title"]).strip()
-    series = r"Magic Weekly Preview \(Week \d+\)" if team == "ORL" else r"(?:The )?Week Ahead \| .+"
-    if (item["permalink"].rstrip("/") != url.rstrip("/") or not re.fullmatch(series, title)
-            or item["status"] != "publish" or item["type"] != "article"):
+    series = {"ORL": r"Magic Weekly Preview \(Week \d+\)", "MIN": r"(?:The )?Week Ahead \| .+",
+              "WAS": r"Wizards (?:Road Trip Report: \d+/\d+ - \d+/\d+|embark on pivotal \d+-day road trip)",
+              "BKN": r"(?:Preview: )?Brooklyn Nets .*(?:Road Trip|Homestand|Bring It Back Home|-Game Swing).*"}
+    if not re.fullmatch(series[team], title) or item["type"] != "article":
         return
-    published, modified = stamp(item["date"]), stamp(item["modified"])
-    if not published <= modified <= stamp(retrieved):
+    if not published or not modified or not published <= modified <= stamp(retrieved):
         return
     digest = hashlib.sha256(raw).hexdigest()
-    games = index.get((team, published.astimezone(UTC).date()), [])
+    start = published.astimezone(UTC).date()
+
+    def trip_games(code):
+        # Dated road trips can run into the second week. Never extend weekday-only columns.
+        fixtures = index.get((code, start), [])
+        if team in {"WAS", "BKN"}:
+            fixtures = fixtures + index.get((code, start + timedelta(days=8)), [])
+        return fixtures
+
+    games = trip_games(team)
     by_game = defaultdict(list)
     for lines, section in weekly_sections(team, item):
-        matches = [(g["game_id"], text) for g in games if (text := weekly_matchup(team, g, section))]
+        matches = [(g["game_id"], text) for g in games
+                   if (text := weekly_matchup(team, g, section, title=title, url=url))]
         if len(matches) == 1:
             gid, text = matches[0]
             by_game[gid].append((lines, text))
+    selected = []
     for game in games:
         cutoff = stamp(game["scheduled_start_utc"]) - timedelta(minutes=cutoff_minutes)
         matches = by_game[game["game_id"]]
         if modified > cutoff or len(matches) != 1:
             continue
-        lines, body = matches[0]
-        if (len(body.split()) < 100 or len(SCOUTING.findall(body)) < 2 or RESULT.search(body)
-                or not pregame_text(game, team, body, before, stamp(retrieved) <= cutoff)):
+        if captured and (captured > cutoff) != bool(archive.get("publisher_revision")):
             continue
-        yield dict(game_id=game["game_id"], game_date_et=game["game_date_et"], publisher=team,
+        observed = (captured or stamp(retrieved)) <= cutoff
+        lines, body = matches[0]
+        if not observed and premature_result(
+                game, nearby_games(index, game, modified), before, body, modified, cutoff):
+            # The time applies to the whole edition, including its other sections.
+            return
+        if team == "WAS" and "SERIES HISTORY" in body:
+            # On a multi-game trip the heading lists the record at publication.
+            opponent = game["home_abbr"]
+            upcoming = next((g for g in trip_games(opponent)
+                             if stamp(g["scheduled_start_utc"]) >= published), None)
+            if not upcoming:
+                continue
+            side = "home" if upcoming["home_abbr"] == opponent else "away"
+            record = before.get((upcoming["game_id"], side))
+            if not record or f"({record[0]}-{record[1]};" not in body.splitlines()[0]:
+                continue
+        words, signals = len(body.split()), len(SCOUTING.findall(body))
+        if team in {"BKN", "WAS"}:
+            # The shorter trip capsules also cover personnel and recent form.
+            signals += len(set(re.findall(r"\b(?:guards?|forwards?|injury|sidelined|surgery|bench|rookies?|"
+                                          r"overtime|offseason|\d{1,3}-\d{1,3})\b", body.lower())))
+        if (not (words >= 100 and signals >= 2 or team == "BKN" and words >= 80 and signals >= 3)
+                or RESULT.search(body) or not pregame_text(game, team, body, before, observed)):
+            continue
+        row = dict(game_id=game["game_id"], game_date_et=game["game_date_et"], publisher=team,
                    title=title, url=url, kind="matchup_preview", byline=(item.get("author") or {}).get("name"),
                    published_utc=iso(published), modified_utc=iso(modified), cutoff_utc=iso(cutoff),
                    sha256=digest, path=f"articles/{digest}.html.gz", text=body, lines=lines)
+        if archive:
+            row["archive"] = archive
+            if observed:
+                row["captured_utc"] = iso(captured)
+        selected.append(row)
+    yield from selected
 
 
 def reviewed_signals(team, title, confirmed, same_day, text, *, pregame_notes=False):
@@ -1319,11 +1534,42 @@ def bulls_year_misprint(game, title, path, opening, before):
             and (first.startswith("Tonight ") or "this evening" in first or fixture_records(game, first, before)))
 
 
+def denver_preview(game, path, posted, title, body):
+    """On the Nuggets news desk the suffix is the posting day, sometimes the day before tip."""
+    local = stamp(game["scheduled_start_utc"]).astimezone(ZoneInfo("America/Denver"))
+    written = datetime.fromisoformat(posted)
+    clock = printed_clock(local)
+    if (not re.fullmatch(rf"/nuggets/news/nuggets-[\w-]+-{written:%m%d%y}", path)
+            or (local.date() - written.date()).days not in (0, 1)
+            or not title.startswith("Preview: Denver Nuggets")
+            or not all(mentions_opponent(game, "DEN", s) for s in (title, body[:1500]))
+            or not re.search(rf"\b{local:%A}\b", body)
+            or not re.search(rf"(?:TUNE[- ]IN:\s+|{local:%A}['’]s game will tip(?:-off)? at ){clock} MT\b", body, re.I)):
+        return
+    return "\n".join(line.strip() for line in body.splitlines() if line.strip() and not re.match(
+        r"MORE:|TUNE[- ]IN:|Statistics as of|All numbers updated as of|\w+day['’]s game will tip.*will air", line.strip()))
+
+
 def archived_edition(game, team, path, title, opening, kind, body, before, *, same, misprint=False):
     """Require independent fixture evidence for a preview preserved after tip."""
     day = game["game_date_et"]
     tip = datetime.fromisoformat(day)
     key_notes = team == "MEM" and title.lower().startswith("bear necessities: key notes")
+    if (team == "MIN" and game["home_abbr"] == team and "Wolves Host" in title
+            and mentions_opponent(game, team, title) and mentions_opponent(game, team, opening[:320])):
+        # The home preview gives both records in prose instead of the usual header.
+        start = stamp(game["scheduled_start_utc"]).astimezone(ZoneInfo("America/Chicago"))
+        records = re.search(rf"Minnesota heads into {start:%A} with a (\d+)-(\d+) record, "
+                            r"[^.\n]+, while (.+?) is (\d+)-(\d+),", opening)
+        if (records and mentions_opponent(game, team, records[3])
+                and tuple(map(int, records.group(1, 2))) == before.get((game["game_id"], "home"))
+                and tuple(map(int, records.group(4, 5))) == before.get((game["game_id"], "away"))
+                and re.search(rf"Tipoff is set for {printed_clock(start)} on ", body, re.I)):
+            return kind, body, opening, False, False
+    if (team == "WAS" and path.startswith("/wizards/wizards-") and path.endswith(f"-preview-{tip:%m%d%y}")
+            and all(s in body for s in ("Game Info", "Probable Starters", "Injury Report", "Storylines"))
+            and mentions_opponent(game, team, title) and fixture_sentence(game, team, opening[:400], same)):
+        key_notes = True
     outlook = False
     # In earlier Sixers columns the named opponent follows a long profile.
     # Isolate the matchup section and leave out the broadcast footer.
@@ -1390,36 +1636,15 @@ def archived_edition(game, team, path, title, opening, kind, body, before, *, sa
 def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None,
                    reviewed_lines=None):
     """Reproduce the game assignment, eligible revision and fixed article body from original bytes."""
-    captured = archive_time(url, raw, archive) if archive else None
-    markup = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode()
-    legacy = captured and "__NEXT_DATA__" not in markup
-    revision = archive and archive.get("publisher_revision")
-    if revision and (not legacy or not retrieved or captured > stamp(retrieved)):
+    edition = article_edition(team, url, raw, archive, retrieved, api_url)
+    if not edition:
         return None
-    if api_url:
-        item = feed_item(team, url, api_url, markup)
-        if archive or not item:
-            return None
-    else:
-        item = legacy_article(markup, url, captured, revision=revision) if legacy else article_state(markup)
+    item, published, modified, captured, legacy = edition
     title = html.unescape(item["title"]).strip()
-    site = SITE.get(team, SLUGS[team])
     target = urlsplit(url)
     preview_path = team == "OKC" and target.path.startswith("/thunder/preview/")
-    if (target.hostname != "www.nba.com" or not target.path.startswith(f"/{site}/")
-            or target.scheme not in (("http", "https") if archive else ("https",))
-            or item["permalink"].rstrip("/") != url.rstrip("/")
-            or item["status"] != "publish" or item["type"] not in ("article", "post")):
-        return None
-    # A dated archive capture provides an upper bound when older templates
-    # contain a day without a timestamp. Never assign midnight to that day.
-    published = stamp(item["date"]) if item.get("date") else None
-    modified = stamp(item["modified"]) if item.get("modified") else None
-    if not legacy and not (published and modified):
-        return None
+    revision = archive and archive.get("publisher_revision")
     times = [t for t in (published, modified, captured) if t]
-    if any(t.tzinfo is None for t in times) or captured and max(times) > captured:
-        return None
     # A later archive can preserve a dated edition from before the site migration.
     # Only the verified publication and edit clocks attest to its availability.
     if revision:
@@ -1427,7 +1652,9 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     reference = published or captured
     tags = (item.get("taxonomy") or {}).get("games") or {}
     opening = blocks_text([b for b in story_blocks(item) if b["type"] != "table"])
-    opening = opening[:2100 if reviewed_lines else 1500]
+    nets_preview = (team == "BKN" and captured and not revision and "/nets/news/preview/" in target.path
+                    and FIXTURE.search(title))
+    opening = opening[:2100 if reviewed_lines or nets_preview else 1500]
     game, basis = match_article(games, team, reference, tags, target.path, title, opening, before)
     if not game:
         return None
@@ -1455,8 +1682,18 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                and reference < stamp(g["scheduled_start_utc"]) <= cutoff for g in fixtures):
             return None
     kind, body = article_body(team, item)
+    if legacy and team == "GSW" and not published and target.path.endswith("/preview"):
+        # The masthead can still show yesterday's standings.
+        if kind != "scouting_section" or not dated_path(target.path, day):
+            return None
+        body = "SCOUTING REPORT\n" + body.split("SCOUTING REPORT\n", 1)[-1]
     key_notes = availability = False
-    if revision:
+    denver = legacy and team == "DEN" and re.search(r"-\d{6}$", target.path)
+    if denver:
+        body = denver_preview(game, target.path, item["posted_day"], title, body)
+        if not body:
+            return None
+    elif revision:
         edition = archived_edition(game, team, target.path, title, opening, kind, body, before,
                                    same=reference.astimezone(ET).date().isoformat() == day, misprint=misprint)
         if not edition:
@@ -1488,7 +1725,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not (item["posted_day"] == day and mentions_opponent(game, team, title)
                 and mentions_opponent(game, team, opening) and re.search(r"\btonight\b", opening, re.I)):
             return None
-    if legacy and not misprint and re.search(r"(?:^|[-/])\d{6}/?$", target.path):
+    if legacy and not denver and not misprint and re.search(r"(?:^|[-/])\d{6}/?$", target.path):
         # Use the series' convention, never whichever interpretation happens to match.
         month_first = (
             team == "CHI" and (BULLS_COLUMN.search(title) or title.startswith("Keys to the Game")
@@ -1662,9 +1899,16 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                                      not mentions_opponent(game, team, re.split("recap", title, flags=re.I)[-1])):
         return None
     gid = game["game_id"]
-    reviewed_section = reviewed_lines is not None and kind == "notes_section"
+    reviewed_section = (reviewed_lines is not None and kind == "notes_section"
+                        or bool(captured and not revision and kind == "scouting_section"))
     if not pregame_text(game, team, body, before, observed, reviewed_section=reviewed_section):
         return None
+    if not observed and (not captured or revision):
+        # A score outside the selected section can still invalidate the page's clock.
+        edition = max(times)
+        if premature_result(game, nearby_games(games, game, edition), before,
+                            " ".join(story_text(story_blocks(item)).split()), edition, cutoff):
+            return None
     digest = hashlib.sha256(raw).hexdigest()
     # Legacy templates credit the wire in the body and the posting editor in the CMS.
     credit = re.match(r'\s*addByline\((?:[^()\n]*?,\s*)?"(STATS LLC|FIELD LEVEL MEDIA)"', opening)
@@ -1809,14 +2053,29 @@ def discover(team, slug, start, end, index, *, upcoming=False):
     return urls, failures, editions
 
 
+def unverified_editions(audit):
+    """A later download can change the page shell without fixing the article's revision clock."""
+    return {(team, row["url"].rstrip("/"), row["modified_utc"])
+            for team, info in audit.items() for row in info.get("unverified_editions", [])}
+
+
+def rejected_revision(row, blocked):
+    return (not row.get("captured_utc") and
+            (row["publisher"], row["url"].rstrip("/"), row["modified_utc"]) in blocked)
+
+
 def validate_articles(directory, games, config):
     before = records_before((g for g in games if "home_score" in g), standings=True)
     index = game_index(games)
+    audit = directory / "article_search.json"
+    blocked = unverified_editions(json.loads(audit.read_bytes())) if audit.exists() else set()
     seen = set()
     selected = defaultdict(set)
     with (directory / "articles.jsonl").open() as handle:
         for line in handle:
             row = json.loads(line)
+            if rejected_revision(row, blocked):
+                raise ValueError(f"Previously rejected article revision: {row['url']}")
             raw = gzip.decompress((directory / row["path"]).read_bytes())
             if row["kind"] == "reprinted_notes":
                 checked = reprinted_notes(row["publisher"], raw, index, before, config["cutoff_minutes"], row["lines"])
@@ -1856,6 +2115,9 @@ def collect(directory, games, config, *, upcoming=False):
             records = list(map(json.loads, handle))
     known = {(r["publisher"], r["url"]) for r in records}
     (directory / "articles").mkdir(exist_ok=True)
+    audit_path = directory / "article_search.json"
+    audit = json.loads(audit_path.read_bytes()) if audit_path.exists() else {}
+    blocked = unverified_editions(audit)
 
     def scan(pair):
         team, slug = pair
@@ -1869,6 +2131,8 @@ def collect(directory, games, config, *, upcoming=False):
                 entries = article_records(team, url, raw, index, before, config["cutoff_minutes"],
                                           retrieved=meta["retrieved_at_utc"], api_url=meta["url"] if url in editions else None)
                 for row in entries:
+                    if rejected_revision(row, blocked):
+                        continue
                     if not upcoming or stamp(meta["retrieved_at_utc"]) <= stamp(row["cutoff_utc"]):
                         preserve(directory, row["path"], gzip.compress(raw, mtime=0))
                         found.append(dict(row, retrieved_at_utc=meta["retrieved_at_utc"]))
@@ -1878,14 +2142,12 @@ def collect(directory, games, config, *, upcoming=False):
                 time.sleep(1)
         print(f"{team}: {len(urls)} candidate URLs, {len(found)} new eligible articles", flush=True)
         return team, found, dict(candidate_urls=len(urls), failures=failures)
-    audit_path = directory / "article_search.json"
-    audit = json.loads(audit_path.read_bytes()) if audit_path.exists() else {}
     with ThreadPoolExecutor(max_workers=5) as pool:
         for team, rows, diagnostics in pool.map(scan, [(t, SLUGS[t]) for t in sorted(teams)]):
             if upcoming:
                 audit.setdefault(team, {})["upcoming"] = diagnostics
             else:
-                audit[team] = diagnostics
+                audit.setdefault(team, {}).update(diagnostics)
             records.extend(rows)
     rows = sorted(records, key=lambda r: (r["game_date_et"], r["game_id"], r["publisher"], r["url"]))
     atomic_save(path, "".join(json.dumps(r) + "\n" for r in rows).encode())
