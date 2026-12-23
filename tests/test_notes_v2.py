@@ -3641,6 +3641,37 @@ class MatchupPreviewTests(unittest.TestCase):
                                '<!-- begin sp links --><h2>Share ESPN with your friends</h2>')
         self.assertEqual(parse(earlier)[1]["text"], row["text"])
 
+    def test_unsigned_espn_preview_needs_review_both_records_and_both_previous_results(self):
+        fixture = dict(self.game, game_id="espn:400123456")
+        prior = [game("a", "2024-12-15T22:00:00Z", "BOS", "CLE"),
+                 game("b", "2024-12-15T23:00:00Z", "PHI", "NYK", home_score=99, away_score=98)]
+        before = notes.records_before([*prior, fixture], standings=True)
+        games = {self.cutoff.date(): [(self.cutoff, fixture)],
+                 date(2024, 12, 15): [(notes.cutoff_of(g, CONFIG), g) for g in prior]}
+        url = "http://espn.go.com/nba/preview?gameId=400123456"
+        first = "The Celtics (1-0) will visit New York after beating Cleveland 110-100."
+        second = "The Knicks (0-1) lost 99-98 to Philadelphia despite contributions from both draft picks."
+
+        def parse(line, reviewed=True):
+            raw = ('<title>Boston Celtics vs. New York Knicks - Preview - December 17, 2024 - ESPN</title>'
+                   f'<link rel="canonical" href="{url}"/><meta property="og:site_name" content="ESPN.com">'
+                   f'<h2>Celtics-Knicks&nbsp;Preview</h2><p><p>{first}</p><p>{line}</p></p>'
+                   '</div><div class="bg-opaque mod-outbrain mod-no-border"></div>').encode()
+            meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
+                        replay_url="https://web.archive.org/web/20241217220000id_/" + url,
+                        memento_datetime="Tue, 17 Dec 2024 22:00:00 GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            if reviewed:
+                meta["review"] = dict(game_id=fixture["game_id"], paragraphs=2,
+                                      text_sha256=previews.digest((first + "\n" + line).encode()))
+            return previews.espn_wire_preview(raw, meta, games, before)
+
+        self.assertEqual(parse(second)[1]["publisher"], "ESPN")
+        self.assertIsNone(parse(second, reviewed=False))
+        for old, new in (("99-98", "100-98"), ("Philadelphia", "Cleveland"), ("(0-1)", "(1-0)"),
+                         ("(0-1)", ""), ("draft picks", "betting picks")):
+            self.assertIsNone(parse(second.replace(old, new)), old)
+
     def test_espn_article_checks_the_game_clock_and_stops_before_the_footer(self):
         url = "http://scores.espn.go.com/nba/preview?gameId=400123456"
         fixture = dict(self.game, game_id="espn:400123456")
@@ -3658,11 +3689,11 @@ class MatchupPreviewTests(unittest.TestCase):
                 f'<p>{self.lead}</p><p>Boston’s <a href="/player">guards</a> return.</p></div>'
                 '<footer class="article-footer"><p>Extra scores</p></footer></article>')
 
-        def parse(body):
+        def parse(body, hour="22", minute="00"):
             raw = body.encode()
             meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
-                        replay_url="https://web.archive.org/web/20241217220000id_/" + url,
-                        memento_datetime="Tue, 17 Dec 2024 22:00:00 GMT",
+                        replay_url=f"https://web.archive.org/web/20241217{hour}{minute}00id_/" + url,
+                        memento_datetime=f"Tue, 17 Dec 2024 {hour}:{minute}:00 GMT",
                         cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
             return previews.espn_wire_preview(raw, meta, games)
 
@@ -3686,6 +3717,12 @@ class MatchupPreviewTests(unittest.TestCase):
                     story=self.lead + "\n\nBoston’s guards return.")
         package = visible + meta + json.dumps({"article": item})
         self.assertEqual(parse(package)[1]["published_utc"], stamp(item["published"]))
+        row = parse(package, "23", "40")[1]
+        self.assertEqual(row["evidence"], "publisher_revision")
+        self.assertEqual(row["available_utc"], stamp(item["lastModified"]))
+        self.assertIsNone(parse(page, "23", "40"))
+        self.assertIsNone(parse(package.replace("15:00:02", "23:00:01"), "23", "40"))
+        self.assertIsNone(parse(package.replace('"pre"', '"in"'), "23", "40"))
         self.assertIsNone(parse(package.replace('"pre"', '"post"')))
         self.assertIsNone(parse(package.replace("15:00:02", "22:00:01")))
         for changes in (dict(gameId="400123457"), dict(type="Recap"), dict(story="An unrelated article."),

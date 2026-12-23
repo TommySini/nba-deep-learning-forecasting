@@ -1230,14 +1230,15 @@ def analysis_paragraphs(markup):
     return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
 
 
-def reviewed_paragraphs(lines, review, title):
+def reviewed_paragraphs(lines, review, title, *, wire=False):
     """Replay a one-based selection, including any internal omissions."""
     count, omit = review["paragraphs"], review.get("omit", [])
     if (type(count) is not int or not 1 <= count <= len(lines) or not isinstance(omit, list)
             or any(type(i) is not int or not 1 <= i < count for i in omit) or omit != sorted(set(omit))):
         return
     text = "\n".join(line for i, line in enumerate(lines[:count], 1) if i not in omit)
-    if (digest(text.encode()) == review["text_sha256"] and not PICKS.search(title + "\n" + text)
+    check = wire_screen_text(text) if wire else text
+    if (digest(text.encode()) == review["text_sha256"] and not PICKS.search(title + "\n" + check)
             and not PROMO.search(text) and not re.search(r"\bSpread:", text, re.I)):
         return text
 
@@ -2209,7 +2210,8 @@ def preview_receipt(raw, meta):
 def wire_screen_text(text):
     """Ignore common basketball phrases only while checking wire copy for ads."""
     return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from|"
-                  r"what you sign up for|with the points coming from)\b", "", text, flags=re.I)
+                  r"what you sign up for|against all odds(?=[,.])|defied the odds by|with the points coming from)\b",
+                  "", text, flags=re.I)
 
 
 def score_wire_story(raw, meta, fixtures, before):
@@ -2767,7 +2769,7 @@ def espn_package(page, header, ident, tip, heading, captured, story):
         return
     plain = strip_html(item.get("story"))
     if plain and plain.split() == strip_html(story).split():
-        return publisher, story.removesuffix("<p>--Field Level Media</p>"), published
+        return publisher, story.removesuffix("<p>--Field Level Media</p>"), (published, max(published, revised))
 
 
 def espn_article(page, game, ident, title, captured):
@@ -2829,21 +2831,27 @@ def espn_legacy_story(page, game, title):
         return "STATS", "<p>" + story + "</p>", None
     if re.match(r"^(?:[A-Z .,'-]+ )?\(AP\) -- ", story):
         return "Associated Press", "<p>" + story + "</p>", None
+    if ('<cite' not in head and '<meta property="og:site_name" content="ESPN.com">' in head
+            and '<div class="bg-opaque mod-outbrain ' in tail):
+        return "ESPN", "<p>" + story + "</p>", None
 
 
-def espn_wire_preview(raw, meta, fixtures):
-    """Isolate a pre-tip wire article in a legacy ESPN preview page."""
+def espn_wire_preview(raw, meta, fixtures, before=None):
+    """Isolate the pregame article, never the scores or related stories on its page."""
     url = meta["url"]
     key = ESPN_PREVIEW.fullmatch(url)
     if not key or not (meta.get("replay_url") or meta.get("warc_url")):
         return
     ident = key[1] or key[2]
     captured, evidence = preview_receipt(raw, meta)
-    games = [g for cutoff, g in fixtures.get(captured.date(), ())
-             if g["game_id"] == "espn:" + ident and captured <= cutoff <= captured + timedelta(hours=48)]
+    # The fixture index includes the three days before cutoff. Use the
+    # preceding hour for a pregame capture that crossed midnight UTC.
+    day = (captured - timedelta(hours=1)).date()
+    games = [(c, g) for c, g in fixtures.get(day, ()) if g["game_id"] == "espn:" + ident
+             and captured < stamp(g["scheduled_start_utc"]) and c <= captured + timedelta(hours=48)]
     if len(games) != 1 or captured > stamp(meta["retrieved_at_utc"]):
         return
-    game, = games
+    (cutoff, game), = games
     body = gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw
     encoding = "utf-8" if b"charset=utf-8" in body.lower() else "cp1252"
     # A few legacy pages declare UTF-8 but use a Windows ellipsis as
@@ -2864,17 +2872,41 @@ def espn_wire_preview(raw, meta, fixtures):
                else espn_legacy_story(page, game, title))
     if not section:
         return
-    publisher, story, published = section
+    publisher, story, clocks = section
+    published, revised = clocks or (None, None)
+    available = captured
+    if captured > cutoff:
+        # Only the separately timestamped, fully matched pregame article
+        # can establish availability independently of the page capture.
+        if revised is None or revised > cutoff:
+            return
+        available, evidence = revised, "publisher_revision"
     # Name links often end immediately before a possessive or punctuation.
     text = wire_paragraphs(re.sub(r"</?a\b[^>]*>", "", story))
     if publisher == "Associated Press":
         text = text.partition("\n---\nFollow ")[0]
+    review = meta.get("review")
+    if review or publisher == "ESPN":
+        # Unsigned previews and edited selections require corroboration
+        # from both teams' previous games and a pinned paragraph review.
+        if not review or review["game_id"] != game["game_id"] or not before:
+            return
+        lines = text.splitlines()
+        text = reviewed_paragraphs(lines, review, title, wire=True)
+        if not text or review["paragraphs"] != len(lines):
+            return
+        for side in SIDES:
+            record = before[game["game_id"], side]
+            printed = named_records(game, side, text)
+            if ((publisher == "ESPN" and not printed) or any(r != record for r in printed)
+                    or not prior_game_evidence(game, game[side + "_abbr"], record, text, fixtures, available)):
+                return
     check = wire_screen_text(text)
     # With a dated package, the bylined story is also verified in full against its game ID.
     if ("\ufffd" in text or team_mentions(game, text if published else text[:1500]) != 2 or PICKS.search(check)
             or PROMO.search(check) or not FORWARD.search(text)):
         return
-    return game, dict(publisher=publisher, evidence=evidence, available_utc=captured, published_utc=published,
+    return game, dict(publisher=publisher, evidence=evidence, available_utc=available, published_utc=published,
                       url=url, article_id=url, title=title, text=text)
 
 
@@ -3270,7 +3302,10 @@ def preview_rows(games, config, syndicated=()):
         elif meta["url"].startswith(NIGERIAN_VOICE):
             matches = [nbf_story(raw, meta, fixtures)]
         elif ESPN_PREVIEW.fullmatch(meta["url"]):
-            matches = [espn_wire_preview(raw, meta, fixtures)]
+            article = espn_wire_preview(raw, meta, fixtures, before)
+            if article and article[1]["publisher"] == "ESPN":
+                kind = "independent"
+            matches = [article]
         elif CBS_PREVIEW.fullmatch(meta["url"]):
             matches = [cbs_preview(raw, meta, fixtures)]
         elif STATS_GAME.fullmatch(meta["url"]):
