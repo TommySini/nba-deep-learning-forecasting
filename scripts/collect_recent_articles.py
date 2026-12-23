@@ -150,6 +150,10 @@ def story_text(blocks):
 
 
 def weekly_url(team, url):
+    if team == "CHA":
+        return bool(re.fullmatch(r"https://www\.nba\.com/hornets/(?:news/)?(?:preview-)?"
+                                 r"(?:keys?-(?:beat\w*|win|taking|three)-[\w-]+(?:/\d\d/\d\d)?"
+                                 r"|youngsters-key-weekend-set)", url))
     if team == "WAS":
         return bool(re.fullmatch(r"https://www\.nba\.com/wizards/(?:(?:wizards-)?road-trip-report-[\d/-]+"
                                  r"|wizards-embark-pivotal-12-day-road-trip)", url))
@@ -199,6 +203,100 @@ def weekly_sections(team, item):
         elif team == "MIN" and (section.count("Why you should") != 1 or "Opposing player" not in section):
             continue
         yield [start + 1, end], section
+
+
+def charlotte_sections(lines, keys, scouting, games, published, title, index, before):
+    """The Bobcats and Hornets printed player matchups, then a second list of scouting reports."""
+    fixtures = [g for g in games if stamp(g["scheduled_start_utc"]) >= published]
+    if (not keys or not scouting or keys[-1] >= scouting[0]
+            or not re.match(r"Scouting the (?:Bobcats|Hornets)\b", lines[scouting[0]], re.I)):
+        return
+    # Some editions introduce both opponents with one player comparison.
+    shared = len(keys) == 1 and re.match(r"Key Matchup(?:s\b|:)", lines[keys[0]], re.I)
+    count = len(scouting) - 1 if shared else len(keys)
+    if not 1 <= count <= min(4, len(fixtures)):
+        return
+    opening = " ".join(lines[:keys[0]])
+    if not re.search(r"\bBy .+?(?:bobcats|hornets)\.com\b", opening, re.I):
+        return
+    day = published.astimezone(ET).date()
+    if (stamp_day := re.search(r"\d\d/\d\d/\d\d$", title)) and stamp_day[0] != day.strftime("%m/%d/%y"):
+        return
+    dated = re.search(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", opening.replace(" ,", ","))
+    if dated:
+        byline_days = (day, day - timedelta(days=1))
+        if dated[0] not in {f"{d:%B} {d.day}, {d.year}" for d in byline_days}:
+            return
+    end = next((i for i in range(scouting[-1] + 1, len(lines)) if lines[i].lower().startswith("tune in")), len(lines))
+    selected = []
+    for n, game in enumerate(fixtures[:count]):
+        side = "away" if game["home_abbr"] == "CHA" else "home"
+        opponent = game[side + "_abbr"]
+        names = [game[side + "_team"].split()[-1], *NICKNAMES.get(opponent, [])]
+        if opponent == "NOP" and game["season"] == 2012:
+            names = ["Hornets"]
+        name = "(?:" + "|".join(map(re.escape, names)) + ")"
+        named = re.search(rf"\b{name}\b", title, re.I)
+        if shared:
+            if not named:
+                continue
+            start = stop = 0
+        else:
+            start = keys[n]
+            # 'vs' appears on both home and road games. 'at' is specific to a road game.
+            header = re.match(rf"(?i:Key Matchup (vs\.?|at) (?:the )?(?:Trail )?{name})(?=\b|[A-Z][a-z])", lines[start])
+            if not header or header[1].lower() == "at" and side != "home":
+                continue
+            stop = keys[n + 1] if n + 1 < len(keys) else scouting[0]
+        if n + 1 < len(scouting):
+            first = scouting[n + 1]
+            last = scouting[n + 2] if n + 2 < len(scouting) else end
+            if not re.match(rf"Scouting the (?:Trail )?{name}\b", lines[first], re.I):
+                continue
+            # A published record must not include an intervening game's outcome.
+            # An older record can be stale. Use only the player matchup in that case.
+            record = re.match(r"Scouting the [\w ]+ \((\d+)-(\d+)", lines[first], re.I)
+            if record:
+                upcoming = next((g for g in index.get((opponent, published.date()), ())
+                                 if stamp(g["scheduled_start_utc"]) >= published), None)
+                if not upcoming:
+                    continue
+                prior = before[upcoming["game_id"], "home" if upcoming["home_abbr"] == opponent else "away"]
+                printed = tuple(map(int, record.groups()))
+                if any(a > b for a, b in zip(printed, prior)):
+                    return
+            report = " ".join(lines[first:last])
+            if ((not record or printed == prior) and len(report.split()) >= 100
+                    and len(SCOUTING.findall(report)) >= 2):
+                start, stop = first, last
+        elif not named:
+            continue
+        if start < stop:
+            # Migrated headings sometimes run straight into the first player's name.
+            passage = "\n".join(lines[start:stop])
+            passage = re.sub(r"^(KEY MATCHUP (?:vs\.?|at) [A-Z ]{3,})(?=[A-Z][a-z])", r"\1 ", passage)
+            passage = re.sub(r"^(Scouting the [\w ]+ \(\d+-\d+\))(?=[A-Z])", r"\1 ", passage)
+            selected.append((game["game_id"], [start + 1, stop], passage))
+    yield from selected
+
+
+def weekly_clock_text(column, team, index, published):
+    """Distinguish an explicitly dated previous result from an identical intervening score."""
+    text = "\n".join(column)
+    for game in index.get((team, published.date() - timedelta(days=7)), ()):
+        tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+        if "home_score" not in game or tip.date() >= published.astimezone(ET).date():
+            continue
+        winner, loser = sorted(("home", "away"), key=lambda s: game[s + "_score"], reverse=True)
+        score = f"{game[winner + '_score']}-{game[loser + '_score']}"
+        city = game["home_team"].rsplit(" ", 1)[0]
+        result = (rf"(?m)^The {re.escape(nickname(game[loser + '_team']))}\b[^.\n]{{0,80}}"
+                  rf"\b{re.escape(nickname(game[winner + '_team']))}\b[^.\n]{{0,80}}\bfell, ({score}), "
+                  rf"on {tip:%A}, {tip:%b}\. {tip.day} in {re.escape(city)}\b")
+        if match := re.search(result, text):
+            # This local copy is only used to screen metadata. Preserve the original article.
+            text = text[:match.start(1)] + text[match.end(1):]
+    return text
 
 
 def printed_clock(tip):
@@ -1098,7 +1196,10 @@ def premature_result(game, fixtures, before, text, revision, cutoff):
                 right = text[match.end():match.end() + 100]
                 if re.search(r"\b(?:would|could|can|if)\b[^.!?]{0,85}$", left, re.I):
                     continue
-                if left.endswith(("(", "are ", "is ", "at ")) and mentions_opponent(game, opponent, left[-32:]):
+                # A scouting heading attributes its record only to the named team.
+                heading = re.search(r"(?i)(?:^|\n)Scouting the [\w ]+ \($", left)
+                subject = heading[0] if heading else left[-32:]
+                if left.endswith(("(", "are ", "is ", "at ")) and mentions_opponent(game, opponent, subject):
                     return True
                 if paired == record or re.search(r"\bopen the week with an? $", left, re.I):
                     continue
@@ -1160,20 +1261,30 @@ def article_edition(team, url, raw, archive, retrieved, api_url):
 def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved, archive=None, api_url=None,
                     reviewed_lines=None):
     """A weekly column can give several games separate previews in the same edition."""
-    if not weekly_url(team, url):
+    weekly = weekly_url(team, url)
+    if weekly:
+        edition = article_edition(team, url, raw, archive, retrieved, api_url)
+        if not edition:
+            return
+        item, published, modified, captured, _ = edition
+        if team == "CHA":
+            # The same series includes single-game stories.
+            text = story_text(story_blocks(item))
+            column = [" ".join(html.unescape(s).split()) for s in text.splitlines() if s.strip()]
+            keys = [i for i, s in enumerate(column) if re.match(r"Key Matchups?\b", s, re.I)]
+            scouting = [i for i, s in enumerate(column) if re.match(r"Scouting the\b", s, re.I)]
+    if not weekly or team == "CHA" and len(keys) <= 1 and len(scouting) <= 2:
         row = article_record(team, url, raw, index, before, cutoff_minutes,
                              archive=archive, retrieved=retrieved, api_url=api_url, reviewed_lines=reviewed_lines)
         if row:
             yield row
-        return
+        if row or not weekly:
+            return
     if api_url or reviewed_lines is not None:
         return
-    edition = article_edition(team, url, raw, archive, retrieved, api_url)
-    if not edition:
-        return
-    item, published, modified, captured, _ = edition
     title = html.unescape(item["title"]).strip()
-    series = {"ORL": r"Magic Weekly Preview \(Week \d+\)", "MIN": r"(?:The )?Week Ahead \| .+",
+    series = {"CHA": r"(?:Preview: )?(?:Keys to .+|Youngsters Key to Weekend Set)",
+              "ORL": r"Magic Weekly Preview \(Week \d+\)", "MIN": r"(?:The )?Week Ahead \| .+",
               "WAS": r"Wizards (?:Road Trip Report: \d+/\d+ - \d+/\d+|embark on pivotal \d+-day road trip)",
               "BKN": r"(?:Preview: )?Brooklyn Nets .*(?:Road Trip|Homestand|Bring It Back Home|-Game Swing).*"}
     if not re.fullmatch(series[team], title) or item["type"] != "article":
@@ -1192,12 +1303,17 @@ def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved,
 
     games = trip_games(team)
     by_game = defaultdict(list)
-    for lines, section in weekly_sections(team, item):
-        matches = [(g["game_id"], text) for g in games
-                   if (text := weekly_matchup(team, g, section, title=title, url=url))]
-        if len(matches) == 1:
-            gid, text = matches[0]
+    if team == "CHA":
+        inspected = weekly_clock_text(column, team, index, published)
+        for gid, lines, text in charlotte_sections(column, keys, scouting, games, published, title, index, before):
             by_game[gid].append((lines, text))
+    else:
+        for lines, section in weekly_sections(team, item):
+            matches = [(g["game_id"], text) for g in games
+                       if (text := weekly_matchup(team, g, section, title=title, url=url))]
+            if len(matches) == 1:
+                gid, text = matches[0]
+                by_game[gid].append((lines, text))
     selected = []
     for game in games:
         cutoff = stamp(game["scheduled_start_utc"]) - timedelta(minutes=cutoff_minutes)
@@ -1209,7 +1325,7 @@ def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved,
         observed = (captured or stamp(retrieved)) <= cutoff
         lines, body = matches[0]
         if not observed and premature_result(
-                game, nearby_games(index, game, modified), before, body, modified, cutoff):
+                game, nearby_games(index, game, modified), before, inspected if team == "CHA" else body, modified, cutoff):
             # The time applies to the whole edition, including its other sections.
             return
         if team == "WAS" and "SERIES HISTORY" in body:
@@ -1228,11 +1344,14 @@ def article_records(team, url, raw, index, before, cutoff_minutes, *, retrieved,
             # The shorter trip capsules also cover personnel and recent form.
             signals += len(set(re.findall(r"\b(?:guards?|forwards?|injury|sidelined|surgery|bench|rookies?|"
                                           r"overtime|offseason|\d{1,3}-\d{1,3})\b", body.lower())))
+        scouting_report = team == "CHA" and body.lower().startswith("scouting the ")
         if (not (words >= 100 and signals >= 2 or team == "BKN" and words >= 80 and signals >= 3)
-                or RESULT.search(body) or not pregame_text(game, team, body, before, observed)):
+                or RESULT.search(body) or not pregame_text(game, team, body, before, observed,
+                                                           reviewed_section=scouting_report)):
             continue
+        kind = "scouting_section" if scouting_report else "matchup_preview"
         row = dict(game_id=game["game_id"], game_date_et=game["game_date_et"], publisher=team,
-                   title=title, url=url, kind="matchup_preview", byline=(item.get("author") or {}).get("name"),
+                   title=title, url=url, kind=kind, byline=(item.get("author") or {}).get("name"),
                    published_utc=iso(published), modified_utc=iso(modified), cutoff_utc=iso(cutoff),
                    sha256=digest, path=f"articles/{digest}.html.gz", text=body, lines=lines)
         if archive:

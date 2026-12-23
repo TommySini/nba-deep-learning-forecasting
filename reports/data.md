@@ -23,18 +23,18 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 | Sources included | 2012–13 to 2025–26 (16,901 games) | 2026–27 through Dec 22 (438 games) |
 |---|---:|---:|
 | Full team PDFs | 3,118 / 328 | 219 / 143 |
-| Add team game notes and labeled notes sections | 5,911 / 941 | 281 / 153 |
-| Add team scouting reports and scouting sections | 7,387 / 1,341 | 281 / 153 |
-| Add reviewed reprints and excerpts | 7,470 / 1,427 | 281 / 153 |
-| Add team-site previews and pregame features | 11,600 / 3,548 | 310 / 169 |
+| Add team game notes and labeled notes sections | 5,919 / 941 | 281 / 153 |
+| Add team scouting reports and scouting sections | 7,542 / 1,362 | 281 / 153 |
+| Add reviewed reprints and excerpts | 7,625 / 1,448 | 281 / 153 |
+| Add team-site previews and pregame features | 11,717 / 3,587 | 310 / 169 |
 
-League and wire previews cover 14,253 historical games and 431 current games through Dec 22. Counting each game once across team, league and wire sources gives 16,258 historical games and all 438 current games. Independent previews cover 402 more historical games, bringing editorial coverage to 16,660. Separately labeled statistical comparisons add 6 games for a total of 16,666. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 14,298 historical games and 431 current games through Dec 22. Counting each game once across team, league and wire sources gives 16,283 historical games and all 438 current games. Independent previews cover 393 more historical games, bringing editorial coverage to 16,676. Separately labeled statistical comparisons add 5 games for a total of 16,681. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 The cutoff audit excluded 614 previously selected FOX editions whose page metadata showed a later update. For 611 of them, the update fell on March 4 or 5, 2020. The counts above include independently verified earlier copies where available. Denver’s 2015–16 league and wire reprints count only as shared coverage.
 
-An optional `commercial_excerpt` category supplies basketball passages for 57 additional games, bringing coverage across all sources to 16,723. These excerpts come from betting publications. They are excluded from the editorial counts and should be filtered out for market-independent analysis.
+An optional `commercial_excerpt` category supplies basketball passages for 52 additional games, bringing coverage across all sources to 16,733. These excerpts come from betting publications. They are excluded from the editorial counts and should be filtered out for market-independent analysis.
 
-Excluding these excerpts, the historical total includes 16,586 of the 16,821 games on the published schedule and all 80 additional April games in 2024–26. All 80 additional games have an editorial source. The NBA and ESPN schedules agree on both teams and tip times for all 80. Twenty of those games have a full team packet, including four with both teams’ packets. All 80 have a separate league injury report. The `schedule_scope` field distinguishes `release`, `season_end` and `current` games.
+Excluding these excerpts, the historical total includes 16,601 of the 16,821 games on the published schedule and all 80 additional April games in 2024–26. All 80 additional games have an editorial source. The NBA and ESPN schedules agree on both teams and tip times for all 80. Twenty of those games have a full team packet, including four with both teams’ packets. All 80 have a separate league injury report. The `schedule_scope` field distinguishes `release`, `season_end` and `current` games.
 
 The working calendar uses earlier NBA scheduled starts for 32 historical games and one current game. Four February 2020 fixtures move back from the following morning to the correct Eastern date. This recovers four injury reports. Thirteen games require earlier injury editions. The published calendar and model results are unchanged.
 

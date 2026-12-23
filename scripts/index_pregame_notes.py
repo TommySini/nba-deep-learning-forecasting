@@ -276,11 +276,12 @@ def articles(*, syndicated=False):
 def check_shared(first, second):
     """A shared packet or weekly calendar must have disjoint selections."""
     weekly = first["publisher"] == second["publisher"] and all(
-        row["kind"] == "matchup_preview" and row.get("source_lines") and (
+        (row["kind"] == "matchup_preview" or row["publisher"] == "CHA" and row["kind"] == "scouting_section")
+        and row.get("source_lines") and (
             row["publisher"] == "ATL" and row["raw_path"].endswith(".pdf")
             or weekly_url(row["publisher"], row["url"]))
         for row in (first, second))
-    if first["kind"] != second["kind"] or first["game_id"] != second["game_id"] and not weekly:
+    if not weekly and (first["kind"] != second["kind"] or first["game_id"] != second["game_id"]):
         raise ValueError("One source linked to different games or formats")
     if first["publisher"] == second["publisher"] and not weekly:
         return

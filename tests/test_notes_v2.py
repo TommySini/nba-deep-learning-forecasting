@@ -1951,6 +1951,66 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual(select(first + later, modified="2012-11-05T00:00Z"), [])
         self.assertEqual(select(first + later, permalink=url + "-other"), [])
 
+    def test_charlotte_columns_match_both_lists_in_fixture_order(self):
+        games = [dict(game("one", "2013-01-03T23:00Z", "NYK", "BOS", 2012),
+                      home_abbr="CHA", home_team="Charlotte Bobcats"),
+                 dict(game("two", "2013-01-05T23:00Z", "CLE", "NYK", 2012),
+                      away_abbr="CHA", away_team="Charlotte Bobcats")]
+        url = "https://www.nba.com/hornets/news/preview-keys-beat-celtics-cavs"
+        item = dict(title="Preview: Keys to Beat Celtics, Cavs", status="publish", type="article", permalink=url,
+                    date="2013-01-03T16:00Z", modified="2013-01-03T16:00Z")
+        analysis = "The defense will need to limit second chance points. " * 12
+        column = ["By Team Writer, bobcats.com", "January 3, 2013",
+                  "KEY MATCHUP vs. CELTICS", "Boston guards " + analysis,
+                  "KEY MATCHUP at CAVS", "Cleveland forwards " + analysis,
+                  "SCOUTING THE BOBCATS", "Shared team news",
+                  "SCOUTING THE CELTICS (0-0)", "Boston rotation " + analysis,
+                  "SCOUTING THE CAVALIERS (0-0)", "Cleveland injuries " + analysis,
+                  "TUNE IN", "Broadcast times"]
+
+        def select(lines, **changes):
+            blocks = [dict(type="paragraph", text=s) for s in lines]
+            with patch.object(articles, "article_state", return_value=dict(item, contentExpanded=blocks, **changes)):
+                return list(articles.article_records("CHA", url, b"html", articles.game_index(games),
+                                                     notes.records_before(games), 60, retrieved="2026-01-01T00:00Z"))
+
+        first, second = select(column)
+        self.assertEqual([(r["game_id"], r["kind"], r["lines"]) for r in (first, second)],
+                         [("one", "scouting_section", [9, 10]), ("two", "scouting_section", [11, 12])])
+        self.assertEqual(first["text"], "\n".join(column[8:10]).strip())
+        self.assertEqual(second["text"], "\n".join(column[10:12]).strip())
+        short = select(column[:11] + ["Brief notice"] + column[12:])[1]
+        self.assertEqual((short["kind"], short["lines"]), ("matchup_preview", [5, 6]))
+        pregame.check_shared(*(dict(r, source_lines=r["lines"]) for r in (first, short)))
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            pregame.check_shared(dict(first, source_lines=first["lines"]), dict(short, source_lines=[6, 9]))
+        for i, value in [(4, "KEY MATCHUP vs. KNICKS"), (10, "SCOUTING THE SIXERS")]:
+            self.assertEqual([r["game_id"] for r in select(column[:i] + [value] + column[i + 1:])], ["one"])
+        self.assertEqual(select(column[:10] + ["SCOUTING THE CAVS (1-0)"] + column[11:]), [])
+        self.assertEqual(select(column[:1] + ["January 4, 2013"] + column[2:]), [])
+        self.assertEqual(select(column, modified="2013-01-06T00:00Z"), [])
+        shared = column[:2] + ["Key Matchups: the guards on both visiting teams"] + column[6:]
+        for headline in ("Keys to Beat the Celtics and Cavaliers - 01/03/13",
+                         "Keys to Beat the Celtics and Cavs"):
+            self.assertEqual([r["game_id"] for r in select(shared, title=headline)], ["one", "two"])
+        self.assertEqual(select(shared, title="Keys to Beat the Celtics and Cavs - 01/02/13"), [])
+        self.assertEqual([r["game_id"] for r in select(shared, title="Keys to Beat the Celtics")], ["one"])
+
+    def test_weekly_clock_check_verifies_repeated_score_against_earlier_game(self):
+        previous = dict(game("prior", "2015-03-13T23:00Z", "NYK", "BOS", 2014, 101, 91),
+                        home_abbr="CHA", home_team="Charlotte Hornets")
+        index = articles.game_index([previous])
+        published = articles.stamp("2015-03-19T18:00Z")
+        sentence = "The Celtics faced the Hornets and fell, 101-91, on Friday, Mar. 13 in Charlotte."
+        column = [sentence, "Another game ended 101-91."]
+        checked = articles.weekly_clock_text(column, "CHA", index, published)
+        self.assertEqual(checked.count("101-91"), 1)
+        self.assertIn("101-91", column[0])
+        for key, wrong in (("Celtics", "Knicks"), ("Celtics", "Hornets"), ("Friday", "Saturday"),
+                           ("Mar. 13", "Mar. 12"), ("Charlotte", "New York"), ("101-91", "99-91")):
+            altered = sentence.replace(key, wrong)
+            self.assertEqual(articles.weekly_clock_text([altered], "CHA", index, published), altered)
+
     def test_wolves_weekly_preview_uses_central_time_and_omits_broadcast_lines(self):
         fixture = dict(game("one", "2017-02-07T01:00Z", "NYK", "BOS", 2016, date="2017-02-06"),
                        home_abbr="MIN", home_team="Minnesota Timberwolves")
