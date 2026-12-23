@@ -191,6 +191,14 @@ class AvailabilityTest(unittest.TestCase):
         self.assertIn('<option value="network_delta">Lineup network · no prices</option>', html)
         self.assertNotIn("0.12345", html)
         self.assertNotIn("Compute budget", html)
+        self.assertNotIn('id="panel-search"', html)
+        other = dict(panel, title="Claude & Qwen")
+        html = render_study({"highlights": {}, "notes": [], "panels": [panel, other],
+                             "summary": "", "method": ""})
+        self.assertEqual(html.count('id="panel-search"'), 1)
+        self.assertIn('for="panel-search" aria-live="polite"', html)
+        self.assertIn("Claude &amp; Qwen", html)
+        self.assertNotIn("0.12345", html)
 
     def test_preview_comparison_uses_token_totals_and_matched_reference(self):
         coverage = {"total": 5, "shared": 4, "clipped_selections": 3,

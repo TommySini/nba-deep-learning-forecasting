@@ -194,7 +194,10 @@ h2 {{ font-size: 21px; margin: 44px 0 6px; }}
 .pilot summary span {{ font-size: 13px; margin-left: 14px; font-weight: 400; color: var(--sp-muted); }}
 .pilot .lede {{ margin: 8px 0 16px; }}
 .pilot label {{ font-size: 14px; display: block; margin-bottom: 10px; }}
-.pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
+.study-search {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 18px 0; }}
+.study-search input {{ flex: 1; min-width: min(215px, 100%); box-sizing: border-box; }}
+.study-search output {{ color: var(--sp-muted); font-variant-numeric: tabular-nums; }}
+.study-search input, .pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
   border: 1px solid var(--sp-border); border-radius: var(--sp-radius); max-width: 100%; }}
 .pilot tbody tr:hover {{ background: var(--sp-surface); }}
 .pilot td:nth-child(5) {{ background: var(--sp-surface); font-weight: 600; }}
@@ -238,6 +241,25 @@ ul {{ padding-left: 20px; }}
 """
 
 TABLE_CONTROLS = """
+  const search = document.querySelector("#panel-search");
+  if (search) {{
+    const count = document.querySelector("#panel-count");
+    const panels = [...document.querySelectorAll("details.pilot")].map(panel => {{
+      const labels = panel.querySelectorAll("summary, p, td:first-child");
+      return [panel, [...labels].map(el => el.textContent).join(" ").toLowerCase()];
+    }});
+    const filter = () => {{
+      const terms = search.value.toLowerCase().trim().split(/\\s+/);
+      let n = 0;
+      for (const [panel, text] of panels) {{
+        panel.hidden = !terms.every(term => text.includes(term));
+        if (!panel.hidden) n++;
+      }}
+      count.textContent = n ? n + " of " + panels.length : "No matches";
+    }};
+    search.addEventListener("input", filter);
+    filter();
+  }}
   for (const select of document.querySelectorAll(".pilot select")) {{
     const intervals = select.closest(".pilot").querySelectorAll("[data-ref]");
     const compare = () => intervals.forEach(el => {{ el.hidden = el.dataset.ref !== select.value; }});
@@ -392,6 +414,10 @@ def render_study(study):
                     for label, value in study["highlights"].items())
     notes = "".join(f"<li>{escape(note)}</li>" for note in study["notes"])
     panels = "".join(pilot_panel(panel, expanded=i == 0) for i, panel in enumerate(study["panels"]))
+    search = ('<div class="study-search"><label for="panel-search">Filter comparisons</label>'
+              '<input id="panel-search" type="search" placeholder="Model, source or experiment" />'
+              '<output id="panel-count" for="panel-search" aria-live="polite"></output></div>'
+              if len(study["panels"]) > 1 else "")
     return (PAGE_START.format() + '<p class="meta">NBA FORECASTING &nbsp; / &nbsp; LOCAL EXPERIMENTS</p>'
             '<h1>What improves the forecast?</h1>'
             f'<p class="lede">{escape(study["summary"])}</p><div class="tiles">{tiles}</div>'
@@ -400,7 +426,7 @@ def render_study(study):
             '<p class="lede">Lower Brier scores are better. The last column shows the difference on the '
             'paired DEV games and a 95% interval from resampling game dates. Negative values favor the row. '
             'Use the selector in each table to change the comparison.</p>'
-            f'{panels}<h2>How to read these scores</h2><p class="lede">{escape(study["method"])}</p>'
+            f'{search}{panels}<h2>How to read these scores</h2><p class="lede">{escape(study["method"])}</p>'
             '</main><script>' + TABLE_CONTROLS.format() + '</script></body></html>')
 
 
