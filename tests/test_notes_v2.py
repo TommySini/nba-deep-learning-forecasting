@@ -3216,6 +3216,56 @@ class MatchupPreviewTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertIsNone(previews.local_story(*self.local_page(**changes), self.fixtures))
 
+    def test_reviewed_continuation_pages_must_match_the_article_and_edition(self):
+        raw, meta = self.local_page()
+        url = meta["url"] + "2/"
+        raw += json.dumps([url]).encode()
+        continuation = "Defense and rebounding will decide the final possession."
+        second = raw.split(b'<h2 id=')[0] + f'<p id="inline-text-1">{continuation}</p></article>'.encode()
+        original = previews.local_story(raw, meta, self.fixtures)[1]["text"]
+        text = original + "\n" + continuation
+        review = dict(game_id="first", passage=self.lead, text_sha256=previews.digest(text.encode()))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(previews, "RAW", Path(tmp)):
+            (Path(tmp) / "pages").mkdir()
+
+            def parse(content=second, link=url, receipt=review):
+                checksum = previews.digest(content)
+                (Path(tmp) / "pages" / (checksum + ".gz")).write_bytes(gzip.compress(content))
+                page = dict(url=link, resolved_url=link, retrieved_at_utc=self.received.isoformat(), sha256=checksum)
+                saved = dict(meta, sha256=previews.digest(raw), pages=[page], review=receipt)
+                return previews.local_story(raw, saved, self.fixtures)
+
+            self.assertEqual(parse()[1]["text"], text)
+            self.assertIsNone(parse(receipt=None))
+            with self.assertRaisesRegex(ValueError, "page sequence"):
+                parse(link=meta["url"] + "3/")
+            for change in ((b"18:10:00", b"18:11:00"), (b"Reporter", b"Someone"), (b"canonical", b"other")):
+                with self.assertRaisesRegex(ValueError, "article or revision"):
+                    parse(second.replace(*change))
+            with self.assertRaisesRegex(ValueError, "column text changed"):
+                parse(second.replace(b"Defense", b"Turnovers"))
+
+    def test_short_scouting_column_requires_a_matching_game_card(self):
+        text = ("The Celtics will visit the Knicks on Tuesday. " + "Scoring in the paint matters. " * 35
+                + "\nWho : Boston Celtics @ New York Knicks\nWhen : 6:00 PM CST")
+        row = dict(text=text, url="https://bealestreetbears.com/preview/")
+        self.assertTrue(previews.substantial_preview(self.game, row))
+        for old, new in (("6:00", "6:30"), ("Tuesday", "Monday"), ("@ New York Knicks", "@ Indiana Pacers"),
+                         ("Scoring", "Finishing"), ("Who :", "TV :")):
+            self.assertFalse(previews.substantial_preview(self.game, dict(row, text=text.replace(old, new))))
+
+    def test_editorial_score_picks_are_distinct_from_prior_results(self):
+        past = "Last week Toronto won 101-97. They need more rebounds tonight."
+        for ending in (" Golden State 109-Toronto 99.", " In a close one, we call Toronto 98-Miami 95.",
+                       "\nSpurs win a close game, 104-98.",
+                       " I expect the Lakers to win by a score of 96-92.",
+                       " In this matchup I predict the Bulls winning by five points."):
+            self.assertEqual(previews.remove_score_picks(past + ending), past)
+        self.assertEqual(previews.remove_score_picks("They were routed 142-94."), "They were routed 142-94.")
+        self.assertEqual(previews.remove_score_picks(past + " Raptors 114, Kings 98.\nTV: TSN"), past + "\nTV: TSN")
+        meeting = "Previous Meeting: January 26, 2014. Suns 99, Cavaliers 90."
+        self.assertEqual(previews.remove_score_picks(meeting), meeting)
+
     def test_imported_column_must_clear_cutoff_under_the_local_clock_too(self):
         home = dict(self.game, home_abbr="HOU", home_team="Houston Rockets")
         fixtures = {date(2024, 12, 17): [(self.cutoff, home)]}
@@ -3734,6 +3784,31 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertTrue(match(washington, "BOS", title, lead, ""))
         self.assertIsNone(match(washington, "BOS", title, lead.replace("Tuesday", "Wednesday"), ""))
         self.assertIsNone(match(self.game, "BOS", title, self.lead, ""))
+
+    def test_cleveland_lineups_require_both_records_tip_and_ten_players(self):
+        game = dict(self.game, home_team="Cleveland Cavaliers", home_abbr="CLE")
+        url = previews.CLE_SPORTS + "celtics-at-cavaliers-preview/"
+        lineup = [position + ": A player, 11.0 PPG" for position in ("PG", "SG", "SF", "PF", "C")]
+        lines = ["Celtics (7-3) @ Cavaliers (6-4)", "The Celtics will visit Cleveland on Tuesday.",
+                 "Boston Celtics at Cleveland Cavaliers – Arena", "Game Start: 7:00 p.m. TV – FSOhio",
+                 "Projected Starting Lineups", "Cavaliers:", *lineup, "Celtics:", *lineup,
+                 "Players to Watch For:", "The starters will need to protect the ball."]
+        before = {("first", "home"): (6, 4), ("first", "away"): (7, 3)}
+
+        def read(body, footer=False):
+            all_lines = body + ["Injury Report", "Previous opponent"]
+            item = dict(link=url, title={"rendered": "Celtics at Cavaliers Preview"},
+                        content={"rendered": "".join(f"<p>{s}</p>" for s in all_lines)})
+            chosen = all_lines if footer else body
+            review = dict(game_id="first", paragraphs=len(chosen), text_sha256=previews.digest("\n".join(chosen).encode()))
+            with patch.object(previews, "sitemap_revision", return_value=self.cutoff):
+                return previews.reviewed_feed_text(game, item, {"reviews": {url: review}}, before,
+                                                   self.cutoff, previews.CLE_SPORTS)
+
+        self.assertEqual(read(lines), "\n".join(lines))
+        self.assertIsNone(read(lines, footer=True))
+        for old, new in (("7-3", "8-3"), ("7:00", "8:00"), ("PG:", "C:"), ("PPG", "APG"), ("Boston", "Chicago")):
+            self.assertIsNone(read([s.replace(old, new) for s in lines]))
 
     def test_memphis_column_requires_signed_game_day_post_and_central_tip(self):
         fixture = dict(self.game, home_abbr="MEM", home_team="Memphis Grizzlies")
