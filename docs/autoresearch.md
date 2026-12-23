@@ -147,6 +147,29 @@ The directional phrase reader scored 0.24265 on DEV with the original masking, 0
 
 Inspired by [group robustness](https://arxiv.org/abs/1911.08731), train a separate five-unit network to penalize seasons where blending the compact model made the lineup prediction worse. Use 9,519 rolling TRAIN forecasts and average five seeds. On DEV, the mean text weight fell from 28.1% under equal game weighting to 20.2% under the seasonal penalty. The scores were 0.20492 and 0.20477. Using 30% market smoothing on the gate’s TRAIN labels gave 0.20468. Using just the Qwen change from the numeric control gave 0.20437. Keep the lineup benchmark at 0.20411.
 
+### What does the writing teach Qwen?
+
+All 892 eligible games have pregame input packets. The compact reader processed 8,552,097 tokens across them, including instructions. On the 246 eligible DEV games it scored 0.20049 with those packets versus 0.19975 with the usual reading. Matching official injury status to anonymous rotation slots added information in 534 TRAIN and 171 DEV games. Reassigning those slots within each team changed estimated lost playing time by at least ten minutes in 46 DEV games. The model moved toward the less affected team in 23. Adding a directional training loss on 165 TRAIN cases raised this to 26, with a change in forecast Brier below 0.0001. This checks a modeling assumption about prior minutes.
+
+At the first matched checkpoint, Claude Sonnet 4.6 supplied three independent pregame reports for 162 TRAIN and 60 DEV games. Only TRAIN got a postmortem. It picked passages, then a fresh writer received those pregame passages highlighted in their original reports. A blind writer received the same reports without highlights. The final forecast fits use all 13,208 TRAIN outcomes, including games without generated writing. The probability head reads unmarked pregame material before writing. Use the same 60 games to compare the models. They span 50 dates and 25 teams.
+
+| Compact Qwen experiment | All DEV | DEV with three scouts |
+| --- | ---: | ---: |
+| Moneyline | — | 0.18204 |
+| Lineups | 0.20411 | 0.19279 |
+| Attention and MLP adapters reading matched raw material | 0.20999 | 0.19808 |
+| Read the three scouts | 0.21003 | 0.19738 |
+| Also learn to write the blind column | 0.21007 | 0.20520 |
+| Also learn to write the guided column | 0.21001 | 0.20549 |
+| Guided with capped and projected writing gradients | 0.21021 | 0.19944 |
+| Learn how much to blend guided Qwen with lineups | 0.20500 | 0.19412 |
+
+The combiner gave guided Qwen 26.5% average weight on these 60 games. It beat the fixed blend by 0.00120 on the subset and lost to lineups by 0.00133 (simultaneous interval −0.00525 to +0.00791 across 22 contrasts). Five DEV games lack a moneyline.
+
+On 108 later TRAIN games with forecasts from earlier seasons, the teacher had marked 42.6% of Qwen’s top three passages per game, versus 21.3% with shuffled supervision. Position alone gave 47.5%. Combining MPNet, position and language features gave 48.5%. The teacher tended to mark factors that surprised a pregame estimator. Predicting selections is a separate objective from improving a forecast.
+
+In a capped training run, the median ratio of writing to forecast gradient norms on the shared matrices was 59.7 over 110 updates with both labels. The gradients opposed each other 40% of the time. Following [gradient surgery](https://papers.neurips.cc/paper_files/paper/2020/file/3fe78a8acf5fda99de95303940a2420c-Paper.pdf), cap the writing update at the forecast norm and remove the opposing component from the writing update only. The matched DEV difference versus ordinary joint training was −0.00605 (simultaneous interval −0.01328 to +0.00119 over 12 comparisons). The same change increased held-out guided writing loss by 0.0373 nats per token. The evidence favors keeping a separate forecast-only control.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.

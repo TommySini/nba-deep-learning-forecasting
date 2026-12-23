@@ -1334,6 +1334,179 @@
     "method": "All final base fits use the 13,208 games from 2012–13 to 2022–23. DEV covers 2023–24 through January 15, 2025. TRAIN OOF shows predictions from earlier seasons. The shared-preview tables start in 2015–16 with 9,519 games. The second-stage checks start in 2018–19 with 5,829 after allowing three seasons to fit the combinations. A dash means a complete series is unavailable. The second and fourth columns apply the same mask to every model. The market is blank where prices are incomplete. Comparisons use 10,000 date bootstrap samples and remain exploratory after trying many settings. The snapshots contain historical publisher timestamps. Name masking cannot establish a clean language-model cutoff.",
     "panels": [
       {
+        "title": "Compact Qwen · what changes when the writer has a teacher?",
+        "note": "All 13,208 outcomes train the final fit. Three independent pregame reports replace the article on 162 TRAIN and 60 DEV games. The teacher sees the TRAIN box score and selects pregame paragraphs. The final writer either sees those highlights or reads the same reports without them. The probability head sees the unmarked pregame input before it writes. A separate network learns the blend on earlier forecasts. Compare the last column on exactly the same games.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "blind_delta": "Write without hints",
+          "research_delta": "Three Claude scouts",
+          "fixed_delta": "Guided · fixed blend",
+          "packet_delta": "Matched raw sources"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21794006, "DEV": 0.20410687, "DEV with reports": 0.19279128, "blind_delta": {"n": 60, "delta": -0.01014737, "day_ci95": [-0.02814721, 0.00841893]}, "research_delta": {"n": 60, "delta": -0.01504869, "day_ci95": [-0.03400565, 0.00494414]}, "fixed_delta": {"n": 60, "delta": -0.00217739, "day_ci95": [-0.0072397, 0.00314478]}, "packet_delta": {"n": 60, "delta": -0.01335749, "day_ci95": [-0.03214081, 0.00612872]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "blind_delta": {"n": 60, "delta": -0.02090313, "day_ci95": [-0.04127337, -0.00088872]}, "research_delta": {"n": 60, "delta": -0.02580445, "day_ci95": [-0.04764975, -0.00387698]}, "fixed_delta": {"n": 60, "delta": -0.01293314, "day_ci95": [-0.02773407, 0.00065459]}, "packet_delta": {"n": 60, "delta": -0.02411325, "day_ci95": [-0.04495934, -0.00330137]}},
+          "Article and rotations": {"TRAIN": 0.22211392, "TRAIN with reports": 0.22732054, "DEV": 0.20979777, "DEV with reports": 0.19695414, "network_delta": {"n": 60, "delta": 0.00416286, "day_ci95": [-0.01320058, 0.02158239]}, "blind_delta": {"n": 60, "delta": -0.00598451, "day_ci95": [-0.01074413, -0.00080919]}, "research_delta": {"n": 60, "delta": -0.01088583, "day_ci95": [-0.01915907, -0.00142999]}, "fixed_delta": {"n": 60, "delta": 0.00198547, "day_ci95": [-0.01051796, 0.01472322]}, "packet_delta": {"n": 60, "delta": -0.00919463, "day_ci95": [-0.01579778, -0.00221011]}, "market_delta": {"n": 60, "delta": 0.01491862, "day_ci95": [-0.0040526, 0.03445204]}},
+          "Matched raw sources": {"TRAIN": 0.22180451, "TRAIN with reports": 0.22569864, "DEV": 0.21013147, "DEV with reports": 0.20614877, "network_delta": {"n": 60, "delta": 0.01335749, "day_ci95": [-0.00612872, 0.03214081]}, "blind_delta": {"n": 60, "delta": 0.00321012, "day_ci95": [-0.00114635, 0.00772757]}, "research_delta": {"n": 60, "delta": -0.0016912, "day_ci95": [-0.005784, 0.0027008]}, "fixed_delta": {"n": 60, "delta": 0.0111801, "day_ci95": [-0.00324895, 0.02504435]}, "market_delta": {"n": 60, "delta": 0.02411325, "day_ci95": [0.00330137, 0.04495934]}},
+          "Three Claude scouts": {"TRAIN": 0.22183669, "TRAIN with reports": 0.22567548, "DEV": 0.210195, "DEV with reports": 0.20783997, "network_delta": {"n": 60, "delta": 0.01504869, "day_ci95": [-0.00494414, 0.03400565]}, "blind_delta": {"n": 60, "delta": 0.00490132, "day_ci95": [-0.00014081, 0.00917271]}, "fixed_delta": {"n": 60, "delta": 0.0128713, "day_ci95": [-0.00179131, 0.02686866]}, "packet_delta": {"n": 60, "delta": 0.0016912, "day_ci95": [-0.0027008, 0.005784]}, "market_delta": {"n": 60, "delta": 0.02580445, "day_ci95": [0.00387698, 0.04764975]}},
+          "Write without hints": {"TRAIN": 0.22173411, "TRAIN with reports": 0.22517846, "DEV": 0.21210825, "DEV with reports": 0.20293865, "network_delta": {"n": 60, "delta": 0.01014737, "day_ci95": [-0.00841893, 0.02814721]}, "research_delta": {"n": 60, "delta": -0.00490132, "day_ci95": [-0.00917271, 0.00014081]}, "fixed_delta": {"n": 60, "delta": 0.00796998, "day_ci95": [-0.00522897, 0.02101818]}, "packet_delta": {"n": 60, "delta": -0.00321012, "day_ci95": [-0.00772757, 0.00114635]}, "market_delta": {"n": 60, "delta": 0.02090313, "day_ci95": [0.00088872, 0.04127337]}},
+          "Write with teacher guidance": {"TRAIN": 0.22177198, "TRAIN with reports": 0.22515719, "DEV": 0.21224186, "DEV with reports": 0.2045138, "network_delta": {"n": 60, "delta": 0.01172252, "day_ci95": [-0.00722264, 0.03009557]}, "blind_delta": {"n": 60, "delta": 0.00157515, "day_ci95": [-4.47e-06, 0.00295551]}, "research_delta": {"n": 60, "delta": -0.00332617, "day_ci95": [-0.00631711, 0.0001815]}, "fixed_delta": {"n": 60, "delta": 0.00954513, "day_ci95": [-0.00403831, 0.0228806]}, "packet_delta": {"n": 60, "delta": -0.00163497, "day_ci95": [-0.00580394, 0.00224696]}, "market_delta": {"n": 60, "delta": 0.02247828, "day_ci95": [0.00190315, 0.0433212]}},
+          "Blind · learned blend": {"TRAIN": 0.21758956, "TRAIN with reports": 0.21897376, "DEV": 0.20571813, "DEV with reports": 0.19418718, "network_delta": {"n": 60, "delta": 0.0013959, "day_ci95": [-0.00434479, 0.00704224]}, "blind_delta": {"n": 60, "delta": -0.00875147, "day_ci95": [-0.02148487, 0.00411105]}, "research_delta": {"n": 60, "delta": -0.0136528, "day_ci95": [-0.02742539, 0.00088592]}, "fixed_delta": {"n": 60, "delta": -0.00078149, "day_ci95": [-0.0022988, 0.00080512]}, "packet_delta": {"n": 60, "delta": -0.01196159, "day_ci95": [-0.02533431, 0.00203463]}, "market_delta": {"n": 60, "delta": 0.01215165, "day_ci95": [-0.00163454, 0.0269066]}},
+          "Guided · fixed blend": {"TRAIN": 0.21740051, "TRAIN with reports": 0.21794964, "DEV": 0.20528782, "DEV with reports": 0.19496867, "network_delta": {"n": 60, "delta": 0.00217739, "day_ci95": [-0.00314478, 0.0072397]}, "blind_delta": {"n": 60, "delta": -0.00796998, "day_ci95": [-0.02101818, 0.00522897]}, "research_delta": {"n": 60, "delta": -0.0128713, "day_ci95": [-0.02686866, 0.00179131]}, "packet_delta": {"n": 60, "delta": -0.0111801, "day_ci95": [-0.02504435, 0.00324895]}, "market_delta": {"n": 60, "delta": 0.01293314, "day_ci95": [-0.00065459, 0.02773407]}},
+          "Guided · learned blend": {"TRAIN": 0.21761643, "TRAIN with reports": 0.21898865, "DEV": 0.20572013, "DEV with reports": 0.19440093, "network_delta": {"n": 60, "delta": 0.00160965, "day_ci95": [-0.00414892, 0.00719051]}, "blind_delta": {"n": 60, "delta": -0.00853772, "day_ci95": [-0.02125645, 0.00438822]}, "research_delta": {"n": 60, "delta": -0.01343904, "day_ci95": [-0.02708717, 0.00094209]}, "fixed_delta": {"n": 60, "delta": -0.00056774, "day_ci95": [-0.00190051, 0.00071629]}, "packet_delta": {"n": 60, "delta": -0.01174784, "day_ci95": [-0.02523644, 0.00224695]}, "market_delta": {"n": 60, "delta": 0.01236541, "day_ci95": [-0.00155262, 0.02723398]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · how should the model learn from the postmortem?",
+        "note": "162 TRAIN games have paired writing targets and 60 DEV games have the same three scouts. Every fit uses all 13,208 outcome labels. The first four reader variants give the same adapter different ways to weigh paragraphs. The preference rows use 32 token positions per target, including a control with random preference labels. The editor adds MLP adapters, puts more weight on starts and endings, and uses every target token. The emphasis test gives extra weight to words from highlighted paragraphs. The random version moves that emphasis within the same game.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "rank_delta": "Learn from highlighted passages",
+          "control_delta": "Guided · 32 positions",
+          "blind_delta": "Editor · blind",
+          "editor_delta": "Editor · guided",
+          "fixed_delta": "Guided editor · fixed blend"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21794006, "DEV": 0.20410687, "DEV with reports": 0.19279128, "rank_delta": {"n": 60, "delta": -0.0456428, "day_ci95": [-0.07296494, -0.01617651]}, "control_delta": {"n": 60, "delta": -0.01796882, "day_ci95": [-0.03885367, 0.00424954]}, "blind_delta": {"n": 60, "delta": -0.01241159, "day_ci95": [-0.03138319, 0.00699429]}, "editor_delta": {"n": 60, "delta": -0.01269795, "day_ci95": [-0.03170266, 0.00681234]}, "fixed_delta": {"n": 60, "delta": -0.00253084, "day_ci95": [-0.0080136, 0.00335448]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "rank_delta": {"n": 60, "delta": -0.05639856, "day_ci95": [-0.0861676, -0.02510861]}, "control_delta": {"n": 60, "delta": -0.02872458, "day_ci95": [-0.05301878, -0.0042049]}, "blind_delta": {"n": 60, "delta": -0.02316735, "day_ci95": [-0.04479606, -0.00167622]}, "editor_delta": {"n": 60, "delta": -0.0234537, "day_ci95": [-0.04515319, -0.00193164]}, "fixed_delta": {"n": 60, "delta": -0.01328659, "day_ci95": [-0.02813296, 0.00058691]}},
+          "Uniform paragraphs": {"TRAIN": 0.22192802, "TRAIN with reports": 0.22984821, "DEV": 0.21123625, "DEV with reports": 0.23669199, "network_delta": {"n": 60, "delta": 0.04390071, "day_ci95": [0.01171776, 0.07352125]}, "rank_delta": {"n": 60, "delta": -0.00174209, "day_ci95": [-0.01172761, 0.00770176]}, "control_delta": {"n": 60, "delta": 0.02593189, "day_ci95": [0.0105368, 0.03915445]}, "blind_delta": {"n": 60, "delta": 0.03148912, "day_ci95": [0.01051437, 0.04966723]}, "editor_delta": {"n": 60, "delta": 0.03120277, "day_ci95": [0.01034647, 0.04930221]}, "fixed_delta": {"n": 60, "delta": 0.04136988, "day_ci95": [0.0134154, 0.06686715]}, "market_delta": {"n": 60, "delta": 0.05465647, "day_ci95": [0.01961555, 0.08815076]}},
+          "Learn weights from wins": {"TRAIN": 0.22193879, "TRAIN with reports": 0.23037544, "DEV": 0.21123394, "DEV with reports": 0.23704994, "network_delta": {"n": 60, "delta": 0.04425866, "day_ci95": [0.01187832, 0.0742226]}, "rank_delta": {"n": 60, "delta": -0.00138414, "day_ci95": [-0.01138101, 0.0081299]}, "control_delta": {"n": 60, "delta": 0.02628984, "day_ci95": [0.01061897, 0.04000054]}, "blind_delta": {"n": 60, "delta": 0.03184707, "day_ci95": [0.01063541, 0.05037787]}, "editor_delta": {"n": 60, "delta": 0.03156071, "day_ci95": [0.01038625, 0.04999803]}, "fixed_delta": {"n": 60, "delta": 0.04172782, "day_ci95": [0.01363824, 0.06751299]}, "market_delta": {"n": 60, "delta": 0.05501441, "day_ci95": [0.0198357, 0.08865502]}},
+          "Learn from highlighted passages": {"TRAIN": 0.22197406, "TRAIN with reports": 0.22964886, "DEV": 0.21141805, "DEV with reports": 0.23843408, "network_delta": {"n": 60, "delta": 0.0456428, "day_ci95": [0.01617651, 0.07296494]}, "control_delta": {"n": 60, "delta": 0.02767398, "day_ci95": [0.01386897, 0.04062393]}, "blind_delta": {"n": 60, "delta": 0.03323121, "day_ci95": [0.01486744, 0.04985235]}, "editor_delta": {"n": 60, "delta": 0.03294486, "day_ci95": [0.01464921, 0.04953065]}, "fixed_delta": {"n": 60, "delta": 0.04311197, "day_ci95": [0.01801642, 0.06631759]}, "market_delta": {"n": 60, "delta": 0.05639856, "day_ci95": [0.02510861, 0.0861676]}},
+          "Shuffle the highlights": {"TRAIN": 0.22194802, "TRAIN with reports": 0.23059261, "DEV": 0.21116279, "DEV with reports": 0.23605245, "network_delta": {"n": 60, "delta": 0.04326117, "day_ci95": [0.010392, 0.07377836]}, "rank_delta": {"n": 60, "delta": -0.00238163, "day_ci95": [-0.01354606, 0.0083911]}, "control_delta": {"n": 60, "delta": 0.02529235, "day_ci95": [0.00906791, 0.0390474]}, "blind_delta": {"n": 60, "delta": 0.03084958, "day_ci95": [0.00896868, 0.04964901]}, "editor_delta": {"n": 60, "delta": 0.03056322, "day_ci95": [0.00879385, 0.04935689]}, "fixed_delta": {"n": 60, "delta": 0.04073033, "day_ci95": [0.01185192, 0.06708913]}, "market_delta": {"n": 60, "delta": 0.05401693, "day_ci95": [0.01826861, 0.08816652]}},
+          "Guided · 32 positions": {"TRAIN": 0.22200118, "TRAIN with reports": 0.22589639, "DEV": 0.21061909, "DEV with reports": 0.2107601, "network_delta": {"n": 60, "delta": 0.01796882, "day_ci95": [-0.00424954, 0.03885367]}, "rank_delta": {"n": 60, "delta": -0.02767398, "day_ci95": [-0.04062393, -0.01386897]}, "blind_delta": {"n": 60, "delta": 0.00555723, "day_ci95": [-0.00058738, 0.01113451]}, "editor_delta": {"n": 60, "delta": 0.00527087, "day_ci95": [-0.00077859, 0.01072806]}, "fixed_delta": {"n": 60, "delta": 0.01543798, "day_ci95": [-0.00124343, 0.03120216]}, "market_delta": {"n": 60, "delta": 0.02872458, "day_ci95": [0.0042049, 0.05301878]}},
+          "Prefer guided column": {"TRAIN": 0.22221077, "TRAIN with reports": 0.22537615, "DEV": 0.21102955, "DEV with reports": 0.20714495, "network_delta": {"n": 60, "delta": 0.01435367, "day_ci95": [-0.00629121, 0.03397491]}, "rank_delta": {"n": 60, "delta": -0.03128913, "day_ci95": [-0.04599314, -0.01536264]}, "control_delta": {"n": 60, "delta": -0.00361515, "day_ci95": [-0.00637422, -0.00045214]}, "blind_delta": {"n": 60, "delta": 0.00194208, "day_ci95": [-0.00157106, 0.00533295]}, "editor_delta": {"n": 60, "delta": 0.00165572, "day_ci95": [-0.00180463, 0.00499915]}, "fixed_delta": {"n": 60, "delta": 0.01182283, "day_ci95": [-0.00294367, 0.02600297]}, "market_delta": {"n": 60, "delta": 0.02510943, "day_ci95": [0.00259828, 0.0478424]}},
+          "Prefer blind column": {"TRAIN": 0.22215852, "TRAIN with reports": 0.22673545, "DEV": 0.21137314, "DEV with reports": 0.22147338, "network_delta": {"n": 60, "delta": 0.0286821, "day_ci95": [0.00134631, 0.05420642]}, "rank_delta": {"n": 60, "delta": -0.01696071, "day_ci95": [-0.0274944, -0.00649771]}, "control_delta": {"n": 60, "delta": 0.01071327, "day_ci95": [0.0023014, 0.01790351]}, "blind_delta": {"n": 60, "delta": 0.0162705, "day_ci95": [0.00190538, 0.02887573]}, "editor_delta": {"n": 60, "delta": 0.01598415, "day_ci95": [0.00176464, 0.02846704]}, "fixed_delta": {"n": 60, "delta": 0.02615126, "day_ci95": [0.00387673, 0.04709839]}, "market_delta": {"n": 60, "delta": 0.03943785, "day_ci95": [0.00936512, 0.06870641]}},
+          "Random preferences": {"TRAIN": 0.2220341, "TRAIN with reports": 0.22683337, "DEV": 0.21148348, "DEV with reports": 0.21756723, "network_delta": {"n": 60, "delta": 0.02477595, "day_ci95": [-0.00073553, 0.04868415]}, "rank_delta": {"n": 60, "delta": -0.02086685, "day_ci95": [-0.03174637, -0.00977]}, "control_delta": {"n": 60, "delta": 0.00680713, "day_ci95": [0.00105742, 0.01178941]}, "blind_delta": {"n": 60, "delta": 0.01236436, "day_ci95": [0.00058149, 0.02277959]}, "editor_delta": {"n": 60, "delta": 0.012078, "day_ci95": [0.00039076, 0.02241188]}, "fixed_delta": {"n": 60, "delta": 0.02224511, "day_ci95": [0.00195661, 0.04125887]}, "market_delta": {"n": 60, "delta": 0.03553171, "day_ci95": [0.0077073, 0.06329202]}},
+          "Editor · raw material": {"TRAIN": 0.2216001, "TRAIN with reports": 0.22590832, "DEV": 0.20999083, "DEV with reports": 0.19808143, "network_delta": {"n": 60, "delta": 0.00529015, "day_ci95": [-0.01215137, 0.0229828]}, "rank_delta": {"n": 60, "delta": -0.04035266, "day_ci95": [-0.06263884, -0.01512343]}, "control_delta": {"n": 60, "delta": -0.01267867, "day_ci95": [-0.02495017, 0.00123954]}, "blind_delta": {"n": 60, "delta": -0.00712144, "day_ci95": [-0.01423359, 0.00101878]}, "editor_delta": {"n": 60, "delta": -0.0074078, "day_ci95": [-0.01452145, 0.00075769]}, "fixed_delta": {"n": 60, "delta": 0.00275931, "day_ci95": [-0.00964488, 0.01572335]}, "market_delta": {"n": 60, "delta": 0.0160459, "day_ci95": [-0.00267397, 0.0354227]}},
+          "Editor · three scouts": {"TRAIN": 0.22162659, "TRAIN with reports": 0.22602883, "DEV": 0.21003109, "DEV with reports": 0.19738192, "network_delta": {"n": 60, "delta": 0.00459064, "day_ci95": [-0.01289614, 0.02242266]}, "rank_delta": {"n": 60, "delta": -0.04105216, "day_ci95": [-0.06396911, -0.0151504]}, "control_delta": {"n": 60, "delta": -0.01337818, "day_ci95": [-0.02626823, 0.00130409]}, "blind_delta": {"n": 60, "delta": -0.00782095, "day_ci95": [-0.0155823, 0.00107439]}, "editor_delta": {"n": 60, "delta": -0.00810731, "day_ci95": [-0.01590945, 0.00080778]}, "fixed_delta": {"n": 60, "delta": 0.00205981, "day_ci95": [-0.01046267, 0.01525685]}, "market_delta": {"n": 60, "delta": 0.0153464, "day_ci95": [-0.00329075, 0.03462903]}},
+          "Editor · blind": {"TRAIN": 0.22158886, "TRAIN with reports": 0.22656061, "DEV": 0.21007114, "DEV with reports": 0.20520287, "network_delta": {"n": 60, "delta": 0.01241159, "day_ci95": [-0.00699429, 0.03138319]}, "rank_delta": {"n": 60, "delta": -0.03323121, "day_ci95": [-0.04985235, -0.01486744]}, "control_delta": {"n": 60, "delta": -0.00555723, "day_ci95": [-0.01113451, 0.00058738]}, "editor_delta": {"n": 60, "delta": -0.00028636, "day_ci95": [-0.00075645, 0.00014793]}, "fixed_delta": {"n": 60, "delta": 0.00988076, "day_ci95": [-0.00372264, 0.02333758]}, "market_delta": {"n": 60, "delta": 0.02316735, "day_ci95": [0.00167622, 0.04479606]}},
+          "Editor · guided": {"TRAIN": 0.22159921, "TRAIN with reports": 0.22630515, "DEV": 0.21001388, "DEV with reports": 0.20548923, "network_delta": {"n": 60, "delta": 0.01269795, "day_ci95": [-0.00681234, 0.03170266]}, "rank_delta": {"n": 60, "delta": -0.03294486, "day_ci95": [-0.04953065, -0.01464921]}, "control_delta": {"n": 60, "delta": -0.00527087, "day_ci95": [-0.01072806, 0.00077859]}, "blind_delta": {"n": 60, "delta": 0.00028636, "day_ci95": [-0.00014793, 0.00075645]}, "fixed_delta": {"n": 60, "delta": 0.01016711, "day_ci95": [-0.0035388, 0.02371684]}, "market_delta": {"n": 60, "delta": 0.0234537, "day_ci95": [0.00193164, 0.04515319]}},
+          "Emphasize evidence": {"TRAIN": 0.22163026, "TRAIN with reports": 0.22643822, "DEV": 0.21002629, "DEV with reports": 0.20409079, "network_delta": {"n": 60, "delta": 0.01129951, "day_ci95": [-0.0079322, 0.0300172]}, "rank_delta": {"n": 60, "delta": -0.03434329, "day_ci95": [-0.05186255, -0.01487096]}, "control_delta": {"n": 60, "delta": -0.00666931, "day_ci95": [-0.01325988, 0.00064819]}, "blind_delta": {"n": 60, "delta": -0.00111208, "day_ci95": [-0.0022737, 0.0002252]}, "editor_delta": {"n": 60, "delta": -0.00139844, "day_ci95": [-0.00259075, -2.366e-05]}, "fixed_delta": {"n": 60, "delta": 0.00876867, "day_ci95": [-0.00461832, 0.0220354]}, "market_delta": {"n": 60, "delta": 0.02205527, "day_ci95": [0.00096419, 0.04336885]}},
+          "Emphasize random tokens": {"TRAIN": 0.22162562, "TRAIN with reports": 0.22640243, "DEV": 0.21015073, "DEV with reports": 0.20274477, "network_delta": {"n": 60, "delta": 0.00995349, "day_ci95": [-0.00914082, 0.02873798]}, "rank_delta": {"n": 60, "delta": -0.03568932, "day_ci95": [-0.05414112, -0.01498641]}, "control_delta": {"n": 60, "delta": -0.00801533, "day_ci95": [-0.01567781, 0.00064797]}, "blind_delta": {"n": 60, "delta": -0.00245811, "day_ci95": [-0.00485491, 0.00028487]}, "editor_delta": {"n": 60, "delta": -0.00274446, "day_ci95": [-0.0051422, 4.045e-05]}, "fixed_delta": {"n": 60, "delta": 0.00742265, "day_ci95": [-0.0059394, 0.02075788]}, "market_delta": {"n": 60, "delta": 0.02070924, "day_ci95": [-0.00023307, 0.04186686]}},
+          "Write before joint training": {"TRAIN": 0.2216804, "TRAIN with reports": 0.22660866, "DEV": 0.21059485, "DEV with reports": 0.20635877, "network_delta": {"n": 60, "delta": 0.01356749, "day_ci95": [-0.0064429, 0.03301035]}, "rank_delta": {"n": 60, "delta": -0.03207531, "day_ci95": [-0.04835926, -0.01416957]}, "control_delta": {"n": 60, "delta": -0.00440133, "day_ci95": [-0.00960719, 0.00111943]}, "blind_delta": {"n": 60, "delta": 0.0011559, "day_ci95": [0.00016329, 0.00205306]}, "editor_delta": {"n": 60, "delta": 0.00086955, "day_ci95": [-0.00017972, 0.00182522]}, "fixed_delta": {"n": 60, "delta": 0.01103666, "day_ci95": [-0.00317818, 0.02499154]}, "market_delta": {"n": 60, "delta": 0.02432325, "day_ci95": [0.00237988, 0.0463653]}},
+          "Guided editor · fixed blend": {"TRAIN": 0.21738991, "TRAIN with reports": 0.2181325, "DEV": 0.20490005, "DEV with reports": 0.19532212, "network_delta": {"n": 60, "delta": 0.00253084, "day_ci95": [-0.00335448, 0.0080136]}, "rank_delta": {"n": 60, "delta": -0.04311197, "day_ci95": [-0.06631759, -0.01801642]}, "control_delta": {"n": 60, "delta": -0.01543798, "day_ci95": [-0.03120216, 0.00124343]}, "blind_delta": {"n": 60, "delta": -0.00988076, "day_ci95": [-0.02333758, 0.00372264]}, "editor_delta": {"n": 60, "delta": -0.01016711, "day_ci95": [-0.02371684, 0.0035388]}, "market_delta": {"n": 60, "delta": 0.01328659, "day_ci95": [-0.00058691, 0.02813296]}},
+          "Guided editor · learned blend": {"TRAIN": 0.21743393, "TRAIN with reports": 0.2193277, "DEV": 0.20500147, "DEV with reports": 0.1941208, "network_delta": {"n": 60, "delta": 0.00132952, "day_ci95": [-0.00340918, 0.0057927]}, "rank_delta": {"n": 60, "delta": -0.04431328, "day_ci95": [-0.06849788, -0.01839584]}, "control_delta": {"n": 60, "delta": -0.0166393, "day_ci95": [-0.03334144, 0.00107897]}, "blind_delta": {"n": 60, "delta": -0.01108207, "day_ci95": [-0.02567091, 0.00377267]}, "editor_delta": {"n": 60, "delta": -0.01136843, "day_ci95": [-0.02589509, 0.00356675]}, "fixed_delta": {"n": 60, "delta": -0.00120132, "day_ci95": [-0.00250068, 0.00018712]}, "market_delta": {"n": 60, "delta": 0.01208528, "day_ci95": [-0.00173258, 0.0269154]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · do the writing updates compete with the forecast?",
+        "note": "Use the same pregame text and guided targets for each fit. Scale the writing loss down by a fixed factor, or cap the writing update at the size of the forecast update in the shared adapter. With projection, also remove the component that moves against the forecast. The earlier-season rule chooses the option with the lowest error on the preceding season groups with unseen teacher targets.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "standard_delta": "Joint training",
+          "forecast_delta": "Forecast alone"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21794006, "DEV": 0.20410687, "DEV with reports": 0.19279128, "standard_delta": {"n": 60, "delta": -0.01269795, "day_ci95": [-0.03170266, 0.00681234]}, "forecast_delta": {"n": 60, "delta": -0.00459064, "day_ci95": [-0.02242266, 0.01289614]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "standard_delta": {"n": 60, "delta": -0.0234537, "day_ci95": [-0.04515319, -0.00193164]}, "forecast_delta": {"n": 60, "delta": -0.0153464, "day_ci95": [-0.03462903, 0.00329075]}},
+          "Forecast alone": {"TRAIN": 0.22162659, "TRAIN with reports": 0.22602883, "DEV": 0.21003109, "DEV with reports": 0.19738192, "network_delta": {"n": 60, "delta": 0.00459064, "day_ci95": [-0.01289614, 0.02242266]}, "standard_delta": {"n": 60, "delta": -0.00810731, "day_ci95": [-0.01590945, 0.00080778]}, "market_delta": {"n": 60, "delta": 0.0153464, "day_ci95": [-0.00329075, 0.03462903]}},
+          "Joint training": {"TRAIN": 0.22159921, "TRAIN with reports": 0.22630515, "DEV": 0.21001388, "DEV with reports": 0.20548923, "network_delta": {"n": 60, "delta": 0.01269795, "day_ci95": [-0.00681234, 0.03170266]}, "forecast_delta": {"n": 60, "delta": 0.00810731, "day_ci95": [-0.00080778, 0.01590945]}, "market_delta": {"n": 60, "delta": 0.0234537, "day_ci95": [0.00193164, 0.04515319]}},
+          "One tenth": {"TRAIN": 0.22158045, "TRAIN with reports": 0.22621556, "DEV": 0.21010832, "DEV with reports": 0.20419325, "network_delta": {"n": 60, "delta": 0.01140197, "day_ci95": [-0.0070917, 0.02943594]}, "standard_delta": {"n": 60, "delta": -0.00129598, "day_ci95": [-0.00293995, 0.00049701]}, "forecast_delta": {"n": 60, "delta": 0.00681132, "day_ci95": [-0.0007349, 0.01334744]}, "market_delta": {"n": 60, "delta": 0.02215772, "day_ci95": [0.00195026, 0.04274587]}},
+          "One hundredth": {"TRAIN": 0.22165328, "TRAIN with reports": 0.22650521, "DEV": 0.21024224, "DEV with reports": 0.19957272, "network_delta": {"n": 60, "delta": 0.00678144, "day_ci95": [-0.01076944, 0.0244059]}, "standard_delta": {"n": 60, "delta": -0.00591651, "day_ci95": [-0.01164677, 0.00066373]}, "forecast_delta": {"n": 60, "delta": 0.0021908, "day_ci95": [-0.00027396, 0.0043344]}, "market_delta": {"n": 60, "delta": 0.0175372, "day_ci95": [-0.00152581, 0.03718928]}},
+          "Cap writing update": {"TRAIN": 0.2215793, "TRAIN with reports": 0.22642218, "DEV": 0.21017103, "DEV with reports": 0.19969784, "network_delta": {"n": 60, "delta": 0.00690656, "day_ci95": [-0.01061385, 0.02452968]}, "standard_delta": {"n": 60, "delta": -0.00579138, "day_ci95": [-0.01137137, 0.00058584]}, "forecast_delta": {"n": 60, "delta": 0.00231592, "day_ci95": [-0.00027104, 0.00457427]}, "market_delta": {"n": 60, "delta": 0.01766232, "day_ci95": [-0.00133197, 0.03732229]}},
+          "Cap and project": {"TRAIN": 0.22156939, "TRAIN with reports": 0.22632653, "DEV": 0.21021229, "DEV with reports": 0.1994424, "network_delta": {"n": 60, "delta": 0.00665112, "day_ci95": [-0.01083607, 0.02431316]}, "standard_delta": {"n": 60, "delta": -0.00604683, "day_ci95": [-0.01187806, 0.00061304]}, "forecast_delta": {"n": 60, "delta": 0.00206047, "day_ci95": [-0.00024862, 0.00406646]}, "market_delta": {"n": 60, "delta": 0.01740687, "day_ci95": [-0.00152997, 0.03702991]}},
+          "Earlier-season choice": {"TRAIN": 0.22158037, "TRAIN with reports": 0.22643466, "DEV": 0.21003109, "DEV with reports": 0.19738192, "network_delta": {"n": 60, "delta": 0.00459064, "day_ci95": [-0.01289614, 0.02242266]}, "standard_delta": {"n": 60, "delta": -0.00810731, "day_ci95": [-0.01590945, 0.00080778]}, "forecast_delta": {"n": 60, "delta": 0.0, "day_ci95": [0.0, 0.0]}, "market_delta": {"n": 60, "delta": 0.0153464, "day_ci95": [-0.00329075, 0.03462903]}}
+        }
+      },
+      {
+        "title": "Are the scouts more useful than their sources?",
+        "note": "Hold the phrase reader fixed. Use its usual preview, all screened evidence or the three reports on the same 162 TRAIN and 60 DEV games. In the lineup rows, use the same correction trained on past errors. Elsewhere keep the usual reading or lineups. Compare the last column to see the effect on games where the scouts finished.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "raw_delta": "Raw materials",
+          "research_delta": "Three scouts",
+          "raw_lineup_delta": "Lineups + materials"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21794006, "DEV": 0.20410687, "DEV with reports": 0.19279128, "raw_delta": {"n": 60, "delta": -0.04143785, "day_ci95": [-0.07834738, -0.00207984]}, "research_delta": {"n": 60, "delta": -0.03051514, "day_ci95": [-0.06954669, 0.00896031]}, "raw_lineup_delta": {"n": 60, "delta": -0.00036483, "day_ci95": [-0.00185242, 0.0010618]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "raw_delta": {"n": 60, "delta": -0.0521936, "day_ci95": [-0.08545365, -0.01691098]}, "research_delta": {"n": 60, "delta": -0.0412709, "day_ci95": [-0.0766451, -0.00675586]}, "raw_lineup_delta": {"n": 60, "delta": -0.01112059, "day_ci95": [-0.02609884, 0.00311741]}},
+          "Usual preview": {"TRAIN": 0.24457273, "TRAIN with reports": 0.24135497, "DEV": 0.24262829, "DEV with reports": 0.21321348, "network_delta": {"n": 60, "delta": 0.0204222, "day_ci95": [-0.02241588, 0.06141936]}, "raw_delta": {"n": 60, "delta": -0.02101565, "day_ci95": [-0.04293433, 0.00053535]}, "research_delta": {"n": 60, "delta": -0.01009294, "day_ci95": [-0.0348771, 0.01448306]}, "raw_lineup_delta": {"n": 60, "delta": 0.02005737, "day_ci95": [-0.0227011, 0.06097726]}, "market_delta": {"n": 60, "delta": 0.03117795, "day_ci95": [-0.00801584, 0.06937877]}},
+          "Raw materials": {"TRAIN": 0.24478724, "TRAIN with reports": 0.24907341, "DEV": 0.24333115, "DEV with reports": 0.23422913, "network_delta": {"n": 60, "delta": 0.04143785, "day_ci95": [0.00207984, 0.07834738]}, "research_delta": {"n": 60, "delta": 0.01092271, "day_ci95": [-0.01891184, 0.04039505]}, "raw_lineup_delta": {"n": 60, "delta": 0.04107302, "day_ci95": [0.00233082, 0.07773259]}, "market_delta": {"n": 60, "delta": 0.0521936, "day_ci95": [0.01691098, 0.08545365]}},
+          "Both team scouts": {"TRAIN": 0.24460995, "TRAIN with reports": 0.24269401, "DEV": 0.24296751, "DEV with reports": 0.22335605, "network_delta": {"n": 60, "delta": 0.03056477, "day_ci95": [-0.0100978, 0.07073529]}, "raw_delta": {"n": 60, "delta": -0.01087308, "day_ci95": [-0.04501233, 0.02337014]}, "research_delta": {"n": 60, "delta": 4.963e-05, "day_ci95": [-0.01412665, 0.01438665]}, "raw_lineup_delta": {"n": 60, "delta": 0.03019994, "day_ci95": [-0.01058547, 0.07056954]}, "market_delta": {"n": 60, "delta": 0.04132053, "day_ci95": [0.0036567, 0.07882776]}},
+          "Matchup scout": {"TRAIN": 0.2449351, "TRAIN with reports": 0.25439354, "DEV": 0.2430385, "DEV with reports": 0.22547874, "network_delta": {"n": 60, "delta": 0.03268746, "day_ci95": [-0.00734886, 0.07194154]}, "raw_delta": {"n": 60, "delta": -0.00875038, "day_ci95": [-0.03660803, 0.01928497]}, "research_delta": {"n": 60, "delta": 0.00217232, "day_ci95": [-0.01017668, 0.0141227]}, "raw_lineup_delta": {"n": 60, "delta": 0.03232263, "day_ci95": [-0.00766832, 0.07153489]}, "market_delta": {"n": 60, "delta": 0.04344322, "day_ci95": [0.00860909, 0.07830101]}},
+          "Three scouts": {"TRAIN": 0.24474781, "TRAIN with reports": 0.2476544, "DEV": 0.24296585, "DEV with reports": 0.22330642, "network_delta": {"n": 60, "delta": 0.03051514, "day_ci95": [-0.00896031, 0.06954669]}, "raw_delta": {"n": 60, "delta": -0.01092271, "day_ci95": [-0.04039505, 0.01891184]}, "raw_lineup_delta": {"n": 60, "delta": 0.03015031, "day_ci95": [-0.00921806, 0.0693635]}, "market_delta": {"n": 60, "delta": 0.0412709, "day_ci95": [0.00675586, 0.0766451]}},
+          "Lineups + materials": {"TRAIN": 0.21807962, "TRAIN with reports": 0.21774226, "DEV": 0.20411908, "DEV with reports": 0.19315611, "network_delta": {"n": 60, "delta": 0.00036483, "day_ci95": [-0.0010618, 0.00185242]}, "raw_delta": {"n": 60, "delta": -0.04107302, "day_ci95": [-0.07773259, -0.00233082]}, "research_delta": {"n": 60, "delta": -0.03015031, "day_ci95": [-0.0693635, 0.00921806]}, "market_delta": {"n": 60, "delta": 0.01112059, "day_ci95": [-0.00311741, 0.02609884]}},
+          "Lineups + team scouts": {"TRAIN": 0.21807332, "TRAIN with reports": 0.21751564, "DEV": 0.20409083, "DEV with reports": 0.19231157, "network_delta": {"n": 60, "delta": -0.00047971, "day_ci95": [-0.00145093, 0.00051581]}, "raw_delta": {"n": 60, "delta": -0.04191755, "day_ci95": [-0.07908891, -0.0024639]}, "research_delta": {"n": 60, "delta": -0.03099485, "day_ci95": [-0.06973606, 0.0082234]}, "raw_lineup_delta": {"n": 60, "delta": -0.00084454, "day_ci95": [-0.00272742, 0.00107163]}, "market_delta": {"n": 60, "delta": 0.01027605, "day_ci95": [-0.00394648, 0.02511826]}},
+          "Lineups + matchup scout": {"TRAIN": 0.21808966, "TRAIN with reports": 0.21810367, "DEV": 0.20411308, "DEV with reports": 0.19297675, "network_delta": {"n": 60, "delta": 0.00018547, "day_ci95": [-0.00048301, 0.00084592]}, "raw_delta": {"n": 60, "delta": -0.04125237, "day_ci95": [-0.07799896, -0.00200803]}, "research_delta": {"n": 60, "delta": -0.03032967, "day_ci95": [-0.06920468, 0.00888147]}, "raw_lineup_delta": {"n": 60, "delta": -0.00017936, "day_ci95": [-0.00167789, 0.00128456]}, "market_delta": {"n": 60, "delta": 0.01094123, "day_ci95": [-0.00302072, 0.02596319]}},
+          "Lineups + three scouts": {"TRAIN": 0.218081, "TRAIN with reports": 0.21779208, "DEV": 0.20410417, "DEV with reports": 0.19271044, "network_delta": {"n": 60, "delta": -8.084e-05, "day_ci95": [-0.00081029, 0.00065734]}, "raw_delta": {"n": 60, "delta": -0.04151869, "day_ci95": [-0.07846018, -0.00218869]}, "research_delta": {"n": 60, "delta": -0.03059598, "day_ci95": [-0.06935642, 0.00851999]}, "raw_lineup_delta": {"n": 60, "delta": -0.00044567, "day_ci95": [-0.00206906, 0.00118475]}, "market_delta": {"n": 60, "delta": 0.01067492, "day_ci95": [-0.00338015, 0.02558566]}}
+        }
+      },
+      {
+        "title": "Can pregame language predict which passages the teacher would mark?",
+        "note": "The teacher picks passages on TRAIN after seeing the box score. A separate selector predicts those picks from the unmarked pregame reports. The correction to lineups uses only earlier reports and their outcomes. The first season and all games without three reports keep lineups unchanged. The shuffle keeps weights within each game. Only the correction changes across rows.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "uniform_delta": "Uniform",
+          "selector_delta": "Combined selector"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21794006, "DEV": 0.20410687, "DEV with reports": 0.19279128, "uniform_delta": {"n": 60, "delta": -0.00035175, "day_ci95": [-0.00206431, 0.00154695]}, "selector_delta": {"n": 60, "delta": -0.00124174, "day_ci95": [-0.00690513, 0.00487299]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "uniform_delta": {"n": 60, "delta": -0.01110751, "day_ci95": [-0.02588461, 0.00309855]}, "selector_delta": {"n": 60, "delta": -0.01199749, "day_ci95": [-0.02709846, 0.00242044]}},
+          "Uniform": {"TRAIN": 0.21812307, "TRAIN with reports": 0.21930579, "DEV": 0.20411864, "DEV with reports": 0.19314303, "network_delta": {"n": 60, "delta": 0.00035175, "day_ci95": [-0.00154695, 0.00206431]}, "selector_delta": {"n": 60, "delta": -0.00088998, "day_ci95": [-0.00643202, 0.00487501]}, "market_delta": {"n": 60, "delta": 0.01110751, "day_ci95": [-0.00309855, 0.02588461]}},
+          "Position": {"TRAIN": 0.2180969, "TRAIN with reports": 0.21836409, "DEV": 0.20406238, "DEV with reports": 0.19146088, "network_delta": {"n": 60, "delta": -0.0013304, "day_ci95": [-0.00501194, 0.00234681]}, "uniform_delta": {"n": 60, "delta": -0.00168216, "day_ci95": [-0.00463336, 0.00144456]}, "selector_delta": {"n": 60, "delta": -0.00257214, "day_ci95": [-0.00817941, 0.00306072]}, "market_delta": {"n": 60, "delta": 0.00942535, "day_ci95": [-0.00418652, 0.02356606]}},
+          "Language and layout": {"TRAIN": 0.21804976, "TRAIN with reports": 0.21666773, "DEV": 0.20404222, "DEV with reports": 0.19085817, "network_delta": {"n": 60, "delta": -0.00193311, "day_ci95": [-0.00794252, 0.00357699]}, "uniform_delta": {"n": 60, "delta": -0.00228486, "day_ci95": [-0.00769029, 0.00275595]}, "selector_delta": {"n": 60, "delta": -0.00317484, "day_ci95": [-0.007484, 0.00064445]}, "market_delta": {"n": 60, "delta": 0.00882265, "day_ci95": [-0.00492821, 0.02287788]}},
+          "MPNet paragraphs": {"TRAIN": 0.2181182, "TRAIN with reports": 0.21913047, "DEV": 0.20414151, "DEV with reports": 0.19382696, "network_delta": {"n": 60, "delta": 0.00103568, "day_ci95": [-0.00243565, 0.00447793]}, "uniform_delta": {"n": 60, "delta": 0.00068393, "day_ci95": [-0.00304455, 0.00457488]}, "selector_delta": {"n": 60, "delta": -0.00020605, "day_ci95": [-0.00481562, 0.00513358]}, "market_delta": {"n": 60, "delta": 0.01179144, "day_ci95": [-0.00181175, 0.02675815]}},
+          "Combined selector": {"TRAIN": 0.21803651, "TRAIN with reports": 0.21619094, "DEV": 0.2041484, "DEV with reports": 0.19403302, "network_delta": {"n": 60, "delta": 0.00124174, "day_ci95": [-0.00487299, 0.00690513]}, "uniform_delta": {"n": 60, "delta": 0.00088998, "day_ci95": [-0.00487501, 0.00643202]}, "market_delta": {"n": 60, "delta": 0.01199749, "day_ci95": [-0.00242044, 0.02709846]}},
+          "Shuffle weights": {"TRAIN": 0.21814216, "TRAIN with reports": 0.21999249, "DEV": 0.204174, "DEV with reports": 0.19479841, "network_delta": {"n": 60, "delta": 0.00200713, "day_ci95": [-0.00426684, 0.00869062]}, "uniform_delta": {"n": 60, "delta": 0.00165538, "day_ci95": [-0.00458388, 0.00843087]}, "selector_delta": {"n": 60, "delta": 0.0007654, "day_ci95": [-0.00781932, 0.00944822]}, "market_delta": {"n": 60, "delta": 0.01276289, "day_ci95": [-0.0020371, 0.02750279]}},
+          "Top three": {"TRAIN": 0.21813296, "TRAIN with reports": 0.21966158, "DEV": 0.20407622, "DEV with reports": 0.19187486, "network_delta": {"n": 60, "delta": -0.00091642, "day_ci95": [-0.00601437, 0.00404435]}, "uniform_delta": {"n": 60, "delta": -0.00126817, "day_ci95": [-0.00610771, 0.00373535]}, "selector_delta": {"n": 60, "delta": -0.00215815, "day_ci95": [-0.00584204, 0.0016511]}, "market_delta": {"n": 60, "delta": 0.00983934, "day_ci95": [-0.00462003, 0.02534955]}},
+          "Equal weight per role": {"TRAIN": 0.21809099, "TRAIN with reports": 0.21815128, "DEV": 0.20406658, "DEV with reports": 0.19158651, "network_delta": {"n": 60, "delta": -0.00120477, "day_ci95": [-0.00419092, 0.00173131]}, "uniform_delta": {"n": 60, "delta": -0.00155653, "day_ci95": [-0.00419832, 0.00115467]}, "selector_delta": {"n": 60, "delta": -0.00244651, "day_ci95": [-0.00714267, 0.00262057]}, "market_delta": {"n": 60, "delta": 0.00955098, "day_ci95": [-0.00401838, 0.02387693]}},
+          "Three separate effects": {"TRAIN": 0.21811587, "TRAIN with reports": 0.21904671, "DEV": 0.20411379, "DEV with reports": 0.19299812, "network_delta": {"n": 60, "delta": 0.00020684, "day_ci95": [-0.00568662, 0.00614947]}, "uniform_delta": {"n": 60, "delta": -0.00014491, "day_ci95": [-0.00567452, 0.00557362]}, "selector_delta": {"n": 60, "delta": -0.00103489, "day_ci95": [-0.00905024, 0.00748692]}, "market_delta": {"n": 60, "delta": 0.0109626, "day_ci95": [-0.00450482, 0.0265209]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · do explicit injury links help the full reading?",
+        "note": "On 646 TRAIN and 246 DEV games, replace each usual reading with all screened material given to the scouts. Add correct status links on 534 and 171 games respectively, holding the rest fixed. The control rotates status labels among members of the same team. With the same adapter, removing or moving only the links isolates how the model responds to that part of the text. The combination model can see the size of the change when those links are omitted.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · scout inputs", "DEV": "DEV", "DEV with reports": "DEV · scout inputs"},
+        "controls": {
+          "raw_delta": "Whole packet",
+          "true_delta": "Add true links",
+          "fixed_delta": "Fixed blend"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.2197258, "DEV": 0.20410687, "DEV with reports": 0.19073572, "raw_delta": {"n": 246, "delta": -0.00975716, "day_ci95": [-0.01791262, -0.00167252]}, "true_delta": {"n": 246, "delta": -0.00999909, "day_ci95": [-0.01843094, -0.00164049]}, "fixed_delta": {"n": 246, "delta": -0.00181786, "day_ci95": [-0.00406596, 0.00046221]}, "market_delta": {"n": 246, "delta": -0.00057127, "day_ci95": [-0.00813958, 0.00683091]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00057127, "day_ci95": [-0.00683091, 0.00813958]}, "raw_delta": {"n": 246, "delta": -0.00918588, "day_ci95": [-0.01995056, 0.00181635]}, "true_delta": {"n": 246, "delta": -0.00942781, "day_ci95": [-0.02030931, 0.00178044]}, "fixed_delta": {"n": 246, "delta": -0.00124659, "day_ci95": [-0.0089262, 0.00665569]}},
+          "Usual reading": {"TRAIN": 0.22211392, "TRAIN with reports": 0.2237304, "DEV": 0.20979777, "DEV with reports": 0.19974508, "network_delta": {"n": 246, "delta": 0.00900936, "day_ci95": [0.00116156, 0.01704208]}, "raw_delta": {"n": 246, "delta": -0.0007478, "day_ci95": [-0.00283006, 0.00135894]}, "true_delta": {"n": 246, "delta": -0.00098973, "day_ci95": [-0.00331869, 0.0013861]}, "fixed_delta": {"n": 246, "delta": 0.0071915, "day_ci95": [0.00140859, 0.0131486]}, "market_delta": {"n": 246, "delta": 0.00843809, "day_ci95": [-0.00245749, 0.01903384]}},
+          "Whole packet": {"TRAIN": 0.22180528, "TRAIN with reports": 0.2229178, "DEV": 0.20989451, "DEV with reports": 0.20049288, "network_delta": {"n": 246, "delta": 0.00975716, "day_ci95": [0.00167252, 0.01791262]}, "true_delta": {"n": 246, "delta": -0.00024193, "day_ci95": [-0.0008626, 0.0004522]}, "fixed_delta": {"n": 246, "delta": 0.00793929, "day_ci95": [0.00210752, 0.0138745]}, "market_delta": {"n": 246, "delta": 0.00918588, "day_ci95": [-0.00181635, 0.01995056]}},
+          "Add true links": {"TRAIN": 0.22184037, "TRAIN with reports": 0.22308322, "DEV": 0.20990317, "DEV with reports": 0.20073481, "network_delta": {"n": 246, "delta": 0.00999909, "day_ci95": [0.00164049, 0.01843094]}, "raw_delta": {"n": 246, "delta": 0.00024193, "day_ci95": [-0.0004522, 0.0008626]}, "fixed_delta": {"n": 246, "delta": 0.00818122, "day_ci95": [0.00207327, 0.01435665]}, "market_delta": {"n": 246, "delta": 0.00942781, "day_ci95": [-0.00178044, 0.02030931]}},
+          "Train with rotated links": {"TRAIN": 0.22183431, "TRAIN with reports": 0.22304803, "DEV": 0.20989354, "DEV with reports": 0.20075469, "network_delta": {"n": 246, "delta": 0.01001896, "day_ci95": [0.00164514, 0.01847149]}, "raw_delta": {"n": 246, "delta": 0.00026181, "day_ci95": [-0.00045072, 0.00089987]}, "true_delta": {"n": 246, "delta": 1.988e-05, "day_ci95": [-0.00010538, 0.0001437]}, "fixed_delta": {"n": 246, "delta": 0.0082011, "day_ci95": [0.00207824, 0.01437077]}, "market_delta": {"n": 246, "delta": 0.00944769, "day_ci95": [-0.00177745, 0.02030694]}},
+          "Same adapter · drop links": {"TRAIN": 0.22182475, "TRAIN with reports": 0.22294222, "DEV": 0.2098707, "DEV with reports": 0.20049801, "network_delta": {"n": 246, "delta": 0.00976229, "day_ci95": [0.00163898, 0.01795111]}, "raw_delta": {"n": 246, "delta": 5.13e-06, "day_ci95": [-0.00013794, 0.00013727]}, "true_delta": {"n": 246, "delta": -0.0002368, "day_ci95": [-0.00079772, 0.00038555]}, "fixed_delta": {"n": 246, "delta": 0.00794442, "day_ci95": [0.00207083, 0.01390185]}, "market_delta": {"n": 246, "delta": 0.00919101, "day_ci95": [-0.0018359, 0.01995962]}},
+          "Same adapter · rotate links": {"TRAIN": 0.22183748, "TRAIN with reports": 0.22305709, "DEV": 0.20990219, "DEV with reports": 0.20072766, "network_delta": {"n": 246, "delta": 0.00999194, "day_ci95": [0.00162522, 0.01841902]}, "raw_delta": {"n": 246, "delta": 0.00023478, "day_ci95": [-0.00047916, 0.00086909]}, "true_delta": {"n": 246, "delta": -7.15e-06, "day_ci95": [-0.00012675, 0.0001126]}, "fixed_delta": {"n": 246, "delta": 0.00817407, "day_ci95": [0.00204978, 0.01434422]}, "market_delta": {"n": 246, "delta": 0.00942066, "day_ci95": [-0.00181032, 0.02027876]}},
+          "Fixed blend": {"TRAIN": 0.2174171, "TRAIN with reports": 0.2185144, "DEV": 0.20483245, "DEV with reports": 0.19255359, "network_delta": {"n": 246, "delta": 0.00181786, "day_ci95": [-0.00046221, 0.00406596]}, "raw_delta": {"n": 246, "delta": -0.00793929, "day_ci95": [-0.0138745, -0.00210752]}, "true_delta": {"n": 246, "delta": -0.00818122, "day_ci95": [-0.01435665, -0.00207327]}, "market_delta": {"n": 246, "delta": 0.00124659, "day_ci95": [-0.00665569, 0.0089262]}},
+          "Learned blend": {"TRAIN": 0.2176613, "TRAIN with reports": 0.21911046, "DEV": 0.20500627, "DEV with reports": 0.19273257, "network_delta": {"n": 246, "delta": 0.00199685, "day_ci95": [-0.0012131, 0.0051275]}, "raw_delta": {"n": 246, "delta": -0.00776031, "day_ci95": [-0.01316855, -0.0026185]}, "true_delta": {"n": 246, "delta": -0.00800224, "day_ci95": [-0.01359219, -0.00259294]}, "fixed_delta": {"n": 246, "delta": 0.00017898, "day_ci95": [-0.00112364, 0.00142309]}, "market_delta": {"n": 246, "delta": 0.00142557, "day_ci95": [-0.00684021, 0.00931773]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · can the reader learn the direction of an absence?",
+        "note": "Compare the real links with reassigned links for the same teams. Use a training assumption that losing more recent minutes hurts. On 165 TRAIN and 46 DEV games the swap moves the net estimate by at least ten minutes per game. The original model moved in the assumed direction on 23 of 46 DEV cases. Directly teaching the direction gave 26 of 46. This is a behavioral check. Actual Brier scores appear below.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · scout inputs", "DEV": "DEV", "DEV with reports": "DEV · scout inputs"},
+        "controls": {
+          "direction_delta": "No extra lesson"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.2197258, "DEV": 0.20410687, "DEV with reports": 0.19073572, "direction_delta": {"n": 246, "delta": -0.00999909, "day_ci95": [-0.01843094, -0.00164049]}, "market_delta": {"n": 246, "delta": -0.00057127, "day_ci95": [-0.00813958, 0.00683091]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00057127, "day_ci95": [-0.00683091, 0.00813958]}, "direction_delta": {"n": 246, "delta": -0.00942781, "day_ci95": [-0.02030931, 0.00178044]}},
+          "No extra lesson": {"TRAIN": 0.22184037, "TRAIN with reports": 0.22308322, "DEV": 0.20990317, "DEV with reports": 0.20073481, "network_delta": {"n": 246, "delta": 0.00999909, "day_ci95": [0.00164049, 0.01843094]}, "market_delta": {"n": 246, "delta": 0.00942781, "day_ci95": [-0.00178044, 0.02030931]}},
+          "Teach direction": {"TRAIN": 0.22189101, "TRAIN with reports": 0.22329493, "DEV": 0.20993129, "DEV with reports": 0.20070685, "network_delta": {"n": 246, "delta": 0.00997113, "day_ci95": [0.00164759, 0.01834757]}, "direction_delta": {"n": 246, "delta": -2.796e-05, "day_ci95": [-0.0003797, 0.00032992]}, "market_delta": {"n": 246, "delta": 0.00939986, "day_ci95": [-0.00175932, 0.02018558]}},
+          "Teach reverse": {"TRAIN": 0.22179428, "TRAIN with reports": 0.22290204, "DEV": 0.20988478, "DEV with reports": 0.20076187, "network_delta": {"n": 246, "delta": 0.01002615, "day_ci95": [0.00163859, 0.01848989]}, "direction_delta": {"n": 246, "delta": 2.706e-05, "day_ci95": [-0.00034214, 0.00038889]}, "market_delta": {"n": 246, "delta": 0.00945487, "day_ci95": [-0.00176414, 0.02038752]}},
+          "Random direction": {"TRAIN": 0.2218198, "TRAIN with reports": 0.22314373, "DEV": 0.20988542, "DEV with reports": 0.20080296, "network_delta": {"n": 246, "delta": 0.01006724, "day_ci95": [0.00168014, 0.01843912]}, "direction_delta": {"n": 246, "delta": 6.815e-05, "day_ci95": [-0.00026147, 0.00040005]}, "market_delta": {"n": 246, "delta": 0.00949596, "day_ci95": [-0.0016863, 0.02031779]}}
+        }
+      },
+      {
         "title": "Compact Qwen · can the combiner limit losses in difficult seasons?",
         "note": "Fit on forecasts from earlier seasons. The balanced network emphasizes seasons when the proposed blend hurt most against lineups. A small penalty limits variation in the per-game weight. The numeric control replaces the reader with its 14 measurements. The incremental version uses the difference between the reader and the numeric control as its adjustment. Only the smoothing controls use the moneyline, with 30% weight in the training target. No prices enter the model at prediction time.",
         "games": {"TRAIN": 5829, "TRAIN with reports": 5811, "DEV": 1794, "DEV with reports": 1789},
@@ -2327,7 +2500,7 @@
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     },
     "reasoning": {
-      "panels": ["Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
+      "panels": ["Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
       "findings": ["Training the text reader to predict four basketball factors with pregame support improved DEV Brier from 0.24164 to 0.23953. The earlier-season scores were nearly equal. One publisher provided 1,760 DEV articles.", "The small lineup adjustment reached 0.20391 on DEV and 0.20399 on quoted games. A simultaneous date interval across 44 factor comparisons includes zero for the gain against lineups. The moneyline still leads at 0.20142. Keep the lineup forecast as the benchmark.", "On all 1,794 DEV games, the compact Qwen adapter with pregame measurements scored 0.20980. Logistic regression on those measurements alone scored 0.20812. These readings precede the long-form agents."],
       "fit": 13208,
       "dev": 1794,
@@ -2689,6 +2862,1078 @@
               "smooth_balanced": [-2.251035004982432e-05, -0.00043158330791613576, 0.00038656260781648715],
               "balanced_numeric_only": [-0.0010979007088977972, -0.003708846932039638, 0.0015130455142440436],
               "residual_increment": [9.727146924379761e-05, -0.0005700216764101629, 0.0007645646148977581]
+            }
+          }
+        },
+        "link-small": {
+          "early": {
+            "quoted": 641,
+            "intervals": {
+              "raw_article": [-0.0007723600026785363, -0.002340896332982259, 0.0007961763276251862],
+              "linked_raw": [0.0001723217196789323, -0.0006110349546055477, 0.0009556783939634124],
+              "linked_rotated": [3.231896875644625e-05, -0.00015091237074900692, 0.0002155503082618994],
+              "restore_links": [0.00015346725722298267, -0.000648956514474001, 0.0009558910289199664],
+              "correct_links": [2.1881921960470685e-05, -0.0001485179423479883, 0.00019228178626892967],
+              "gate_stats": [-0.0005175489960484193, -0.004240030980665949, 0.0032049329885691104],
+              "gate_fixed": [0.0006692885923742628, -0.001331844635668424, 0.0026704218204169497],
+              "gate_market": [0.002835922741633508, -0.005533716687990506, 0.01120556217125752]
+            },
+            "direction": {
+              "n": 165,
+              "positive": 85,
+              "mean": 3.398196263746782e-05,
+              "mad": 0.001475744807358944,
+              "correlation": -0.02296088936966629
+            }
+          },
+          "dev": {
+            "quoted": 246,
+            "intervals": {
+              "raw_article": [0.000747798245765828, -0.002055311245795474, 0.0035509077373271298],
+              "linked_raw": [0.0002419289212726985, -0.0006359550135036489, 0.0011198128560490459],
+              "linked_rotated": [-1.987767889941806e-05, -0.00018773088602680213, 0.000147975528227966],
+              "restore_links": [0.00023680042765077114, -0.0005540799348741326, 0.0010276807901756749],
+              "correct_links": [7.149541337053655e-06, -0.00015384787295821776, 0.00016814695563232508],
+              "gate_stats": [0.0019968482374811947, -0.0023279953007166033, 0.006321691775678992],
+              "gate_fixed": [0.00017898449967875747, -0.0015584715455819438, 0.0019164405449394587],
+              "gate_market": [0.0014255737296888552, -0.009374089331269455, 0.012225236790647166]
+            },
+            "direction": {
+              "n": 46,
+              "positive": 23,
+              "mean": 0.00011519148297931837,
+              "mad": 0.0009129999772362087,
+              "correlation": 0.16667241537667862
+            }
+          },
+          "status": {
+            "quoted": 171,
+            "intervals": {
+              "raw_article": [0.0013768320689377476, -0.0018072993369876327, 0.0045609634748631275],
+              "linked_raw": [0.00024105491558035953, -0.0010208130603288506, 0.0015029228914895695],
+              "linked_rotated": [-7.372365194042939e-06, -0.0002435814682698323, 0.00022883673788174643],
+              "restore_links": [0.00034066026433970584, -0.0008071817421015764, 0.001488502270780988],
+              "correct_links": [1.0285305081375433e-05, -0.0002204825319902319, 0.00024105314215298277],
+              "gate_stats": [0.0015539357012535541, -0.003706098773764208, 0.006813970176271316],
+              "gate_fixed": [-0.00020203798038907671, -0.0022927555402741397, 0.0018886795794959862],
+              "gate_market": [0.0005006408330038652, -0.011732746132097774, 0.012734027798105505]
+            },
+            "direction": {
+              "n": 46,
+              "positive": 23,
+              "mean": 0.00011519148297931837,
+              "mad": 0.0009129999772362087,
+              "correlation": 0.16667241537667862
+            }
+          }
+        },
+        "lesson-small-linked": {
+          "early": {
+            "n": 165,
+            "scores": {
+              "base": {
+                "n": 165,
+                "right": 85,
+                "wrong": 80,
+                "response": 3.398196263746782e-05,
+                "mad": 0.001475744807358944,
+                "brier": 0.19797056781155362,
+                "flipped": 0.19778886918829747
+              },
+              "align": {
+                "n": 165,
+                "right": 90,
+                "wrong": 75,
+                "response": 7.392845370552756e-05,
+                "mad": 0.0015300823883576827,
+                "brier": 0.19796876671091818,
+                "flipped": 0.19780025980162746
+              },
+              "noise": {
+                "n": 165,
+                "right": 85,
+                "wrong": 80,
+                "response": 3.871764197494045e-05,
+                "mad": 0.0014668216307957968,
+                "brier": 0.19790869874592648,
+                "flipped": 0.1977776291192606
+              },
+              "invert": {
+                "n": 165,
+                "right": 84,
+                "wrong": 81,
+                "response": -1.999464902010831e-07,
+                "mad": 0.0014880603010004217,
+                "brier": 0.19814374520524755,
+                "flipped": 0.1979911207288019
+              }
+            },
+            "bands": {
+              "align_base": [-1.801100635462854e-06, -0.0004347027128796185, 0.00043110051160869276],
+              "align_noise": [6.006796499167513e-05, -0.0005137439931863696, 0.0006338799231697199],
+              "align_invert": [-0.00017497849432939933, -0.0009565569505793503, 0.0006065999619205516],
+              "base_noise": [6.186906562713799e-05, -0.0003541340709514755, 0.0004778722022057515],
+              "align_align_counter": [0.0001685069092907164, -0.00023450573770247957, 0.0005715195562839123],
+              "base_base_counter": [0.0001816986232561657, -0.00020650429017507975, 0.0005699015366874111]
+            }
+          },
+          "active": {
+            "n": 46,
+            "scores": {
+              "base": {
+                "n": 46,
+                "right": 23,
+                "wrong": 23,
+                "response": 0.00011519148297931837,
+                "mad": 0.0009129999772362087,
+                "brier": 0.16735481538920272,
+                "flipped": 0.16742194782349745
+              },
+              "align": {
+                "n": 46,
+                "right": 26,
+                "wrong": 20,
+                "response": 0.00022528304354004237,
+                "mad": 0.0008987711499566617,
+                "brier": 0.1675497614701441,
+                "flipped": 0.16767721899837879
+              },
+              "noise": {
+                "n": 46,
+                "right": 23,
+                "wrong": 23,
+                "response": -4.622664140618366e-05,
+                "mad": 0.0008608235613159511,
+                "brier": 0.16697717593334255,
+                "flipped": 0.16704498858795408
+              },
+              "invert": {
+                "n": 46,
+                "right": 20,
+                "wrong": 26,
+                "response": -3.730440917222396e-05,
+                "mad": 0.0011082741877307062,
+                "brier": 0.16717509268769776,
+                "flipped": 0.16719270838915765
+              }
+            },
+            "bands": {
+              "align_base": [0.00019494608094140715, -0.0005830291281786167, 0.0009729212900614309],
+              "align_noise": [0.0005725855368015632, -0.0003048864162532224, 0.0014500574898563489],
+              "align_invert": [0.0003746687824463693, -0.0011543194874110336, 0.0019036570523037722],
+              "base_noise": [0.00037763945586015603, -0.00034178689596481244, 0.0010970658076851244],
+              "align_align_counter": [-0.00012745752823466002, -0.0004966774303029248, 0.00024176237383360474],
+              "base_base_counter": [-6.71324342947378e-05, -0.0004734199878859734, 0.00033915511929649787]
+            }
+          },
+          "available": {
+            "n": 246,
+            "scores": {
+              "base": {
+                "n": 46,
+                "right": 23,
+                "wrong": 23,
+                "response": 0.00011519148297931837,
+                "mad": 0.0009129999772362087,
+                "brier": 0.20073481151607994,
+                "flipped": 0.2007276619747429
+              },
+              "align": {
+                "n": 46,
+                "right": 26,
+                "wrong": 20,
+                "response": 0.00022528304354004237,
+                "mad": 0.0008987711499566617,
+                "brier": 0.20070685440004804,
+                "flipped": 0.20068510454304164
+              },
+              "noise": {
+                "n": 46,
+                "right": 23,
+                "wrong": 23,
+                "response": -4.622664140618366e-05,
+                "mad": 0.0008608235613159511,
+                "brier": 0.20080296181157645,
+                "flipped": 0.20077982356376187
+              },
+              "invert": {
+                "n": 46,
+                "right": 20,
+                "wrong": 26,
+                "response": -3.730440917222396e-05,
+                "mad": 0.0011082741877307062,
+                "brier": 0.20076187102761328,
+                "flipped": 0.20077862071070718
+              }
+            },
+            "bands": {
+              "align_base": [-2.795711603188315e-05, -0.00048719208924002857, 0.00043127785717626225],
+              "align_noise": [-9.610741152840324e-05, -0.0005366311946451701, 0.00034441637158836354],
+              "align_invert": [-5.5016627565243095e-05, -0.000976597180529513, 0.0008665639253990268],
+              "base_noise": [-6.815029549652009e-05, -0.0005005008370211519, 0.00036420024602811175],
+              "align_align_counter": [2.1749857006382294e-05, -0.0001332885073047637, 0.0001767882213175283],
+              "base_base_counter": [7.149541337053655e-06, -0.00014834295881587962, 0.00016264204148998693]
+            }
+          }
+        },
+        "teaching-small": {
+          "n_train": 162,
+          "n_dev": 60,
+          "held": 108,
+          "loss": {
+            "guided_blind": {
+              "blind": {
+                "mean": 0.0006987816447809099,
+                "ci": [-0.0012256646667663297, 0.0025951740612919967],
+                "games": 108
+              },
+              "guided": {
+                "mean": 0.0034034610492540995,
+                "ci": [0.0018520396138618697, 0.00497885191902487],
+                "games": 108
+              },
+              "relative": {
+                "mean": 0.0027046794044731895,
+                "ci": [0.00041901018789319453, 0.005093762341599247],
+                "games": 108
+              }
+            },
+            "editor_guided_editor_blind": {
+              "blind": {
+                "mean": 0.005188420859764024,
+                "ci": [-8.480726524421588e-05, 0.01042498408379001],
+                "games": 108
+              },
+              "guided": {
+                "mean": 0.004065921478902797,
+                "ci": [-0.0006952695868486381, 0.00877117144182934],
+                "games": 108
+              },
+              "relative": {
+                "mean": -0.0011224993808612263,
+                "ci": [-0.007578686159767407, 0.005311072027341183],
+                "games": 108
+              }
+            },
+            "warm_editor_guided": {
+              "blind": {
+                "mean": 0.0169276816458307,
+                "ci": [0.01281099109050305, 0.021255446725678168],
+                "games": 108
+              },
+              "guided": {
+                "mean": 0.018771575674884227,
+                "ci": [0.013821603064412723, 0.023619596499487562],
+                "games": 108
+              },
+              "relative": {
+                "mean": 0.0018438940290535252,
+                "ci": [-0.003936090604882886, 0.007762434533819238],
+                "games": 108
+              }
+            },
+            "focus_random": {
+              "blind": {
+                "mean": -0.011279843467646456,
+                "ci": [-0.01578203935341756, -0.006629849180492455],
+                "games": 108
+              },
+              "guided": {
+                "mean": -0.009771318715067225,
+                "ci": [-0.013511064608930905, -0.005907485269754624],
+                "games": 108
+              },
+              "relative": {
+                "mean": 0.0015085247525792303,
+                "ci": [-0.0040345738961660785, 0.00707442270333675],
+                "games": 108
+              }
+            },
+            "focus_editor_guided": {
+              "blind": {
+                "mean": -0.04227452381796497,
+                "ci": [-0.046253386353546845, -0.03844731722093986],
+                "games": 108
+              },
+              "guided": {
+                "mean": -0.04273107528553005,
+                "ci": [-0.046516536470680186, -0.038964830250791616],
+                "games": 108
+              },
+              "relative": {
+                "mean": -0.0004565514675650798,
+                "ci": [-0.005175270582967462, 0.004238873001757939],
+                "games": 108
+              }
+            },
+            "prefer_counter": {
+              "blind": {
+                "mean": 0.007796531474148786,
+                "ci": [-0.002128036648999377, 0.01757482644200866],
+                "games": 108
+              },
+              "guided": {
+                "mean": 0.013202189295380204,
+                "ci": [0.0035146283772338745, 0.023833999642308687],
+                "games": 108
+              },
+              "relative": {
+                "mean": 0.005405657821231418,
+                "ci": [-0.007502819342479296, 0.01857268475845107],
+                "games": 108
+              }
+            },
+            "prefer_coin": {
+              "blind": {
+                "mean": -0.00032159906846505626,
+                "ci": [-0.008361102186997673, 0.007600291308044071],
+                "games": 108
+              },
+              "guided": {
+                "mean": 0.003390138899838483,
+                "ci": [-0.0034556583054731905, 0.01030240978532355],
+                "games": 108
+              },
+              "relative": {
+                "mean": 0.003711737968303539,
+                "ci": [-0.006585572021348134, 0.013585585243790324],
+                "games": 108
+              }
+            },
+            "prefer_sample": {
+              "blind": {
+                "mean": -0.03226846125390795,
+                "ci": [-0.04103484021292792, -0.023717517602656567],
+                "games": 108
+              },
+              "guided": {
+                "mean": -0.04680642485618591,
+                "ci": [-0.05524345934391022, -0.038293993690445255],
+                "games": 108
+              },
+              "relative": {
+                "mean": -0.014537963602277968,
+                "ci": [-0.025878458584446717, -0.003277223441547989],
+                "games": 108
+              }
+            }
+          },
+          "recovery": {
+            "attention": {
+              "mean": 0.42592592592592593,
+              "ci": [0.37878787878787884, 0.4738599568267674],
+              "games": 108
+            },
+            "unlabeled": {
+              "mean": 0.19135802469135801,
+              "ci": [0.1515151515151515, 0.23241590214067276],
+              "games": 108
+            },
+            "uniform": {
+              "mean": 0.3395061728395061,
+              "ci": [0.30503144654088044, 0.3746031746031746],
+              "games": 108
+            },
+            "shuffled": {
+              "mean": 0.21296296296296294,
+              "ci": [0.17717717717717713, 0.2515723270440251],
+              "games": 108
+            },
+            "attention_unlabeled": {
+              "mean": 0.2345679012345679,
+              "ci": [0.17283950617283952, 0.298416149068323],
+              "games": 108
+            },
+            "attention_uniform": {
+              "mean": 0.08641975308641976,
+              "ci": [0.03846153846153847, 0.13650793650793652],
+              "games": 108
+            },
+            "attention_shuffled": {
+              "mean": 0.21296296296296294,
+              "ci": [0.14953271028037382, 0.2767295597484277],
+              "games": 108
+            }
+          },
+          "comparisons": {
+            "held": {
+              "contrasts": 22,
+              "max_t": 2.908628130537508,
+              "intervals": {
+                "scouts_vs_raw": [0.001951227262547274, -0.0014747884388626087, 0.005377242963957156],
+                "scouts_vs_article": [0.0011903013236226417, -0.006134498458566557, 0.008515101105811839],
+                "guided_vs_scouts": [-0.0007774332583427507, -0.004575236550637923, 0.0030203700339524213],
+                "guided_vs_blind": [-3.190786427940139e-05, -0.001028917895541056, 0.0009651021669822533],
+                "editor_scouts_vs_editor_raw": [0.00019909051032314024, -0.0014708447581059574, 0.0018690257787522377],
+                "editor_guided_vs_editor_blind": [-0.00038319312095617903, -0.0013698090949732103, 0.0006034228530608522],
+                "editor_guided_vs_guided": [0.0001344731822750029, -0.0028780478288533734, 0.003146994193403379],
+                "editor_guided_vs_editor_scouts": [0.00041447518817559244, -0.0029460145771139003, 0.003774964953465085],
+                "focus_vs_editor_guided": [0.00019960376208953896, -0.0006898769600274647, 0.0010890844842065426],
+                "focus_vs_random": [5.368291709306133e-05, -0.0008060821466667856, 0.0009134479808529082],
+                "warm_vs_editor_guided": [0.00045525939471696903, -0.0015826672097415829, 0.002493185999175521],
+                "attention_vs_unlabeled": [-0.0010898621036715581, -0.004978270736636146, 0.0027985465292930294],
+                "attention_vs_uniform": [-0.0002990139624917779, -0.0028940796643702133, 0.0022960517393866573],
+                "attention_vs_shuffled": [-0.0014156153466671946, -0.005420262215897871, 0.0025890315225634824],
+                "prefer_vs_sample": [-0.0007803506593046593, -0.002278442287574128, 0.0007177409689648095],
+                "prefer_vs_coin": [-0.0021858301256636233, -0.010049135828523173, 0.005677475577195926],
+                "prefer_vs_counter": [-0.0020389523438136947, -0.006306540389612748, 0.0022286357019853584],
+                "guided_gate_vs_guided_fixed": [0.001300464317009111, -0.002810958021921284, 0.005411886655939506],
+                "guided_gate_vs_lineup": [0.002278263690733071, -0.007204396573790127, 0.011760923955256268],
+                "editor_guided_gate_vs_editor_guided_fixed": [0.0014937332865942762, -0.0005775024462339887, 0.003564969019422541],
+                "editor_guided_gate_vs_lineup": [0.002642176676006311, -0.005020067094031792, 0.010304420446044415],
+                "editor_guided_vs_lineup": [0.009745463003278011, -0.01442713913664709, 0.03391806514320311]
+              }
+            },
+            "scouts": {
+              "contrasts": 22,
+              "max_t": 2.802710710556509,
+              "intervals": {
+                "scouts_vs_raw": [0.0016912032712346537, -0.00435611932939361, 0.0077385258718629165],
+                "scouts_vs_article": [0.010885832255572658, -0.0019209714878286807, 0.023692635998973997],
+                "guided_vs_scouts": [-0.0033261731608857964, -0.008033308564037028, 0.001380962242265435],
+                "guided_vs_blind": [0.0015751491137856455, -0.0005487462093997854, 0.0036990444369710764],
+                "editor_scouts_vs_editor_raw": [-0.0006995055446275877, -0.0017830239639654855, 0.0003840128747103099],
+                "editor_guided_vs_editor_blind": [0.000286355968283758, -0.0003563509450944531, 0.0009290628816619692],
+                "editor_guided_vs_guided": [0.0009754283901656002, -0.0029124014904490926, 0.004863258270780293],
+                "editor_guided_vs_editor_scouts": [0.008107305283348834, -0.004058432034933472, 0.02027304260163114],
+                "focus_vs_editor_guided": [-0.001398436851216589, -0.003250211443158937, 0.000453337740725759],
+                "focus_vs_random": [0.001346025293837024, -0.0006329809596661083, 0.0033250315473401563],
+                "warm_vs_editor_guided": [0.0008695459889748107, -0.0005715240760458501, 0.0023106160539954714],
+                "attention_vs_unlabeled": [0.0013841446460065132, -0.01266659888883844, 0.015434888180851465],
+                "attention_vs_uniform": [0.0017420901572314203, -0.012236761945541477, 0.01572094226000432],
+                "attention_vs_shuffled": [0.0023816330990051758, -0.013305235671086428, 0.01806850186909678],
+                "prefer_vs_sample": [-0.003615149578123681, -0.007893557941262728, 0.0006632587850153655],
+                "prefer_vs_coin": [-0.010422279930409591, -0.02221624231429177, 0.0013716824534725867],
+                "prefer_vs_counter": [-0.014328424174943085, -0.02967876442458544, 0.0010219160746992705],
+                "guided_gate_vs_guided_fixed": [-0.0005677360062561233, -0.002445392158050919, 0.0013099201455386725],
+                "guided_gate_vs_lineup": [0.0016096522485650052, -0.006556849608197838, 0.009776154105327848],
+                "editor_guided_gate_vs_editor_guided_fixed": [-0.0012013173043194728, -0.003125612170179434, 0.0007229775615404887],
+                "editor_guided_gate_vs_lineup": [0.0013295190410882308, -0.005246474426928728, 0.00790551250910519],
+                "editor_guided_vs_lineup": [0.01269794763604845, -0.01472876217896065, 0.04012465745105755]
+              }
+            },
+            "dev": {
+              "contrasts": 22,
+              "max_t": 2.8714924803504447,
+              "intervals": {
+                "scouts_vs_raw": [6.352899854578522e-05, -0.00020483786000415657, 0.000331895857095727],
+                "scouts_vs_article": [0.00039723329701657755, -0.00015836661901984011, 0.0009528332130529952],
+                "guided_vs_scouts": [0.002046851852725776, -1.1920807904816297e-07, 0.0040938229135306006],
+                "guided_vs_blind": [0.00013360900629444858, -1.0309081098433537e-05, 0.0002775270936873307],
+                "editor_scouts_vs_editor_raw": [4.0264024282356954e-05, -6.0806103312967604e-05, 0.0001413341518776815],
+                "editor_guided_vs_editor_blind": [-5.725551541059024e-05, -0.0002799714755963745, 0.00016546044477519403],
+                "editor_guided_vs_guided": [-0.002227972021724205, -0.004955630211329555, 0.0004996861678811461],
+                "editor_guided_vs_editor_scouts": [-1.72074918222099e-05, -0.0008442491275144322, 0.0008098341438700124],
+                "focus_vs_editor_guided": [1.2409736540920992e-05, -0.0001167708409815141, 0.00014159031406335608],
+                "focus_vs_random": [-0.00012443195366643094, -0.0003307332427005743, 8.186933536771245e-05],
+                "warm_vs_editor_guided": [0.0005809699561998904, -0.00022006656865433975, 0.0013820064810541204],
+                "attention_vs_unlabeled": [0.0001841145788735572, -0.000485276674105906, 0.0008535058318530203],
+                "attention_vs_uniform": [0.00018179673818853048, -0.0004453741558631488, 0.0008089676322402098],
+                "attention_vs_shuffled": [0.00025525730827634786, -0.0005030657085787162, 0.0010135803251314118],
+                "prefer_vs_sample": [0.0004104569441767991, -0.0002371231632281435, 0.0010580370515817417],
+                "prefer_vs_coin": [-0.00045393786174893107, -0.0010413222932615994, 0.00013344656976373712],
+                "prefer_vs_counter": [-0.0003435902359463969, -0.001065037046797039, 0.0003778565749042452],
+                "guided_gate_vs_guided_fixed": [0.0004323067334136081, 3.59581835604643e-05, 0.0008286552832667518],
+                "guided_gate_vs_lineup": [0.0016132570593846891, 7.476391595670592e-05, 0.003151750202812672],
+                "editor_guided_gate_vs_editor_guided_fixed": [0.00010142324848317373, -0.00030357346608979893, 0.0005064199630561464],
+                "editor_guided_gate_vs_lineup": [0.0008946003425467044, -0.0005057620570518517, 0.0022949627421452604],
+                "editor_guided_vs_lineup": [0.005907010184162006, 0.0015674169133805937, 0.010246603454943418]
+              }
+            }
+          },
+          "guided_weight": 0.3382356105993191,
+          "editor_guided_weight": 0.26491031295930345
+        },
+        "balance-small": {
+          "gradients": {
+            "cap": {
+              "n": 110,
+              "fit": 13208,
+              "conflict": 0.4,
+              "ratio": 59.681705474853516,
+              "median": 0.01675555482506752,
+              "mean": 0.024011416360735893
+            },
+            "project": {
+              "n": 110,
+              "fit": 13208,
+              "conflict": 0.4090909090909091,
+              "ratio": 59.83173370361328,
+              "median": 0.016714226454496384,
+              "mean": 0.023423075675964355
+            }
+          },
+          "token_change": {
+            "tenth": {
+              "mean": 0.00450729813744555,
+              "ci": [0.00172813324862867, 0.00735536555937462],
+              "games": 108
+            },
+            "hundredth": {
+              "mean": 0.061536686931422946,
+              "ci": [0.05573976636719357, 0.0675171393560177],
+              "games": 108
+            },
+            "cap": {
+              "mean": 0.03501438257058569,
+              "ci": [0.03033513714853546, 0.03987858376864914],
+              "games": 108
+            },
+            "project": {
+              "mean": 0.03725997826170634,
+              "ci": [0.03218404623871041, 0.04257701404950552],
+              "games": 108
+            }
+          },
+          "choice": {
+            "2018": "no_writing",
+            "2019": "no_writing",
+            "2020": "no_writing",
+            "2021": "no_writing",
+            "2022": "tenth",
+            "2023": "no_writing"
+          },
+          "early": {
+            "contrasts": 12,
+            "max_t": 2.6366301035286313,
+            "intervals": {
+              "regular_no_writing": [0.00041447518817559244, -0.0026317610717084667, 0.0034607114480596514],
+              "tenth_regular": [-0.00013437839416496027, -0.001159990738120458, 0.0008912339497905374],
+              "tenth_no_writing": [0.00028009679401063217, -0.0023883029042638354, 0.0029484964922850995],
+              "hundredth_regular": [0.00030008899065637513, -0.0019355971824810995, 0.0025357751637938497],
+              "hundredth_no_writing": [0.0007145641788319676, -0.0012099420367908758, 0.0026390703944548107],
+              "cap_regular": [0.00017554402029835889, -0.0019871912560916073, 0.0023382792966883253],
+              "cap_no_writing": [0.0005900192084739513, -0.0010523660352873875, 0.0022324044522352903],
+              "project_regular": [3.207385162137296e-05, -0.0022306143070072266, 0.0022947620102499724],
+              "project_no_writing": [0.0004465490397969654, -0.0011886168081978203, 0.0020817148877917513],
+              "pick_regular": [0.00019425979456142245, -0.0024450512083307907, 0.0028335707974536353],
+              "pick_no_writing": [0.0006087349827370149, -0.0007760013154357148, 0.0019934712809097444],
+              "projection_cap": [-0.00014347016867698593, -0.0005938005646721361, 0.00030686022731816424]
+            }
+          },
+          "all": {
+            "contrasts": 12,
+            "max_t": 2.450032336539661,
+            "intervals": {
+              "regular_no_writing": [-1.72074918222099e-05, -0.0007228610030106863, 0.0006884460193662665],
+              "tenth_regular": [9.443194467445753e-05, -0.0004968155926431016, 0.0006856794819920167],
+              "tenth_no_writing": [7.722445285224762e-05, -0.0002766625972675723, 0.0004311115029720676],
+              "hundredth_regular": [0.00022835249473035317, -0.0006104486628163439, 0.0010671536522770502],
+              "hundredth_no_writing": [0.00021114500290814325, -4.564188046593469e-05, 0.0004679318862822212],
+              "cap_regular": [0.00015714207323641653, -0.000586933649978543, 0.0009012177964513759],
+              "cap_no_writing": [0.00013993458141420663, -3.3377071076554245e-05, 0.00031324623390496754],
+              "project_regular": [0.00019840335341485166, -0.0006050482333946149, 0.0010018549402243183],
+              "project_no_writing": [0.00018119586159264173, -3.187742310199065e-05, 0.0003942691462872741],
+              "pick_regular": [1.72074918222099e-05, -0.0006884460193662665, 0.0007228610030106863],
+              "pick_no_writing": [0.0, 0.0, 0.0],
+              "projection_cap": [4.1261280178435116e-05, -2.141734726306537e-05, 0.00010393990761993561]
+            }
+          },
+          "scouts": {
+            "contrasts": 12,
+            "max_t": 2.2349795250110094,
+            "intervals": {
+              "regular_no_writing": [0.008107305283348834, -0.0015940790623885093, 0.017808689629086178],
+              "tenth_regular": [-0.0012959824401531095, -0.0032613070351684877, 0.0006693421548622687],
+              "tenth_no_writing": [0.006811322843195726, -0.0013024230655415319, 0.014925068751932984],
+              "hundredth_regular": [-0.005916507927403891, -0.013040051482389002, 0.00120703562758122],
+              "hundredth_no_writing": [0.0021907973559449436, -0.000476062162158941, 0.004857656874048828],
+              "cap_regular": [-0.005791383721775211, -0.012712848930498417, 0.0011300814869479947],
+              "cap_no_writing": [0.0023159215615736234, -0.0004951457614435634, 0.00512698888459081],
+              "project_regular": [-0.006046831797668946, -0.013283783594999408, 0.001190119999661514],
+              "project_no_writing": [0.0020604734856798884, -0.00043968617523401166, 0.004560633146593789],
+              "pick_regular": [-0.008107305283348834, -0.017808689629086178, 0.0015940790623885093],
+              "pick_no_writing": [0.0, 0.0, 0.0],
+              "projection_cap": [-0.0002554480758937346, -0.000576200169593195, 6.530401780572578e-05]
+            }
+          }
+        }
+      },
+      "scout_quality": {
+        "mechanism": {
+          "training_games": 162,
+          "topic_mean": [[0.44433747722790323, 0.13813189041205254, 0.26059066991097685, 0.15693996244906752], [0.4630062809129766, 0.15206660059633162, 0.23046658644361634, 0.1544605320470755], [0.39059753213358633, 0.1360422824034882, 0.3025838638030479, 0.17077632165987747], [0.3986659870419619, 0.13940524673935067, 0.29147083118743095, 0.1704579350312566]],
+          "order": ["shooting", "turnovers", "rebounding", "free throws"],
+          "tests": {
+            "marks_realized": {
+              "mean": 0.02519060177477635,
+              "ci": [0.0021108615249009616, 0.04926005727311948],
+              "games": 162
+            },
+            "column_realized": {
+              "mean": 0.00972304091367663,
+              "ci": [-0.006776617576788526, 0.02773449449477107],
+              "games": 162
+            },
+            "marks_expected": {
+              "mean": -0.0005555683417424271,
+              "ci": [-0.008469720026213602, 0.007174514277794409],
+              "games": 162
+            },
+            "column_expected": {
+              "mean": -0.0012623721016941666,
+              "ci": [-0.005900810742560512, 0.0033572643885717533],
+              "games": 162
+            },
+            "marks_surprise": {
+              "mean": 0.02446909708220844,
+              "ci": [0.0036308278122453488, 0.046104959648472374],
+              "games": 162
+            },
+            "column_surprise": {
+              "mean": 0.008304788835115866,
+              "ci": [-0.008243828949329722, 0.026541076773036718],
+              "games": 162
+            },
+            "marks_winner": {
+              "mean": 0.01546030613531174,
+              "ci": [-0.023458181336404163, 0.05425515690028776],
+              "games": 162
+            },
+            "column_winner": {
+              "mean": 0.0022249192184378864,
+              "ci": [-0.023985649740991426, 0.028287935048424997],
+              "games": 162
+            },
+            "forecast_position_realized": {
+              "mean": 0.008087047091035303,
+              "ci": [-0.0006307544708214953, 0.017303141852872753],
+              "games": 162
+            },
+            "forecast_position_expected": {
+              "mean": 0.0009731149045974637,
+              "ci": [-0.0022077962275996307, 0.004258529855015462],
+              "games": 162
+            },
+            "forecast_position_surprise": {
+              "mean": 0.004539687574322742,
+              "ci": [-0.0039170017317391274, 0.013208672187210183],
+              "games": 162
+            },
+            "forecast_position_winner": {
+              "mean": 0.023772051666254766,
+              "ci": [0.008127375153684639, 0.040369898831550136],
+              "games": 162
+            },
+            "forecast_words_realized": {
+              "mean": -0.005926823048927929,
+              "ci": [-0.016663297251663815, 0.004267063522292618],
+              "games": 162
+            },
+            "forecast_words_expected": {
+              "mean": -0.0025305719969337497,
+              "ci": [-0.0055941577392068466, 0.00039061966919514535],
+              "games": 162
+            },
+            "forecast_words_surprise": {
+              "mean": -0.004232751959158727,
+              "ci": [-0.014204922092979395, 0.005569761083495731],
+              "games": 162
+            },
+            "forecast_words_winner": {
+              "mean": -0.011048269816433016,
+              "ci": [-0.03178786458863682, 0.007942714451907938],
+              "games": 162
+            },
+            "forecast_joint_realized": {
+              "mean": 0.0021143695091972816,
+              "ci": [-0.012242941000829401, 0.016669693558467227],
+              "games": 162
+            },
+            "forecast_joint_expected": {
+              "mean": -0.0018989474616074777,
+              "ci": [-0.005872198253785108, 0.0020535987191890167],
+              "games": 162
+            },
+            "forecast_joint_surprise": {
+              "mean": 0.0026370669546248704,
+              "ci": [-0.011778080148174818, 0.016815838671467888],
+              "games": 162
+            },
+            "forecast_joint_winner": {
+              "mean": 0.0006421482019070249,
+              "ci": [-0.026285522826921894, 0.02772267321207536],
+              "games": 162
+            },
+            "forecast_action_realized": {
+              "mean": 0.005083670800591824,
+              "ci": [-0.0070432806559797105, 0.017672593183943024],
+              "games": 162
+            },
+            "forecast_action_expected": {
+              "mean": -0.0018284744146186542,
+              "ci": [-0.0053519149584961515, 0.0015856409709819462],
+              "games": 162
+            },
+            "forecast_action_surprise": {
+              "mean": 0.0038624503558259394,
+              "ci": [-0.007491639550549846, 0.015434575877448746],
+              "games": 162
+            },
+            "forecast_action_winner": {
+              "mean": 0.0003114188939993953,
+              "ci": [-0.020578169118349688, 0.0235423212695339],
+              "games": 162
+            },
+            "forecast_reading_realized": {
+              "mean": 0.001404611303230175,
+              "ci": [-0.013838804242954375, 0.016568712793732537],
+              "games": 162
+            },
+            "forecast_reading_expected": {
+              "mean": -0.002662429677125259,
+              "ci": [-0.006652135668069058, 0.0012447293037935322],
+              "games": 162
+            },
+            "forecast_reading_surprise": {
+              "mean": 0.003315298439786257,
+              "ci": [-0.01105513616612928, 0.017678003219052385],
+              "games": 162
+            },
+            "forecast_reading_winner": {
+              "mean": -0.006963538954137624,
+              "ci": [-0.033985414250681176, 0.02039678800128866],
+              "games": 162
+            },
+            "forecast_mpnet_realized": {
+              "mean": -0.0012572590913139073,
+              "ci": [-0.016734470235038153, 0.013826261257570442],
+              "games": 162
+            },
+            "forecast_mpnet_expected": {
+              "mean": -0.0005559856769077936,
+              "ci": [-0.004689489856325753, 0.0034284268783156655],
+              "games": 162
+            },
+            "forecast_mpnet_surprise": {
+              "mean": 0.003413380794115145,
+              "ci": [-0.010493469002706746, 0.016819494189900107],
+              "games": 162
+            },
+            "forecast_mpnet_winner": {
+              "mean": -0.010961822795926172,
+              "ci": [-0.03898288289114161, 0.01708438898684158],
+              "games": 162
+            },
+            "forecast_all_realized": {
+              "mean": -0.00200744156269355,
+              "ci": [-0.020371431752038618, 0.016792201844934258],
+              "games": 162
+            },
+            "forecast_all_expected": {
+              "mean": -0.0025372415513173494,
+              "ci": [-0.0076881350229100675, 0.0022649443285648317],
+              "games": 162
+            },
+            "forecast_all_surprise": {
+              "mean": 0.001550272484601067,
+              "ci": [-0.0145840074553696, 0.018189520991455366],
+              "games": 162
+            },
+            "forecast_all_winner": {
+              "mean": -0.013529579464463497,
+              "ci": [-0.04641630914876974, 0.020429529575287503],
+              "games": 162
+            }
+          }
+        },
+        "salience": {
+          "overlap": {
+            "guided": {
+              "mean": 0.047230180352926254,
+              "ci": [0.04241211063637451, 0.05202962772907032],
+              "games": 162
+            },
+            "blind": {
+              "mean": 0.03333200514316559,
+              "ci": [0.027892579179250133, 0.038710509985446416],
+              "games": 162
+            },
+            "difference": {
+              "mean": 0.013898175209760666,
+              "ci": [0.008954189841545772, 0.018790845581072683],
+              "games": 162
+            }
+          },
+          "teacher_precision": {
+            "random": {
+              "mean": 0.20218490063046307,
+              "ci": [0.1948881089032018, 0.2099051022371597],
+              "games": 108
+            },
+            "position": {
+              "mean": 0.4753086419753086,
+              "ci": [0.4306784660766962, 0.5206349206349207],
+              "games": 108
+            },
+            "position_ap": {
+              "mean": 0.574260140428441,
+              "ci": [0.5393863159666845, 0.6087574454092071],
+              "games": 108
+            },
+            "words": {
+              "mean": 0.4290123456790123,
+              "ci": [0.38095238095238104, 0.47706422018348627],
+              "games": 108
+            },
+            "words_ap": {
+              "mean": 0.5320791495205266,
+              "ci": [0.49366760366726703, 0.5694927243721739],
+              "games": 108
+            },
+            "joint": {
+              "mean": 0.47839506172839513,
+              "ci": [0.4317460317460318, 0.5251572327044025],
+              "games": 108
+            },
+            "joint_ap": {
+              "mean": 0.5800069544854404,
+              "ci": [0.5439918546711615, 0.6157770522804327],
+              "games": 108
+            },
+            "action": {
+              "mean": 0.4691358024691358,
+              "ci": [0.42367601246105924, 0.5142857142857142],
+              "games": 108
+            },
+            "action_ap": {
+              "mean": 0.5852364742696986,
+              "ci": [0.5493443414871481, 0.6214786219213193],
+              "games": 108
+            },
+            "reading": {
+              "mean": 0.47839506172839513,
+              "ci": [0.43154761904761907, 0.5238095238095238],
+              "games": 108
+            },
+            "reading_ap": {
+              "mean": 0.5868213631462543,
+              "ci": [0.5498981964653576, 0.6231422287920576],
+              "games": 108
+            },
+            "mpnet": {
+              "mean": 0.4166666666666667,
+              "ci": [0.3660699696545286, 0.46546546546546547],
+              "games": 108
+            },
+            "mpnet_ap": {
+              "mean": 0.521745599486953,
+              "ci": [0.4827360355219507, 0.5617245540395646],
+              "games": 108
+            },
+            "all": {
+              "mean": 0.48456790123456794,
+              "ci": [0.43536942554799696, 0.5321100917431193],
+              "games": 108
+            },
+            "all_ap": {
+              "mean": 0.5874100319238491,
+              "ci": [0.5502587826554293, 0.6236809744708731],
+              "games": 108
+            },
+            "over_structure": {
+              "mean": 0.0030864197530864187,
+              "ci": [-0.04530744336569579, 0.05128787878787871],
+              "games": 108
+            },
+            "rich_over_structure": {
+              "mean": 0.009259259259259264,
+              "ci": [-0.04848484848484847, 0.06498144455522309],
+              "games": 108
+            }
+          },
+          "n_train": 162,
+          "n_dev": 60,
+          "n_selected": 575
+        },
+        "prompt-shifts": {
+          "n": 58,
+          "short-reports": {
+            "words": {
+              "mean": 21.05747126436782,
+              "ci": [20.13210511679644, 21.93226140032284],
+              "games": 58
+            },
+            "new_figures": {
+              "mean": 0.0,
+              "ci": [0.0, 0.0],
+              "games": 58
+            },
+            "unknown_figures": {
+              "mean": 0.0,
+              "ci": [0.0, 0.0],
+              "games": 58
+            },
+            "new_phrases": {
+              "mean": 0.005747126436781609,
+              "ci": [0.0, 0.017543859649122806],
+              "games": 58
+            },
+            "new_phrases_per_100": {
+              "mean": 0.02394636015325671,
+              "ci": [0.0, 0.07309941520467837],
+              "games": 58
+            },
+            "has_new_anchor": {
+              "mean": 0.005747126436781609,
+              "ci": [0.0, 0.017543859649122806],
+              "games": 58
+            },
+            "literal_full_8": {
+              "mean": 0.0,
+              "ci": [0.0, 0.0],
+              "games": 58
+            },
+            "topics": {
+              "mean": 0.8333333333333334,
+              "ci": [0.7368421052631579, 0.9298245614035088],
+              "games": 58
+            },
+            "reading_loss": {
+              "mean": 0.2573929077134535,
+              "ci": [0.23745744169835115, 0.27778654996558105],
+              "games": 58
+            }
+          },
+          "excerpt-control": {
+            "words": {
+              "mean": 514.4022988505747,
+              "ci": [505.8277117486338, 523.3456714703426],
+              "games": 58
+            },
+            "new_figures": {
+              "mean": 0.8045977011494251,
+              "ci": [0.6432748538011696, 0.976608187134503],
+              "games": 58
+            },
+            "unknown_figures": {
+              "mean": 1.5804597701149425,
+              "ci": [1.3275862068965518, 1.8421052631578947],
+              "games": 58
+            },
+            "new_phrases": {
+              "mean": 0.7988505747126439,
+              "ci": [0.6379310344827587, 0.96045197740113],
+              "games": 58
+            },
+            "new_phrases_per_100": {
+              "mean": 0.14489177194433275,
+              "ci": [0.11571637420633109, 0.17462697720244755],
+              "games": 58
+            },
+            "has_new_anchor": {
+              "mean": 0.660919540229885,
+              "ci": [0.5906432748538011, 0.7288135593220338],
+              "games": 58
+            },
+            "literal_full_8": {
+              "mean": 8.804209215769683e-05,
+              "ci": [2.0165355918531963e-05, 0.0001743927647009091],
+              "games": 58
+            },
+            "topics": {
+              "mean": 3.603448275862069,
+              "ci": [3.52046783625731, 3.6842105263157894],
+              "games": 58
+            },
+            "reading_loss": {
+              "mean": 0.26414984049055557,
+              "ci": [0.24532186220261493, 0.28505940697948],
+              "games": 58
+            }
+          },
+          "full": {
+            "words": {
+              "mean": 548.3563218390805,
+              "ci": [538.0178493107769, 559.1170906432749],
+              "games": 58
+            },
+            "new_figures": {
+              "mean": 1.2816091954022988,
+              "ci": [1.0701754385964912, 1.4912280701754386],
+              "games": 58
+            },
+            "unknown_figures": {
+              "mean": 1.339080459770115,
+              "ci": [1.1428571428571428, 1.5444444444444443],
+              "games": 58
+            },
+            "new_phrases": {
+              "mean": 2.505747126436782,
+              "ci": [2.0, 3.0357142857142856],
+              "games": 58
+            },
+            "new_phrases_per_100": {
+              "mean": 0.4246219341745545,
+              "ci": [0.34081803230130553, 0.5109400699568658],
+              "games": 58
+            },
+            "has_new_anchor": {
+              "mean": 0.8448275862068965,
+              "ci": [0.7816044846429244, 0.9039548022598869],
+              "games": 58
+            },
+            "literal_full_8": {
+              "mean": 0.0003402774278977513,
+              "ci": [0.00017594717468741948, 0.000534682116871288],
+              "games": 58
+            },
+            "topics": {
+              "mean": 3.4367816091954024,
+              "ci": [3.3274853801169595, 3.538011695906433],
+              "games": 58
+            },
+            "reading_loss": {
+              "mean": 0.2543838335540238,
+              "ci": [0.23177622052849806, 0.276465998062469],
+              "games": 58
+            }
+          },
+          "changes": {
+            "words": {
+              "mean": 33.954022988505756,
+              "ci": [22.806931390977454, 45.11869520748102],
+              "games": 58
+            },
+            "new_figures": {
+              "mean": 0.47701149425287365,
+              "ci": [0.22222222222222227, 0.7183908045977012],
+              "games": 58
+            },
+            "unknown_figures": {
+              "mean": -0.24137931034482765,
+              "ci": [-0.49122807017543857, 0.005747126436781627],
+              "games": 58
+            },
+            "new_phrases": {
+              "mean": 1.706896551724138,
+              "ci": [1.239766081871345, 2.2023809523809526],
+              "games": 58
+            },
+            "new_phrases_per_100": {
+              "mean": 0.27973016223022173,
+              "ci": [0.20235407603742667, 0.35875146415676523],
+              "games": 58
+            },
+            "has_new_anchor": {
+              "mean": 0.1839080459770115,
+              "ci": [0.11299435028248589, 0.25287356321839083],
+              "games": 58
+            },
+            "literal_full_8": {
+              "mean": 0.0002522353357400544,
+              "ci": [7.068554084054126e-05, 0.0004530885416850424],
+              "games": 58
+            },
+            "topics": {
+              "mean": -0.16666666666666666,
+              "ci": [-0.30459770114942525, -0.039548022598870046],
+              "games": 58
+            },
+            "reading_loss": {
+              "mean": -0.009766006936531735,
+              "ci": [-0.035666558269607275, 0.015007620278522038],
+              "games": 58
             }
           }
         }
