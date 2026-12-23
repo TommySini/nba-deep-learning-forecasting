@@ -1416,6 +1416,54 @@
         }
       },
       {
+        "title": "Compact Qwen · Article · can the gate learn when to rely on text?",
+        "note": "The gate can adjust a global blend by source type, confidence, availability, disagreement with a phrase reader and variation across lineup models. Shrinkage pulls noisy adjustments back toward a fixed blend. The shuffle changes cues within prior seasons and lineup strength bands, keeping the same forecasts. All combination weights learn from earlier out-of-fold forecasts.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · scout inputs", "DEV": "DEV", "DEV with reports": "DEV · scout inputs"},
+        "controls": {
+          "fixed_delta": "Fixed blend",
+          "context_delta": "Source type and game context"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.2197258, "DEV": 0.20410687, "DEV with reports": 0.19073572, "fixed_delta": {"n": 246, "delta": -0.00148371, "day_ci95": [-0.00348096, 0.00050318]}, "context_delta": {"n": 246, "delta": -0.0013158, "day_ci95": [-0.00349915, 0.00094524]}, "market_delta": {"n": 246, "delta": -0.00057127, "day_ci95": [-0.00813958, 0.00683091]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00057127, "day_ci95": [-0.00683091, 0.00813958]}, "fixed_delta": {"n": 246, "delta": -0.00091243, "day_ci95": [-0.00855827, 0.00693544]}, "context_delta": {"n": 246, "delta": -0.00074453, "day_ci95": [-0.00814774, 0.00680766]}},
+          "Numeric control with confidence": {"TRAIN": 0.21597467, "TRAIN with reports": 0.21553492, "DEV": 0.20568587, "DEV with reports": 0.19338357, "network_delta": {"n": 246, "delta": 0.00264784, "day_ci95": [-0.00050054, 0.00576617]}, "fixed_delta": {"n": 246, "delta": 0.00116413, "day_ci95": [-0.00174606, 0.00400173]}, "context_delta": {"n": 246, "delta": 0.00133204, "day_ci95": [-0.00099177, 0.00362438]}, "market_delta": {"n": 246, "delta": 0.00207657, "day_ci95": [-0.00478827, 0.00873883]}},
+          "Fixed blend": {"TRAIN": 0.21745543, "TRAIN with reports": 0.21863117, "DEV": 0.20474339, "DEV with reports": 0.19221943, "network_delta": {"n": 246, "delta": 0.00148371, "day_ci95": [-0.00050318, 0.00348096]}, "context_delta": {"n": 246, "delta": 0.00016791, "day_ci95": [-0.0011224, 0.00150581]}, "market_delta": {"n": 246, "delta": 0.00091243, "day_ci95": [-0.00693544, 0.00855827]}},
+          "Confidence only": {"TRAIN": 0.21766892, "TRAIN with reports": 0.21877775, "DEV": 0.20474502, "DEV with reports": 0.19214106, "network_delta": {"n": 246, "delta": 0.00140533, "day_ci95": [-0.00074817, 0.00343743]}, "fixed_delta": {"n": 246, "delta": -7.837e-05, "day_ci95": [-0.00077724, 0.0005528]}, "context_delta": {"n": 246, "delta": 8.953e-05, "day_ci95": [-0.00134218, 0.00146054]}, "market_delta": {"n": 246, "delta": 0.00083406, "day_ci95": [-0.00692815, 0.00842516]}},
+          "Weight by source type": {"TRAIN": 0.21740926, "TRAIN with reports": 0.21853558, "DEV": 0.20490928, "DEV with reports": 0.19236314, "network_delta": {"n": 246, "delta": 0.00162742, "day_ci95": [-0.000528, 0.0037952]}, "fixed_delta": {"n": 246, "delta": 0.00014371, "day_ci95": [-0.00011728, 0.00040531]}, "context_delta": {"n": 246, "delta": 0.00031162, "day_ci95": [-0.00102156, 0.00167239]}, "market_delta": {"n": 246, "delta": 0.00105614, "day_ci95": [-0.00685629, 0.00878396]}},
+          "Source type and game context": {"TRAIN": 0.21786138, "TRAIN with reports": 0.21776376, "DEV": 0.20507258, "DEV with reports": 0.19205152, "network_delta": {"n": 246, "delta": 0.0013158, "day_ci95": [-0.00094524, 0.00349915]}, "fixed_delta": {"n": 246, "delta": -0.00016791, "day_ci95": [-0.00150581, 0.0011224]}, "market_delta": {"n": 246, "delta": 0.00074453, "day_ci95": [-0.00680766, 0.00814774]}},
+          "Stronger shrinkage": {"TRAIN": 0.21757698, "TRAIN with reports": 0.21808215, "DEV": 0.20498905, "DEV with reports": 0.19222278, "network_delta": {"n": 246, "delta": 0.00148705, "day_ci95": [-0.0007746, 0.00373816]}, "fixed_delta": {"n": 246, "delta": 3.34e-06, "day_ci95": [-0.00090532, 0.00089794]}, "context_delta": {"n": 246, "delta": 0.00017125, "day_ci95": [-0.00046434, 0.00081359]}, "market_delta": {"n": 246, "delta": 0.00091578, "day_ci95": [-0.00668513, 0.00833137]}},
+          "Shuffle cues within strength bands": {"TRAIN": 0.2177102, "TRAIN with reports": 0.2183808, "DEV": 0.20517625, "DEV with reports": 0.19327549, "network_delta": {"n": 246, "delta": 0.00253976, "day_ci95": [-0.00037555, 0.00544582]}, "fixed_delta": {"n": 246, "delta": 0.00105606, "day_ci95": [-0.000128, 0.00228494]}, "context_delta": {"n": 246, "delta": 0.00122396, "day_ci95": [-0.00074158, 0.00321437]}, "market_delta": {"n": 246, "delta": 0.00196849, "day_ci95": [-0.00604614, 0.00983632]}},
+          "Earlier-season choice": {"TRAIN": 0.21636293, "TRAIN with reports": 0.21553492, "DEV": 0.20568587, "DEV with reports": 0.19338357, "network_delta": {"n": 246, "delta": 0.00264784, "day_ci95": [-0.00050054, 0.00576617]}, "fixed_delta": {"n": 246, "delta": 0.00116413, "day_ci95": [-0.00174606, 0.00400173]}, "context_delta": {"n": 246, "delta": 0.00133204, "day_ci95": [-0.00099177, 0.00362438]}, "market_delta": {"n": 246, "delta": 0.00207657, "day_ci95": [-0.00478827, 0.00873883]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · Three scouts · can the gate learn when to rely on text?",
+        "note": "The gate can adjust a global blend by source type, confidence, availability, disagreement with a phrase reader and variation across lineup models. Shrinkage pulls noisy adjustments back toward a fixed blend. The shuffle changes cues within prior seasons and lineup strength bands, keeping the same forecasts. All combination weights learn from earlier out-of-fold forecasts.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "fixed_delta": "Fixed blend",
+          "context_delta": "Source type and game context"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21794006, "DEV": 0.20410687, "DEV with reports": 0.19279128, "fixed_delta": {"n": 60, "delta": -0.00253084, "day_ci95": [-0.0080136, 0.00335448]}, "context_delta": {"n": 60, "delta": 0.00091681, "day_ci95": [-0.00169315, 0.00377956]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "fixed_delta": {"n": 60, "delta": -0.01328659, "day_ci95": [-0.02813296, 0.00058691]}, "context_delta": {"n": 60, "delta": -0.00983895, "day_ci95": [-0.02423959, 0.00355557]}},
+          "Numeric control with confidence": {"TRAIN": 0.21597467, "TRAIN with reports": 0.21660439, "DEV": 0.20568587, "DEV with reports": 0.19005486, "network_delta": {"n": 60, "delta": -0.00273642, "day_ci95": [-0.00851689, 0.00377652]}, "fixed_delta": {"n": 60, "delta": -0.00526726, "day_ci95": [-0.01177814, 0.00162047]}, "context_delta": {"n": 60, "delta": -0.00181961, "day_ci95": [-0.00699156, 0.0039186]}, "market_delta": {"n": 60, "delta": 0.00801934, "day_ci95": [-0.00339623, 0.02061026]}},
+          "Fixed blend": {"TRAIN": 0.21738991, "TRAIN with reports": 0.2181325, "DEV": 0.20490005, "DEV with reports": 0.19532212, "network_delta": {"n": 60, "delta": 0.00253084, "day_ci95": [-0.00335448, 0.0080136]}, "context_delta": {"n": 60, "delta": 0.00344764, "day_ci95": [-0.00015394, 0.00696974]}, "market_delta": {"n": 60, "delta": 0.01328659, "day_ci95": [-0.00058691, 0.02813296]}},
+          "Confidence only": {"TRAIN": 0.21739087, "TRAIN with reports": 0.21946824, "DEV": 0.20469721, "DEV with reports": 0.19409619, "network_delta": {"n": 60, "delta": 0.00130491, "day_ci95": [-0.00392457, 0.00605354]}, "fixed_delta": {"n": 60, "delta": -0.00122593, "day_ci95": [-0.00348915, 0.00088928]}, "context_delta": {"n": 60, "delta": 0.00222172, "day_ci95": [-0.00080828, 0.00520334]}, "market_delta": {"n": 60, "delta": 0.01206067, "day_ci95": [-0.00185754, 0.02675189]}},
+          "Weight by source type": {"TRAIN": 0.21731724, "TRAIN with reports": 0.21814469, "DEV": 0.20511113, "DEV with reports": 0.19501231, "network_delta": {"n": 60, "delta": 0.00222103, "day_ci95": [-0.00305591, 0.00713326]}, "fixed_delta": {"n": 60, "delta": -0.0003098, "day_ci95": [-0.00088332, 0.00029463]}, "context_delta": {"n": 60, "delta": 0.00313784, "day_ci95": [0.0001365, 0.0061484]}, "market_delta": {"n": 60, "delta": 0.01297679, "day_ci95": [-0.00085309, 0.027752]}},
+          "Source type and game context": {"TRAIN": 0.21724581, "TRAIN with reports": 0.21862099, "DEV": 0.20503503, "DEV with reports": 0.19187447, "network_delta": {"n": 60, "delta": -0.00091681, "day_ci95": [-0.00377956, 0.00169315]}, "fixed_delta": {"n": 60, "delta": -0.00344764, "day_ci95": [-0.00696974, 0.00015394]}, "market_delta": {"n": 60, "delta": 0.00983895, "day_ci95": [-0.00355557, 0.02423959]}},
+          "Stronger shrinkage": {"TRAIN": 0.21695386, "TRAIN with reports": 0.21802236, "DEV": 0.20496681, "DEV with reports": 0.19266671, "network_delta": {"n": 60, "delta": -0.00012457, "day_ci95": [-0.00430795, 0.0037282]}, "fixed_delta": {"n": 60, "delta": -0.00265541, "day_ci95": [-0.00494577, -0.00045259]}, "context_delta": {"n": 60, "delta": 0.00079223, "day_ci95": [-0.00075658, 0.00224519]}, "market_delta": {"n": 60, "delta": 0.01063118, "day_ci95": [-0.00280983, 0.02503156]}},
+          "Shuffle cues within strength bands": {"TRAIN": 0.21785118, "TRAIN with reports": 0.22092068, "DEV": 0.20512126, "DEV with reports": 0.19778787, "network_delta": {"n": 60, "delta": 0.00499659, "day_ci95": [-0.00287845, 0.01275043]}, "fixed_delta": {"n": 60, "delta": 0.00246575, "day_ci95": [-6.836e-05, 0.00522466]}, "context_delta": {"n": 60, "delta": 0.00591339, "day_ci95": [9.717e-05, 0.01182603]}, "market_delta": {"n": 60, "delta": 0.01575234, "day_ci95": [0.00091914, 0.03139078]}},
+          "Earlier-season choice": {"TRAIN": 0.21614791, "TRAIN with reports": 0.21660439, "DEV": 0.20568587, "DEV with reports": 0.19005486, "network_delta": {"n": 60, "delta": -0.00273642, "day_ci95": [-0.00851689, 0.00377652]}, "fixed_delta": {"n": 60, "delta": -0.00526726, "day_ci95": [-0.01177814, 0.00162047]}, "context_delta": {"n": 60, "delta": -0.00181961, "day_ci95": [-0.00699156, 0.0039186]}, "market_delta": {"n": 60, "delta": 0.00801934, "day_ci95": [-0.00339623, 0.02061026]}},
+          "Forecast only · source and context": {"TRAIN": 0.21723489, "TRAIN with reports": 0.21805991, "DEV": 0.20514177, "DEV with reports": 0.19155396, "network_delta": {"n": 60, "delta": -0.00123732, "day_ci95": [-0.00370152, 0.00120022]}, "fixed_delta": {"n": 60, "delta": -0.00376816, "day_ci95": [-0.00753374, 0.00028489]}, "context_delta": {"n": 60, "delta": -0.00032052, "day_ci95": [-0.00172467, 0.0011711]}, "market_delta": {"n": 60, "delta": 0.00951843, "day_ci95": [-0.00373669, 0.0238943]}},
+          "Blind teacher · source and context": {"TRAIN": 0.21721604, "TRAIN with reports": 0.21829461, "DEV": 0.20506049, "DEV with reports": 0.19200296, "network_delta": {"n": 60, "delta": -0.00078832, "day_ci95": [-0.00345072, 0.00166247]}, "fixed_delta": {"n": 60, "delta": -0.00331915, "day_ci95": [-0.00695914, 0.00041096]}, "context_delta": {"n": 60, "delta": 0.00012849, "day_ci95": [-0.00014319, 0.00043093]}, "market_delta": {"n": 60, "delta": 0.00996744, "day_ci95": [-0.00346709, 0.02443435]}}
+        }
+      },
+      {
         "title": "Are the scouts more useful than their sources?",
         "note": "Hold the phrase reader fixed. Use its usual preview, all screened evidence or the three reports on the same 162 TRAIN and 60 DEV games. In the lineup rows, use the same correction trained on past errors. Elsewhere keep the usual reading or lineups. Compare the last column to see the effect on games where the scouts finished.",
         "games": {"TRAIN": 5829, "TRAIN with reports": 162, "DEV": 1794, "DEV with reports": 60},
@@ -1462,6 +1510,56 @@
           "Top three": {"TRAIN": 0.21813296, "TRAIN with reports": 0.21966158, "DEV": 0.20407622, "DEV with reports": 0.19187486, "network_delta": {"n": 60, "delta": -0.00091642, "day_ci95": [-0.00601437, 0.00404435]}, "uniform_delta": {"n": 60, "delta": -0.00126817, "day_ci95": [-0.00610771, 0.00373535]}, "selector_delta": {"n": 60, "delta": -0.00215815, "day_ci95": [-0.00584204, 0.0016511]}, "market_delta": {"n": 60, "delta": 0.00983934, "day_ci95": [-0.00462003, 0.02534955]}},
           "Equal weight per role": {"TRAIN": 0.21809099, "TRAIN with reports": 0.21815128, "DEV": 0.20406658, "DEV with reports": 0.19158651, "network_delta": {"n": 60, "delta": -0.00120477, "day_ci95": [-0.00419092, 0.00173131]}, "uniform_delta": {"n": 60, "delta": -0.00155653, "day_ci95": [-0.00419832, 0.00115467]}, "selector_delta": {"n": 60, "delta": -0.00244651, "day_ci95": [-0.00714267, 0.00262057]}, "market_delta": {"n": 60, "delta": 0.00955098, "day_ci95": [-0.00401838, 0.02387693]}},
           "Three separate effects": {"TRAIN": 0.21811587, "TRAIN with reports": 0.21904671, "DEV": 0.20411379, "DEV with reports": 0.19299812, "network_delta": {"n": 60, "delta": 0.00020684, "day_ci95": [-0.00568662, 0.00614947]}, "uniform_delta": {"n": 60, "delta": -0.00014491, "day_ci95": [-0.00567452, 0.00557362]}, "selector_delta": {"n": 60, "delta": -0.00103489, "day_ci95": [-0.00905024, 0.00748692]}, "market_delta": {"n": 60, "delta": 0.0109626, "day_ci95": [-0.00450482, 0.0265209]}}
+        }
+      },
+      {
+        "title": "What did the PDF filter leave out?",
+        "note": "Only the assigned games with actual PDF material change. Compare the same phrase reader on the scout packet, then add either the rest of the screened narrative or just lines matching status and tactical terms. Tagging otherwise unattributed lines tests a shortcut that assumes the publisher signals the team in question. Other games retain the preview or the lineup estimate. The earlier two-PDF breakdowns count files available at collection time.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 437, "DEV": 1794, "DEV with reports": 156},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · PDF read", "DEV": "DEV", "DEV with reports": "DEV · PDF read"},
+        "controls": {
+          "notes_delta": "Screened prose",
+          "notes_lineup_delta": "Lineups · screened prose"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21044642, "DEV": 0.20410687, "DEV with reports": 0.18547271, "notes_delta": {"n": 156, "delta": -0.0606791, "day_ci95": [-0.08772689, -0.03359467]}, "notes_lineup_delta": {"n": 156, "delta": -0.00037972, "day_ci95": [-0.00132276, 0.00051099]}, "market_delta": {"n": 156, "delta": -0.00047627, "day_ci95": [-0.00910795, 0.00792236]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18594898, "network_delta": {"n": 156, "delta": 0.00047627, "day_ci95": [-0.00792236, 0.00910795]}, "notes_delta": {"n": 156, "delta": -0.06020283, "day_ci95": [-0.08652889, -0.03438138]}, "notes_lineup_delta": {"n": 156, "delta": 9.655e-05, "day_ci95": [-0.00839118, 0.00874573]}},
+          "Usual preview": {"TRAIN": 0.24457273, "TRAIN with reports": 0.24318552, "DEV": 0.24262829, "DEV with reports": 0.24086836, "network_delta": {"n": 156, "delta": 0.05539565, "day_ci95": [0.02631092, 0.08478713]}, "notes_delta": {"n": 156, "delta": -0.00528345, "day_ci95": [-0.02004428, 0.01044749]}, "notes_lineup_delta": {"n": 156, "delta": 0.05501593, "day_ci95": [0.02603838, 0.08438065]}, "market_delta": {"n": 156, "delta": 0.05491938, "day_ci95": [0.02630248, 0.08392162]}},
+          "Screened prose": {"TRAIN": 0.24465605, "TRAIN with reports": 0.24429688, "DEV": 0.24308772, "DEV with reports": 0.24615181, "network_delta": {"n": 156, "delta": 0.0606791, "day_ci95": [0.03359467, 0.08772689]}, "notes_lineup_delta": {"n": 156, "delta": 0.06029938, "day_ci95": [0.03333585, 0.08710616]}, "market_delta": {"n": 156, "delta": 0.06020283, "day_ci95": [0.03438138, 0.08652889]}},
+          "Lineups · screened prose": {"TRAIN": 0.21805773, "TRAIN with reports": 0.21008114, "DEV": 0.20413989, "DEV with reports": 0.18585243, "network_delta": {"n": 156, "delta": 0.00037972, "day_ci95": [-0.00051099, 0.00132276]}, "notes_delta": {"n": 156, "delta": -0.06029938, "day_ci95": [-0.08710616, -0.03333585]}, "market_delta": {"n": 156, "delta": -9.655e-05, "day_ci95": [-0.00874573, 0.00839118]}},
+          "Add remaining prose": {"TRAIN": 0.2445913, "TRAIN with reports": 0.24343317, "DEV": 0.24291917, "DEV with reports": 0.24421343, "network_delta": {"n": 156, "delta": 0.05874073, "day_ci95": [0.03125158, 0.08580837]}, "notes_delta": {"n": 156, "delta": -0.00193837, "day_ci95": [-0.00715211, 0.00279786]}, "notes_lineup_delta": {"n": 156, "delta": 0.05836101, "day_ci95": [0.03096737, 0.08511629]}, "market_delta": {"n": 156, "delta": 0.05826445, "day_ci95": [0.03177306, 0.08482174]}},
+          "Lineups · add remaining prose": {"TRAIN": 0.21805333, "TRAIN with reports": 0.21002242, "DEV": 0.20413249, "DEV with reports": 0.18576732, "network_delta": {"n": 156, "delta": 0.00029461, "day_ci95": [-0.00057451, 0.00117395]}, "notes_delta": {"n": 156, "delta": -0.06038448, "day_ci95": [-0.0872026, -0.03345894]}, "notes_lineup_delta": {"n": 156, "delta": -8.51e-05, "day_ci95": [-0.00040417, 0.00021328]}, "market_delta": {"n": 156, "delta": -0.00018166, "day_ci95": [-0.00888351, 0.00831396]}},
+          "Add status and play details": {"TRAIN": 0.24466599, "TRAIN with reports": 0.24442947, "DEV": 0.24309123, "DEV with reports": 0.24619213, "network_delta": {"n": 156, "delta": 0.06071942, "day_ci95": [0.03371961, 0.08782005]}, "notes_delta": {"n": 156, "delta": 4.033e-05, "day_ci95": [-0.00035289, 0.00051394]}, "notes_lineup_delta": {"n": 156, "delta": 0.06033971, "day_ci95": [0.0333724, 0.08709793]}, "market_delta": {"n": 156, "delta": 0.06024315, "day_ci95": [0.03443419, 0.08670861]}},
+          "Lineups · add status and play details": {"TRAIN": 0.21805776, "TRAIN with reports": 0.21008151, "DEV": 0.20414027, "DEV with reports": 0.18585673, "network_delta": {"n": 156, "delta": 0.00038402, "day_ci95": [-0.00050817, 0.00133002]}, "notes_delta": {"n": 156, "delta": -0.06029508, "day_ci95": [-0.0871116, -0.03332352]}, "notes_lineup_delta": {"n": 156, "delta": 4.3e-06, "day_ci95": [-9.01e-06, 2.103e-05]}, "market_delta": {"n": 156, "delta": -9.225e-05, "day_ci95": [-0.00873444, 0.00839385]}},
+          "Tag the publisher": {"TRAIN": 0.24466244, "TRAIN with reports": 0.24438212, "DEV": 0.24304072, "DEV with reports": 0.24561132, "network_delta": {"n": 156, "delta": 0.06013861, "day_ci95": [0.03293333, 0.08721255]}, "notes_delta": {"n": 156, "delta": -0.00054049, "day_ci95": [-0.00140327, 0.00030071]}, "notes_lineup_delta": {"n": 156, "delta": 0.05975889, "day_ci95": [0.03277943, 0.08663267]}, "market_delta": {"n": 156, "delta": 0.05966234, "day_ci95": [0.03375355, 0.08603888]}},
+          "Lineups · tag the publisher": {"TRAIN": 0.21805785, "TRAIN with reports": 0.21008268, "DEV": 0.20413747, "DEV with reports": 0.18582457, "network_delta": {"n": 156, "delta": 0.00035186, "day_ci95": [-0.00053179, 0.00128469]}, "notes_delta": {"n": 156, "delta": -0.06032724, "day_ci95": [-0.08712749, -0.03338568]}, "notes_lineup_delta": {"n": 156, "delta": -2.786e-05, "day_ci95": [-7.502e-05, 1.592e-05]}, "market_delta": {"n": 156, "delta": -0.00012441, "day_ci95": [-0.00877251, 0.00836993]}},
+          "Reverse publisher tags": {"TRAIN": 0.24467987, "TRAIN with reports": 0.24461464, "DEV": 0.24318175, "DEV with reports": 0.24723315, "network_delta": {"n": 156, "delta": 0.06176044, "day_ci95": [0.03459657, 0.08881213]}, "notes_delta": {"n": 156, "delta": 0.00108135, "day_ci95": [-0.00011261, 0.00233147]}, "notes_lineup_delta": {"n": 156, "delta": 0.06138073, "day_ci95": [0.03450346, 0.08814919]}, "market_delta": {"n": 156, "delta": 0.06128417, "day_ci95": [0.03544722, 0.08778828]}},
+          "Lineups · reverse publisher tags": {"TRAIN": 0.2180584, "TRAIN with reports": 0.21008999, "DEV": 0.20414306, "DEV with reports": 0.18588885, "network_delta": {"n": 156, "delta": 0.00041614, "day_ci95": [-0.00048619, 0.00137892]}, "notes_delta": {"n": 156, "delta": -0.06026295, "day_ci95": [-0.08711621, -0.03333136]}, "notes_lineup_delta": {"n": 156, "delta": 3.643e-05, "day_ci95": [-3.164e-05, 0.00010691]}, "market_delta": {"n": 156, "delta": -6.013e-05, "day_ci95": [-0.0087074, 0.00845532]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · how should the model learn from close games?",
+        "note": "All variants see the same pregame articles and numbers. The first seven use price-free targets. A one-possession finish means a final margin of three points or fewer. These labels mix in 30% of a baseline estimated from opponent-adjusted form, rest and home court. Uncertainty weighting ranges from zero to 30% as that baseline approaches 50%. The last three controls blend in the cutoff moneyline for TRAIN labels only. All columns use ordinary Brier.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · scout inputs", "DEV": "DEV", "DEV with reports": "DEV · scout inputs"},
+        "controls": {
+          "plain_delta": "Winner"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.2197258, "DEV": 0.20410687, "DEV with reports": 0.19073572, "plain_delta": {"n": 246, "delta": -0.00900936, "day_ci95": [-0.01704208, -0.00116156]}, "market_delta": {"n": 246, "delta": -0.00057127, "day_ci95": [-0.00813958, 0.00683091]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00057127, "day_ci95": [-0.00683091, 0.00813958]}, "plain_delta": {"n": 246, "delta": -0.00843809, "day_ci95": [-0.01903384, 0.00245749]}},
+          "Winner": {"TRAIN": 0.22211392, "TRAIN with reports": 0.2237304, "DEV": 0.20979777, "DEV with reports": 0.19974508, "network_delta": {"n": 246, "delta": 0.00900936, "day_ci95": [0.00116156, 0.01704208]}, "market_delta": {"n": 246, "delta": 0.00843809, "day_ci95": [-0.00245749, 0.01903384]}},
+          "Equal total weight per class": {"TRAIN": 0.22457219, "TRAIN with reports": 0.2257672, "DEV": 0.21224772, "DEV with reports": 0.20298055, "network_delta": {"n": 246, "delta": 0.01224483, "day_ci95": [0.00097415, 0.02313317]}, "plain_delta": {"n": 246, "delta": 0.00323547, "day_ci95": [-0.00462699, 0.01084775]}, "market_delta": {"n": 246, "delta": 0.01167355, "day_ci95": [-0.00184345, 0.02483589]}},
+          "Win and four margin thresholds": {"TRAIN": 0.22192768, "TRAIN with reports": 0.22424017, "DEV": 0.21100627, "DEV with reports": 0.2000199, "network_delta": {"n": 246, "delta": 0.00928417, "day_ci95": [0.00110212, 0.01781015]}, "plain_delta": {"n": 246, "delta": 0.00027481, "day_ci95": [-0.00239819, 0.00304764]}, "market_delta": {"n": 246, "delta": 0.0087129, "day_ci95": [-0.00240005, 0.01990957]}},
+          "Soften one-possession finishes": {"TRAIN": 0.22247175, "TRAIN with reports": 0.22381705, "DEV": 0.20993644, "DEV with reports": 0.19993371, "network_delta": {"n": 246, "delta": 0.00919798, "day_ci95": [0.00131094, 0.01730927]}, "plain_delta": {"n": 246, "delta": 0.00018862, "day_ci95": [-0.00032644, 0.00074968]}, "market_delta": {"n": 246, "delta": 0.00862671, "day_ci95": [-0.0023333, 0.01939167]}},
+          "Soften randomly chosen games": {"TRAIN": 0.22214218, "TRAIN with reports": 0.22384001, "DEV": 0.20977522, "DEV with reports": 0.19980483, "network_delta": {"n": 246, "delta": 0.00906911, "day_ci95": [0.00109698, 0.01718066]}, "plain_delta": {"n": 246, "delta": 5.975e-05, "day_ci95": [-0.00038751, 0.00050523]}, "market_delta": {"n": 246, "delta": 0.00849783, "day_ci95": [-0.00253422, 0.01914721]}},
+          "Form · more weight near even odds": {"TRAIN": 0.22186861, "TRAIN with reports": 0.2232477, "DEV": 0.20981651, "DEV with reports": 0.19983103, "network_delta": {"n": 246, "delta": 0.0090953, "day_ci95": [0.00107655, 0.01729026]}, "plain_delta": {"n": 246, "delta": 8.594e-05, "day_ci95": [-0.00060504, 0.00075668]}, "market_delta": {"n": 246, "delta": 0.00852403, "day_ci95": [-0.00264824, 0.01926378]}},
+          "Form · matched constant weight": {"TRAIN": 0.2217213, "TRAIN with reports": 0.22319868, "DEV": 0.20981536, "DEV with reports": 0.19980822, "network_delta": {"n": 246, "delta": 0.0090725, "day_ci95": [0.00106317, 0.01725771]}, "plain_delta": {"n": 246, "delta": 6.314e-05, "day_ci95": [-0.00059547, 0.00071215]}, "market_delta": {"n": 246, "delta": 0.00850122, "day_ci95": [-0.00258299, 0.01923976]}},
+          "Price target · 30%": {"TRAIN": 0.221162, "TRAIN with reports": 0.22224807, "DEV": 0.20971921, "DEV with reports": 0.19956379, "network_delta": {"n": 246, "delta": 0.00882807, "day_ci95": [0.00136751, 0.0164864]}, "plain_delta": {"n": 246, "delta": -0.00018129, "day_ci95": [-0.00132192, 0.00103795]}, "market_delta": {"n": 246, "delta": 0.00825679, "day_ci95": [-0.00222522, 0.01852914]}},
+          "Price target · more weight near even odds": {"TRAIN": 0.2217181, "TRAIN with reports": 0.22293076, "DEV": 0.20955153, "DEV with reports": 0.19947277, "network_delta": {"n": 246, "delta": 0.00873705, "day_ci95": [0.00112679, 0.01652892]}, "plain_delta": {"n": 246, "delta": -0.00027231, "day_ci95": [-0.0008151, 0.00028259]}, "market_delta": {"n": 246, "delta": 0.00816578, "day_ci95": [-0.00249413, 0.0185448]}},
+          "Price target · matched constant weight": {"TRAIN": 0.22159351, "TRAIN with reports": 0.22280025, "DEV": 0.20957541, "DEV with reports": 0.19948646, "network_delta": {"n": 246, "delta": 0.00875073, "day_ci95": [0.00113507, 0.01652063]}, "plain_delta": {"n": 246, "delta": -0.00025863, "day_ci95": [-0.00076982, 0.00026473]}, "market_delta": {"n": 246, "delta": 0.00817946, "day_ci95": [-0.0024912, 0.0185922]}}
         }
       },
       {
@@ -1690,7 +1788,7 @@
         "title": "Does the gate help on two-PDF games?",
         "note": "This subgroup has both teams’ PDFs available. These models use preview text and pregame source flags. They do not read those PDFs. The network learns from 5,829 earlier-season predictions, including estimates of confidence, model disagreement, article length and source coverage. For the initial 2018–19 season it falls back to lineups. The fixed blend optimizes one weight on the same training rows. Only the adjustment gate sees the proposed change to the lineup forecast in place of a standalone text probability.",
         "games": {"TRAIN": 5829, "TRAIN with reports": 153, "DEV": 1794, "DEV with reports": 87},
-        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · two PDFs", "DEV": "DEV", "DEV with reports": "DEV · two PDFs"},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · two PDFs available", "DEV": "DEV", "DEV with reports": "DEV · two PDFs available"},
         "controls": {
           "fixed_delta": "Fixed blend"
         },
@@ -2500,7 +2598,7 @@
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     },
     "reasoning": {
-      "panels": ["Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
+      "panels": ["Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
       "findings": ["Training the text reader to predict four basketball factors with pregame support improved DEV Brier from 0.24164 to 0.23953. The earlier-season scores were nearly equal. One publisher provided 1,760 DEV articles.", "The small lineup adjustment reached 0.20391 on DEV and 0.20399 on quoted games. A simultaneous date interval across 44 factor comparisons includes zero for the gain against lineups. The moneyline still leads at 0.20142. Keep the lineup forecast as the benchmark.", "On all 1,794 DEV games, the compact Qwen adapter with pregame measurements scored 0.20980. Logistic regression on those measurements alone scored 0.20812. These readings precede the long-form agents."],
       "fit": 13208,
       "dev": 1794,
@@ -3447,6 +3545,983 @@
               "projection_cap": [-0.0002554480758937346, -0.000576200169593195, 6.530401780572578e-05]
             }
           }
+        },
+        "targets-small": {
+          "scores": {
+            "early": {
+              "prior": [5829, 0.2221139198377474, 0.23108136052913753, 0.2916874332991868, 0.023789525112569546],
+              "smooth": [5829, 0.22116200429136745, 0.2288453364944368, 0.2901806763341545, 0.012600603794781621],
+              "balanced": [5829, 0.22457218804859164, 0.2249451053146033, 0.28820863448352185, -0.05131543238085996],
+              "uncertain": [5829, 0.22171810387543753, 0.22957131537355857, 0.29080721750464755, 0.014045174177534729],
+              "constant": [5829, 0.22159351345947345, 0.22935767560519577, 0.2904165142306958, 0.013209721292398625],
+              "softform": [5829, 0.22186860549115586, 0.2287751724659176, 0.290014040407183, 0.005743799882281561],
+              "fixedform": [5829, 0.22172130051503675, 0.22898347637077232, 0.29012776427621045, 0.008840888523895963],
+              "close": [5829, 0.2224717502842828, 0.23066865860489932, 0.2924013662128081, 0.017090717026045768],
+              "randomclose": [5829, 0.22214218057119356, 0.2304450720569042, 0.2913554387429323, 0.017972256403514176],
+              "ordinal": [5829, 0.22192767781150868, 0.22950298784598294, 0.2911181500386685, 0.011715931262195283],
+              "prior_calibrated": [5829, 0.22087539427245287, 0.22582200179286732, 0.27997678508366103, -0.01275118029180143],
+              "smooth_calibrated": [5829, 0.2201930695245925, 0.22745461358078503, 0.28126693959668597, 0.007331177295087278],
+              "balanced_calibrated": [5829, 0.22079427881863395, 0.22653123339472805, 0.2807142061781214, -0.005882330841944085],
+              "uncertain_calibrated": [5829, 0.2207183406666674, 0.22664516966608883, 0.2807884811818434, -0.004286364178866985],
+              "constant_calibrated": [5829, 0.22063195619593864, 0.22717342470710433, 0.2812773193808098, 0.0010588927476515588],
+              "softform_calibrated": [5829, 0.2209911522263172, 0.22666776823535262, 0.28043870134138044, -0.00654426269074155],
+              "fixedform_calibrated": [5829, 0.22083221425016794, 0.2268683328970541, 0.28091611278730977, -0.0033608294684671263],
+              "close_calibrated": [5829, 0.22135215703129327, 0.22624624302884697, 0.2799347007161268, -0.013479297199144752],
+              "randomclose_calibrated": [5829, 0.22102593429773956, 0.22671253651134715, 0.2809776045741466, -0.006304689780517844],
+              "ordinal_calibrated": [5829, 0.22077246892484234, 0.22838749708154152, 0.28223168252527736, 0.010439279692359579]
+            },
+            "dev": {
+              "prior": [1794, 0.2097977704473556, 0.21372741425393932, 0.2860242705864279, 0.015188847684042907],
+              "smooth": [1794, 0.2097192122549543, 0.21420340009632322, 0.28739057680384705, 0.022540281646144696],
+              "balanced": [1794, 0.21224772146358842, 0.2110972459186572, 0.2824616685231593, -0.05127898281193032],
+              "uncertain": [1794, 0.2095515334906699, 0.21348044672235228, 0.28635738788852455, 0.015243274843945285],
+              "constant": [1794, 0.20957541406102972, 0.21349317205496732, 0.28638061371940543, 0.01510335231114723],
+              "softform": [1794, 0.20981651016569103, 0.21334816733186235, 0.2856232421839449, 0.010001471677302915],
+              "fixedform": [1794, 0.20981536441843832, 0.21335099673898278, 0.2859100213083416, 0.010049122619290017],
+              "close": [1794, 0.20993643909248172, 0.2140171450032552, 0.2874915402638593, 0.01727926594474111],
+              "randomclose": [1794, 0.2097752236545463, 0.21342715615392405, 0.28584412274722826, 0.011577904755986787],
+              "ordinal": [1794, 0.21100627392790006, 0.2165240851761293, 0.2903234058364475, 0.03603079001997559],
+              "prior_calibrated": [1794, 0.20940110419010663, 0.21147098007865506, 0.2733050584148539, -0.010454100396328764],
+              "smooth_calibrated": [1794, 0.20912907713764142, 0.21312390444899398, 0.276541965925732, 0.014681280042755096],
+              "balanced_calibrated": [1794, 0.20926009722937003, 0.21199163258296777, 0.2739282087838874, -0.0018553912660225884],
+              "uncertain_calibrated": [1794, 0.20901894453406722, 0.2119858483329145, 0.2747098743706512, 0.001261900472587945],
+              "constant_calibrated": [1794, 0.20904012940223998, 0.21224047905023144, 0.27537460121752616, 0.00435090970233796],
+              "softform_calibrated": [1794, 0.20941665170229293, 0.21248743463972197, 0.27453993110473573, 0.0025288540887991144],
+              "fixedform_calibrated": [1794, 0.20933791112444639, 0.21231570718794016, 0.27498083868843964, 0.0013846661704002435],
+              "close_calibrated": [1794, 0.20927665588097139, 0.21182800588967401, 0.27359722586916724, -0.0042729387891194785],
+              "randomclose_calibrated": [1794, 0.20934338760513702, 0.21177126924171802, 0.2739819298099287, -0.00577001198764315],
+              "ordinal_calibrated": [1794, 0.21009786796157937, 0.21518946872208594, 0.27852293832224234, 0.028797123972168475]
+            }
+          },
+          "earlier": {
+            "contrasts": 21,
+            "max_t": 2.7963822423808113,
+            "intervals": {
+              "smooth": [-0.0009519155463798856, -0.001614146213084301, -0.00028968487967547007],
+              "smooth_calibrated": [-0.0006823247478604382, -0.0014789516179987685, 0.00011430212227789207],
+              "balanced": [0.002458268210844264, -0.00023758909510809357, 0.005154125516796622],
+              "balanced_calibrated": [-8.111545381894962e-05, -0.00045915624233442743, 0.00029692533469652816],
+              "uncertain": [-0.00039581596230981353, -0.0009107231773372595, 0.0001190912527176324],
+              "uncertain_calibrated": [-0.00015705360578552693, -0.0006060367489223774, 0.00029192953735132345],
+              "constant": [-0.0005204063782738962, -0.0011204252247839501, 7.96124682361577e-05],
+              "constant_calibrated": [-0.0002434380765142206, -0.0008563704438063909, 0.0003694942907779498],
+              "softform": [-0.00024531434659154654, -0.0009956465018176167, 0.0005050178086345237],
+              "softform_calibrated": [0.0001157579538642926, -0.00029348283962523345, 0.0005249987473538186],
+              "fixedform": [-0.00039261932271058593, -0.0010700894405085459, 0.00028485079508737394],
+              "fixedform_calibrated": [-4.318002228495621e-05, -0.0005209831355237209, 0.0004346230909538084],
+              "close": [0.0003578304465353782, -0.0001440189873075676, 0.000859679880378324],
+              "close_calibrated": [0.0004767627588404187, 4.664144686397203e-05, 0.0009068840708168653],
+              "randomclose": [2.8260733446146404e-05, -0.0002794305203850712, 0.00033595198727736394],
+              "randomclose_calibrated": [0.00015054002528664556, -0.0001499731093457716, 0.0004510531599190627],
+              "ordinal": [-0.0001862420262386741, -0.0011249360485759534, 0.0007524519960986051],
+              "ordinal_calibrated": [-0.00010292534761054938, -0.0011614496046767476, 0.0009555989094556489],
+              "close_randomclose": [0.0003295697130892321, -1.5036679499375722e-05, 0.0006741761056778398],
+              "uncertain_constant": [0.00012459041596408278, -1.4369418282000261e-05, 0.00026355025021016583],
+              "softform_fixedform": [0.00014730497611903996, -5.64917084651226e-05, 0.00035110166070320253]
+            }
+          },
+          "dev": {
+            "contrasts": 21,
+            "max_t": 2.6822693001951494,
+            "intervals": {
+              "smooth": [-7.855819240129157e-05, -0.0006793628364690868, 0.0005222464516665037],
+              "smooth_calibrated": [-0.0002720270524652186, -0.0018584598317753938, 0.0013144057268449567],
+              "balanced": [0.002449951016232796, -0.0018490684183388277, 0.00674897045080442],
+              "balanced_calibrated": [-0.00014100696073655845, -0.0006925597942942327, 0.0004105458728211159],
+              "uncertain": [-0.0002462369566856929, -0.0005235108996897124, 3.103698631832662e-05],
+              "uncertain_calibrated": [-0.0003821596560393925, -0.0011400678808314176, 0.00037574856875263263],
+              "constant": [-0.00022235638632588063, -0.0004817460342174163, 3.703326156565505e-05],
+              "constant_calibrated": [-0.0003609747878666462, -0.0013059463136171159, 0.0005839967378838234],
+              "softform": [1.8739718335448007e-05, -0.00037543327601793236, 0.0004129127126888284],
+              "softform_calibrated": [1.5547512186312008e-05, -0.0007969054611040276, 0.0008280004854766516],
+              "fixedform": [1.7593971082729676e-05, -0.0003567239259775033, 0.0003919118681429627],
+              "fixedform_calibrated": [-6.319306566022154e-05, -0.000807443836242468, 0.0006810577049220249],
+              "close": [0.0001386686451261036, -0.00013397904830065853, 0.00041131633855286576],
+              "close_calibrated": [-0.00012444830913522215, -0.0005455106798277367, 0.0002966140615572923],
+              "randomclose": [-2.2546792809349136e-05, -0.00027236408080191424, 0.00022727049518321598],
+              "randomclose_calibrated": [-5.771658496958538e-05, -0.00035309783169114865, 0.00023766466175197787],
+              "ordinal": [0.0012085034805444754, -0.0002759625646062468, 0.0026929695256951974],
+              "ordinal_calibrated": [0.0006967637714727689, -0.0018316415204719765, 0.0032251690634175142],
+              "close_randomclose": [0.00016121543793545275, -0.00028208555502947714, 0.0006045164309003827],
+              "uncertain_constant": [-2.3880570359812265e-05, -9.200892878988276e-05, 4.4247788070258226e-05],
+              "softform_fixedform": [1.1457472527183233e-06, -9.078019601909013e-05, 9.307169052452678e-05]
+            }
+          }
+        },
+        "trust-small-reader-prior": {
+          "folds": {
+            "2018": {
+              "pick": "network",
+              "fit": 3690,
+              "constant": 0.20247151210256428,
+              "mean": 0.30618761663109334,
+              "spread": 0.29406401248464786,
+              "sources": {
+                "1": [117, 0.3593699214542205],
+                "2": [930, 0.33787217730135527],
+                "3": [170, 0.11757178912350141],
+                "4": [13, 0.027396815757338818]
+              }
+            },
+            "2019": {
+              "pick": "pooled",
+              "fit": 4920,
+              "constant": 0.1583749012264721,
+              "mean": 0.30831571263362273,
+              "spread": 0.2990312049820846,
+              "sources": {
+                "1": [274, 0.2807837870128344],
+                "2": [744, 0.3301044569575473],
+                "3": [41, 0.09692356246523559]
+              }
+            },
+            "2020": {
+              "pick": "numeric",
+              "fit": 5979,
+              "constant": 0.1561948843759316,
+              "mean": 0.5170928792905114,
+              "spread": 0.3160007918808547,
+              "sources": {
+                "0": [1, 0.4850899577140808],
+                "1": [272, 0.5246722796231659],
+                "2": [430, 0.6729386452780387],
+                "3": [343, 0.3443632721290014],
+                "4": [34, 0.22894528849214754]
+              }
+            },
+            "2021": {
+              "pick": "numeric",
+              "fit": 7059,
+              "constant": 0.21302640000824308,
+              "mean": 0.3144500153230094,
+              "spread": 0.22829418674277469,
+              "sources": {
+                "1": [298, 0.21344881360387843],
+                "2": [561, 0.38829278671672424],
+                "3": [336, 0.2872031220523197],
+                "4": [35, 0.2523791438766888]
+              }
+            },
+            "2022": {
+              "pick": "numeric",
+              "fit": 8289,
+              "constant": 0.26378052349495956,
+              "mean": 0.38077232745150486,
+              "spread": 0.22544521748599547,
+              "sources": {
+                "1": [51, 0.24090646559774292],
+                "2": [658, 0.38563545333295157],
+                "3": [450, 0.3804912369263669],
+                "4": [71, 0.4379513818298427]
+              }
+            },
+            "2023": {
+              "pick": "numeric",
+              "fit": 9519,
+              "constant": 0.2575683315997,
+              "mean": 0.28776575310296953,
+              "spread": 0.21109199636694861,
+              "sources": {
+                "1": [1, 0.385469913482666],
+                "2": [1195, 0.2957957110558656],
+                "3": [511, 0.2766596281576588],
+                "4": [87, 0.24157869486116815]
+              }
+            }
+          },
+          "bands": {
+            "earlier": {
+              "contrasts": 16,
+              "max_t": 2.623385588146153,
+              "intervals": {
+                "constant_stats": [-0.0006296844331881492, -0.001211877652737326, -4.749121363897227e-05],
+                "numeric_stats": [-0.0021104506745044404, -0.0034823029436896052, -0.0007385984053192756],
+                "confidence_stats": [-0.0004161961339125776, -0.0010423747314240793, 0.00020998246359892417],
+                "group_stats": [-0.0006758604694532085, -0.001290481629947082, -6.123930895933515e-05],
+                "pooled_stats": [-0.0002237377318285773, -0.001880078182930149, 0.0014326027192729945],
+                "guarded_stats": [-0.0005081332505463833, -0.0018855031385972775, 0.0008692366375045111],
+                "weak_stats": [-0.00016749677413541622, -0.0019186370375726437, 0.0015836434893018113],
+                "shuffled_stats": [-0.00037491681418860926, -0.0014196334614668576, 0.0006697998330896392],
+                "pick_stats": [-0.0017221917397733865, -0.003069006313347531, -0.0003753771661992422],
+                "numeric_fixed_stats": [-0.002014540368970064, -0.003362788297933384, -0.0006662924400067446],
+                "pooled_constant": [0.0004059467013595699, -0.000845788660566698, 0.0016576820632858379],
+                "pooled_numeric": [0.0018867129426758643, 0.0007271545281006464, 0.003046271357251082],
+                "pooled_confidence": [0.00019245840208399802, -0.00110576216171812, 0.001490678965886116],
+                "pooled_group": [0.00045212273762463027, -0.0008010040756780174, 0.001705249550927278],
+                "pooled_shuffled": [0.00015117908236003024, -0.0009188931595082155, 0.001221251324228276],
+                "pick_constant": [-0.0010925073065852402, -0.00212082556234733, -6.418905082315025e-05]
+              }
+            },
+            "dev": {
+              "contrasts": 16,
+              "max_t": 2.669706888099894,
+              "intervals": {
+                "constant_stats": [0.0006365157572068171, -0.000356695256408866, 0.0016297267708225002],
+                "numeric_stats": [0.0015789952037895034, 1.3902982808494625e-05, 0.0031440874247705124],
+                "confidence_stats": [0.0006381460998268542, -0.00044824312339448666, 0.001724535323048195],
+                "group_stats": [0.0008024092782139484, -0.00034256366933049006, 0.001947382225758387],
+                "pooled_stats": [0.0009657099502447161, -0.0002780555357896128, 0.002209475436279045],
+                "guarded_stats": [0.0008821750749924427, -0.00023175335800457956, 0.001996103507989465],
+                "weak_stats": [0.0010020598824137716, -0.00034016876078445243, 0.0023442885256119957],
+                "shuffled_stats": [0.0010693778292169495, -0.0002020136406917024, 0.0023407692991256014],
+                "pick_stats": [0.0015789952037895034, 1.3902982808494625e-05, 0.0031440874247705124],
+                "numeric_fixed_stats": [0.0017868710830187093, 0.0001354653142179804, 0.0034382768518194384],
+                "pooled_constant": [0.0003291941930378992, -0.000570186998845651, 0.0012285753849214493],
+                "pooled_numeric": [-0.000613285253544787, -0.0018593664179682695, 0.0006327959108786954],
+                "pooled_confidence": [0.0003275638504178621, -0.0006006193417508132, 0.0012557470425865374],
+                "pooled_group": [0.00016330067203076777, -0.0007678925011353703, 0.001094493845196906],
+                "pooled_shuffled": [-0.00010366787897223264, -0.0010584661817366176, 0.0008511304237921523],
+                "pick_constant": [0.0009424794465826858, -0.0005357111491887831, 0.0024206700423541547]
+              }
+            },
+            "quoted": {
+              "contrasts": 17,
+              "max_t": 2.7040618495128874,
+              "intervals": {
+                "constant_stats": [0.0006168204315859553, -0.00039164956707382647, 0.001625290430245737],
+                "numeric_stats": [0.0015932596286562279, 1.797837205925871e-05, 0.003168540885253197],
+                "confidence_stats": [0.0006200612269498908, -0.0004782223637647691, 0.0017183448176645508],
+                "group_stats": [0.0007790892270635374, -0.0003820005892125719, 0.0019401790433396468],
+                "pooled_stats": [0.0009521590363397132, -0.0003001839547965777, 0.0022045020274760042],
+                "guarded_stats": [0.0008698838531973458, -0.0002528809759873227, 0.0019926486823820143],
+                "weak_stats": [0.0009875219325921963, -0.0003603398310416074, 0.002335383696226],
+                "shuffled_stats": [0.0010388919465159217, -0.0002466967518089764, 0.00232448064484082],
+                "pick_stats": [0.0015932596286562279, 1.797837205925871e-05, 0.003168540885253197],
+                "numeric_fixed_stats": [0.0017989969969653648, 0.00014606837367620615, 0.0034519256202545237],
+                "pooled_constant": [0.0003353386047537581, -0.0005684028034252508, 0.0012390800129327669],
+                "pooled_numeric": [-0.0006411005923165134, -0.001886741943416208, 0.0006045407587831813],
+                "pooled_confidence": [0.00033209780938982193, -0.0006036493170370762, 0.00126784493581672],
+                "pooled_group": [0.00017306980927617627, -0.0007624486907525565, 0.0011085883093049091],
+                "pooled_shuffled": [-8.67329101762077e-05, -0.001049143211782638, 0.0008756773914302226],
+                "pick_constant": [0.0009764391970702709, -0.0005119165218730032, 0.0024647949160135447],
+                "pooled_market": [0.0037250779382352684, 0.00032054709468671986, 0.007129608781783817]
+              }
+            },
+            "matched": {
+              "contrasts": 17,
+              "max_t": 2.720936546133862,
+              "intervals": {
+                "constant_stats": [0.001483706563244869, -0.0013105137877959638, 0.0042779269142857014],
+                "numeric_stats": [0.0026478412599412466, -0.0016951375343387007, 0.0069908200542211935],
+                "confidence_stats": [0.0014053347770478684, -0.001478600868191437, 0.0042892704222871735],
+                "group_stats": [0.0016274170521473226, -0.0014118734713976483, 0.004666707575692293],
+                "pooled_stats": [0.0013157998088124214, -0.0017471803608653316, 0.0043787799784901745],
+                "guarded_stats": [0.001487051150268865, -0.001652381570049399, 0.004626483870587129],
+                "weak_stats": [0.0009147220466524242, -0.0022311868265919156, 0.004060630919896764],
+                "shuffled_stats": [0.00253976438456323, -0.0015060971034474673, 0.0065856258725739275],
+                "pick_stats": [0.0026478412599412466, -0.0016951375343387007, 0.0069908200542211935],
+                "numeric_fixed_stats": [0.0037407788500677065, -0.001169315259086476, 0.00865087295922189],
+                "pooled_constant": [-0.00016790675443244759, -0.0020143991713625457, 0.0016785856624976507],
+                "pooled_numeric": [-0.0013320414511288257, -0.0045711039536712635, 0.0019070210514136121],
+                "pooled_confidence": [-8.953496823544736e-05, -0.0020398884290468797, 0.001860818492575985],
+                "pooled_group": [-0.0003116172433349012, -0.0022101452337896553, 0.0015869107471198531],
+                "pooled_shuffled": [-0.0012239645757508098, -0.0039776941851305, 0.0015297650336288805],
+                "pick_constant": [0.001164134696696379, -0.002860411302645074, 0.005188680696037833],
+                "pooled_market": [0.000744525301020082, -0.009574271802100803, 0.011063322404140966]
+              }
+            },
+            "double": {
+              "contrasts": 17,
+              "max_t": 2.7234160057623686,
+              "intervals": {
+                "constant_stats": [0.0006840747254007214, -0.00375093253250126, 0.0051190819833027024],
+                "numeric_stats": [0.0012484124969529668, -0.0047105096009312595, 0.007207334594837193],
+                "confidence_stats": [-6.190138239152288e-05, -0.004926709109218698, 0.004802906344435653],
+                "group_stats": [0.0006212987864753162, -0.003505105209785195, 0.004747702782735828],
+                "pooled_stats": [0.000921336992587734, -0.0029041196759999046, 0.004746793661175373],
+                "guarded_stats": [0.0006458102239922341, -0.0034247605412604395, 0.004716380989244907],
+                "weak_stats": [0.0006339060125515957, -0.0023797088841606695, 0.003647520909263861],
+                "shuffled_stats": [0.0022343355098326046, -0.00529505532092401, 0.00976372634058922],
+                "pick_stats": [0.0012484124969529668, -0.0047105096009312595, 0.007207334594837193],
+                "numeric_fixed_stats": [0.0014667951554954847, -0.004585022771416898, 0.0075186130824078665],
+                "pooled_constant": [0.00023726226718701228, -0.0025928475366960363, 0.003067372071070061],
+                "pooled_numeric": [-0.00032707550436523336, -0.004534669275021588, 0.0038805182662911214],
+                "pooled_confidence": [0.0009832383749792566, -0.002531395793513501, 0.004497872543472014],
+                "pooled_group": [0.0003000382061124176, -0.002382034821522879, 0.0029821112337477147],
+                "pooled_shuffled": [-0.0013129985172448703, -0.006662648591883687, 0.004036651557393947],
+                "pick_constant": [0.0005643377715522457, -0.004836137978436798, 0.005964813521541289],
+                "pooled_market": [0.002917958023284739, -0.011873226639785645, 0.017709142686355123]
+              }
+            }
+          }
+        },
+        "trust-small-scout-prior-edit-blind-all": {
+          "folds": {
+            "2018": {
+              "pick": "network",
+              "fit": 3690,
+              "constant": 0.24066481464023576,
+              "mean": 0.2598464204053341,
+              "spread": 0.2735012403502192,
+              "sources": {
+                "1": [117, 0.28671798843126267],
+                "2": [930, 0.29369394567955326],
+                "3": [170, 0.06943374565282069],
+                "4": [13, 0.0866143237799406]
+              }
+            },
+            "2019": {
+              "pick": "guarded",
+              "fit": 4920,
+              "constant": 0.11334808299348914,
+              "mean": 0.31825487495004706,
+              "spread": 0.3512770834940338,
+              "sources": {
+                "1": [274, 0.11987667883122612],
+                "2": [744, 0.4041672886786757],
+                "3": [41, 0.08500584866851568]
+              }
+            },
+            "2020": {
+              "pick": "numeric",
+              "fit": 5979,
+              "constant": 0.14973972796745608,
+              "mean": 0.4632945849435163,
+              "spread": 0.3173369788604805,
+              "sources": {
+                "0": [1, 0.10473811626434326],
+                "1": [262, 0.48796829614319076],
+                "2": [422, 0.6110331419594939],
+                "3": [310, 0.2909010161518029],
+                "4": [31, 0.20088633140098425],
+                "5": [54, 0.3359804230707663]
+              }
+            },
+            "2021": {
+              "pick": "numeric",
+              "fit": 7059,
+              "constant": 0.24583563962607324,
+              "mean": 0.24451253799100717,
+              "spread": 0.2682669441544956,
+              "sources": {
+                "1": [288, 0.12901417123309025],
+                "2": [550, 0.34725517256524074],
+                "3": [308, 0.201987694005494],
+                "4": [30, 0.10204153579349319],
+                "5": [54, 0.13575073473017524]
+              }
+            },
+            "2022": {
+              "pick": "numeric",
+              "fit": 8289,
+              "constant": 0.3054029088391894,
+              "mean": 0.4045595779810555,
+              "spread": 0.2468508893862033,
+              "sources": {
+                "1": [51, 0.213279989748901],
+                "2": [647, 0.4155333878535783],
+                "3": [417, 0.40837062735387464],
+                "4": [61, 0.41432452778957907],
+                "5": [54, 0.41326947586128004]
+              }
+            },
+            "2023": {
+              "pick": "numeric",
+              "fit": 9519,
+              "constant": 0.29617228288014447,
+              "mean": 0.30267097987130764,
+              "spread": 0.23476974195823064,
+              "sources": {
+                "1": [1, 0.6006633043289185],
+                "2": [1180, 0.3401031445569785],
+                "3": [481, 0.24828628850268228],
+                "4": [72, 0.16804891033098102],
+                "5": [60, 0.15906896156569322]
+              }
+            }
+          },
+          "bands": {
+            "earlier": {
+              "contrasts": 16,
+              "max_t": 2.634772723988349,
+              "intervals": {
+                "constant_stats": [-0.0007038918509535093, -0.0013547596714041472, -5.302403050287143e-05],
+                "numeric_stats": [-0.0021104506745044404, -0.003488257641395967, -0.0007326437076129138],
+                "confidence_stats": [-0.0007050906446338945, -0.0014992525683999681, 8.907127913217931e-05],
+                "group_stats": [-0.0007786987636324492, -0.0014891788641084062, -6.821866315649217e-05],
+                "pooled_stats": [-0.0008690762179635576, -0.002498398671267699, 0.000760246235340584],
+                "guarded_stats": [-0.0011390970162686671, -0.002523049994397962, 0.0002448559618606278],
+                "weak_stats": [-0.0008603306293038946, -0.002548018222331574, 0.0008273569637237849],
+                "shuffled_stats": [-0.00022055536961305852, -0.0014490737856728596, 0.0010079630464467425],
+                "pick_stats": [-0.001937202847481253, -0.0032722870756754065, -0.0006021186192870997],
+                "numeric_fixed_stats": [-0.002014540368970064, -0.003368640538025514, -0.0006604401999146146],
+                "pooled_constant": [-0.00016518436701004976, -0.0013997886151443178, 0.0010694198811242181],
+                "pooled_numeric": [0.0012413744565408864, 0.00017235503652280465, 0.002310393876558968],
+                "pooled_confidence": [-0.0001639855733296673, -0.0013692029838528828, 0.001041231837193548],
+                "pooled_group": [-9.037745433111424e-05, -0.0013017329124622315, 0.0011209780038000032],
+                "pooled_shuffled": [-0.0006485208483504994, -0.0019389197848695716, 0.0006418780881685728],
+                "pick_constant": [-0.0012333109965277497, -0.00224278812067671, -0.00022383387237878954]
+              }
+            },
+            "dev": {
+              "contrasts": 16,
+              "max_t": 2.6687121491251373,
+              "intervals": {
+                "constant_stats": [0.0008197165492650964, -0.0003457188831366006, 0.001985151981666793],
+                "numeric_stats": [0.0015789952037895034, 1.448613979783994e-05, 0.003143504267781167],
+                "confidence_stats": [0.0006411756836745403, -0.0005776109193918956, 0.0018599622867409762],
+                "group_stats": [0.0010367576809013894, -0.00032073165093466174, 0.002394247012737441],
+                "pooled_stats": [0.0009536175679624999, -0.0004130103878980619, 0.0023202455238230616],
+                "guarded_stats": [0.0009053117646572043, -0.00030259083314241654, 0.0021132143624568254],
+                "weak_stats": [0.0010784514436158385, -0.00042632020142847416, 0.002583223088660151],
+                "shuffled_stats": [0.0011383935587673246, -0.0003803028311020226, 0.002657089948636672],
+                "pick_stats": [0.0015789952037895034, 1.448613979783994e-05, 0.003143504267781167],
+                "numeric_fixed_stats": [0.0017868710830187093, 0.0001360806318353139, 0.0034376615342021047],
+                "pooled_constant": [0.00013390101869740324, -0.0008874433216011903, 0.0011552453589959968],
+                "pooled_numeric": [-0.0006253776358270032, -0.0018908361419734186, 0.0006400808703194123],
+                "pooled_confidence": [0.00031244188428795894, -0.000741139191312802, 0.0013660229598887199],
+                "pooled_group": [-8.314011293888884e-05, -0.0011540291763568833, 0.0009877489504791055],
+                "pooled_shuffled": [-0.00018477599080482635, -0.0016159786515739035, 0.0012464266699642509],
+                "pick_constant": [0.0007592786545244063, -0.0007912845899305593, 0.002309841898979372]
+              }
+            },
+            "quoted": {
+              "contrasts": 17,
+              "max_t": 2.707717441395152,
+              "intervals": {
+                "constant_stats": [0.0007972529062601692, -0.00038910817787820087, 0.001983613990398539],
+                "numeric_stats": [0.0015932596286562279, 1.5848766416201067e-05, 0.0031706704908962546],
+                "confidence_stats": [0.0006209143935662808, -0.0006120260665104688, 0.0018538548536430302],
+                "group_stats": [0.001010004424734537, -0.0003714284190948719, 0.002391437268563946],
+                "pooled_stats": [0.0009473107593537524, -0.0004245828079064353, 0.00231920432661394],
+                "guarded_stats": [0.0008969493681914509, -0.00031825026181032587, 0.0021121489981932276],
+                "weak_stats": [0.0010713269517651214, -0.00043891873447536914, 0.0025815726380056117],
+                "shuffled_stats": [0.0011117350726224534, -0.0004282883875604453, 0.002651758532805352],
+                "pick_stats": [0.0015932596286562279, 1.5848766416201067e-05, 0.0031706704908962546],
+                "numeric_fixed_stats": [0.0017989969969653648, 0.00014383379740039084, 0.003454160196530339],
+                "pooled_constant": [0.0001500578530935834, -0.0008780798983057193, 0.0011781956044928862],
+                "pooled_numeric": [-0.0006459488693024742, -0.001912145514876713, 0.0006202477762717646],
+                "pooled_confidence": [0.0003263963657874709, -0.0007366200751625811, 0.001389412806737523],
+                "pooled_group": [-6.269366538078356e-05, -0.001143455991263949, 0.0010180686605023817],
+                "pooled_shuffled": [-0.00016442431326870138, -0.001604351861964133, 0.0012755032354267303],
+                "pick_constant": [0.0007960067223960572, -0.0007695482915006711, 0.0023615617362927853],
+                "pooled_market": [0.0037202296612493086, 0.0002843230013055689, 0.007156136321193048]
+              }
+            },
+            "matched": {
+              "contrasts": 17,
+              "max_t": 2.6833563657546127,
+              "intervals": {
+                "constant_stats": [0.0024654223570374193, -0.005271385269888783, 0.010202229983963623],
+                "numeric_stats": [-0.0027364213276837913, -0.011162015171297375, 0.005689172515929793],
+                "confidence_stats": [0.001260443384427812, -0.005550532671118387, 0.008071419439974012],
+                "group_stats": [0.002137556201904132, -0.004730408654973754, 0.009005521058782018],
+                "pooled_stats": [-0.0007883152179921732, -0.004269851984789167, 0.0026932215488048206],
+                "guarded_stats": [0.00023085699240357177, -0.005519235412120688, 0.005980949396927831],
+                "weak_stats": [-0.0007314151451035623, -0.0028675649871759915, 0.0014047346969688667],
+                "shuffled_stats": [0.005737206244137377, -0.005893832504458022, 0.017368244992732776],
+                "pick_stats": [-0.0027364213276837913, -0.011162015171297375, 0.005689172515929793],
+                "numeric_fixed_stats": [-0.0018103075580013655, -0.013014137357201177, 0.009393522241198445],
+                "pooled_constant": [-0.0032537375750295917, -0.008257489206189123, 0.001750014056129939],
+                "pooled_numeric": [0.0019481061096916182, -0.005479356850112984, 0.00937556906949622],
+                "pooled_confidence": [-0.0020487586024199853, -0.006237286331952252, 0.002139769127112281],
+                "pooled_group": [-0.002925871419896307, -0.007121296374477329, 0.0012695535346847154],
+                "pooled_shuffled": [-0.006525521462129551, -0.01574421332354902, 0.0026931703992899188],
+                "pick_constant": [-0.0052018436847212106, -0.014384262974011876, 0.003980575604569456],
+                "pooled_market": [0.009967441192426856, -0.008966650045629517, 0.02890153243048323]
+              }
+            },
+            "double": {
+              "contrasts": 17,
+              "max_t": 2.718263054765941,
+              "intervals": {
+                "constant_stats": [0.0018746631812647974, -0.003420774012310624, 0.007170100374840218],
+                "numeric_stats": [0.0012484124969529668, -0.00469923477787927, 0.007196059771785203],
+                "confidence_stats": [0.00032227397869038306, -0.005228099140731091, 0.005872647098111856],
+                "group_stats": [0.0016903046026789448, -0.0034260546348377947, 0.006806663840195685],
+                "pooled_stats": [0.00028570955003343155, -0.0022452923873820265, 0.0028167114874488894],
+                "guarded_stats": [0.00129142760402569, -0.002505447979936463, 0.005088303187987843],
+                "weak_stats": [7.5679944059498654e-06, -0.0019282167874174686, 0.0019433527762293685],
+                "shuffled_stats": [0.002987537541999708, -0.00549715074302988, 0.011472225827029295],
+                "pick_stats": [0.0012484124969529668, -0.00469923477787927, 0.007196059771785203],
+                "numeric_fixed_stats": [0.0014667951554954847, -0.004573572181000046, 0.007507162491991015],
+                "pooled_constant": [-0.0015889536312313653, -0.005639965344242483, 0.002462058081779752],
+                "pooled_numeric": [-0.0009627029469195351, -0.005457940249098614, 0.0035325343552595435],
+                "pooled_confidence": [-3.6564428656951376e-05, -0.004455168951061431, 0.004382040093747528],
+                "pooled_group": [-0.0014045950526455134, -0.00527355487735022, 0.0024643647720591936],
+                "pooled_shuffled": [-0.002701827991966277, -0.010000670741110874, 0.004597014757178319],
+                "pick_constant": [-0.0006262506843118294, -0.006680670795586292, 0.005428169426962633],
+                "pooled_market": [0.002282330580730438, -0.012470225782183056, 0.017034886943643933]
+              }
+            }
+          }
+        },
+        "trust-small-scout-prior-edit-guided-all": {
+          "folds": {
+            "2018": {
+              "pick": "network",
+              "fit": 3690,
+              "constant": 0.24066481464023576,
+              "mean": 0.2598464204053341,
+              "spread": 0.2735012403502192,
+              "sources": {
+                "1": [117, 0.28671798843126267],
+                "2": [930, 0.29369394567955326],
+                "3": [170, 0.06943374565282069],
+                "4": [13, 0.0866143237799406]
+              }
+            },
+            "2019": {
+              "pick": "guarded",
+              "fit": 4920,
+              "constant": 0.11334808299348914,
+              "mean": 0.31825487495004706,
+              "spread": 0.3512770834940338,
+              "sources": {
+                "1": [274, 0.11987667883122612],
+                "2": [744, 0.4041672886786757],
+                "3": [41, 0.08500584866851568]
+              }
+            },
+            "2020": {
+              "pick": "numeric",
+              "fit": 5979,
+              "constant": 0.14973972796745608,
+              "mean": 0.4632945849435163,
+              "spread": 0.3173369788604805,
+              "sources": {
+                "0": [1, 0.10473811626434326],
+                "1": [262, 0.48796829614319076],
+                "2": [422, 0.6110331419594939],
+                "3": [310, 0.2909010161518029],
+                "4": [31, 0.20088633140098425],
+                "5": [54, 0.3359804230707663]
+              }
+            },
+            "2021": {
+              "pick": "numeric",
+              "fit": 7059,
+              "constant": 0.24583563962607324,
+              "mean": 0.2459019911797278,
+              "spread": 0.2687965034419098,
+              "sources": {
+                "1": [288, 0.1292596126715782],
+                "2": [550, 0.35027638803320854],
+                "3": [308, 0.20222382441574296],
+                "4": [30, 0.10312779108062387],
+                "5": [54, 0.1333684376096008]
+              }
+            },
+            "2022": {
+              "pick": "numeric",
+              "fit": 8289,
+              "constant": 0.30414068030279306,
+              "mean": 0.40887362567662466,
+              "spread": 0.25333802461992005,
+              "sources": {
+                "1": [51, 0.19876231665850855],
+                "2": [647, 0.42411340713224605],
+                "3": [417, 0.4104236712058385],
+                "4": [61, 0.40432480979161184],
+                "5": [54, 0.4178856060736709]
+              }
+            },
+            "2023": {
+              "pick": "numeric",
+              "fit": 9519,
+              "constant": 0.2950510713623286,
+              "mean": 0.2940560563725971,
+              "spread": 0.23308788283369286,
+              "sources": {
+                "1": [1, 0.6092388033866882],
+                "2": [1180, 0.329079334302095],
+                "3": [481, 0.24217562287612168],
+                "4": [72, 0.1705156169935233],
+                "5": [60, 0.16416854709386824]
+              }
+            }
+          },
+          "bands": {
+            "earlier": {
+              "contrasts": 16,
+              "max_t": 2.6311193594597437,
+              "intervals": {
+                "constant_stats": [-0.0006952066019447065, -0.001338905126191872, -5.1508077697540807e-05],
+                "numeric_stats": [-0.0021104506745044404, -0.0034863471801807443, -0.0007345541688281367],
+                "confidence_stats": [-0.0006942508603776001, -0.0014842194820272835, 9.571776127208329e-05],
+                "group_stats": [-0.0007678792817191248, -0.001469804134433949, -6.595442900430063e-05],
+                "pooled_stats": [-0.0008393062123657573, -0.0024653332004589763, 0.0007867207757274617],
+                "guarded_stats": [-0.001131258896525128, -0.002508463162613014, 0.0002459453695627578],
+                "weak_stats": [-0.0008467132728128204, -0.0025300688835119493, 0.0008366423378863083],
+                "shuffled_stats": [-0.00023393784750366502, -0.0014471475489259327, 0.0009792718539186028],
+                "pick_stats": [-0.001937202847481253, -0.0032704358536259377, -0.0006039698413365681],
+                "numeric_fixed_stats": [-0.002014540368970064, -0.0033667629485542227, -0.0006623177893859058],
+                "pooled_constant": [-0.0001440996104210495, -0.0013781063100347522, 0.0010899070891926535],
+                "pooled_numeric": [0.0012711444621386944, 0.00020314620734812432, 0.0023391427169292644],
+                "pooled_confidence": [-0.00014505535198815664, -0.0013510418680664378, 0.0010609311640901247],
+                "pooled_group": [-7.142693064663215e-05, -0.001282572234775408, 0.0011397183734821437],
+                "pooled_shuffled": [-0.0006053683648620918, -0.0018825030743047102, 0.0006717663445805266],
+                "pick_constant": [-0.0012419962455365507, -0.002250732487548683, -0.0002332600035244187]
+              }
+            },
+            "dev": {
+              "contrasts": 16,
+              "max_t": 2.6700815633167143,
+              "intervals": {
+                "constant_stats": [0.0007931770940635311, -0.00037470588964690305, 0.0019610600777739654],
+                "numeric_stats": [0.0015789952037895034, 1.368333275258266e-05, 0.0031443070748264244],
+                "confidence_stats": [0.0005903339492770315, -0.0006305009808826409, 0.001811168879436704],
+                "group_stats": [0.00100426007907628, -0.0003558926064427461, 0.002364412764595306],
+                "pooled_stats": [0.0009281533362275575, -0.0004158981540049357, 0.002272204826460051],
+                "guarded_stats": [0.000859936601951521, -0.0003398119418980295, 0.0020596851458010716],
+                "weak_stats": [0.0011144417618794845, -0.00038979782252192806, 0.002618681346280897],
+                "shuffled_stats": [0.0010143887431452584, -0.0004530121572058224, 0.0024817896434963394],
+                "pick_stats": [0.0015789952037895034, 1.368333275258266e-05, 0.0031443070748264244],
+                "numeric_fixed_stats": [0.0017868710830187093, 0.0001352335506422705, 0.003438508615395148],
+                "pooled_constant": [0.00013497624216402476, -0.0008684363543842372, 0.0011383888387122866],
+                "pooled_numeric": [-0.0006508418675619467, -0.0019206301060405062, 0.0006189463709166128],
+                "pooled_confidence": [0.0003378193869505241, -0.0007154088721965886, 0.0013910476460976366],
+                "pooled_group": [-7.610674284872282e-05, -0.0011343388608435533, 0.0009821253751461075],
+                "pooled_shuffled": [-8.623540691770235e-05, -0.0014574235626074726, 0.001284952748772068],
+                "pick_constant": [0.0007858181097259717, -0.0007727842681856633, 0.0023444204876376068]
+              }
+            },
+            "quoted": {
+              "contrasts": 17,
+              "max_t": 2.7065382640083446,
+              "intervals": {
+                "constant_stats": [0.0007701934612467933, -0.00041781535310888933, 0.0019582022756024758],
+                "numeric_stats": [0.0015932596286562279, 1.653570929658504e-05, 0.003169983548015871],
+                "confidence_stats": [0.0005698490817321962, -0.0006646354045243513, 0.0018043335679887437],
+                "group_stats": [0.0009768982649945254, -0.00040621383901628624, 0.0023600103690053368],
+                "pooled_stats": [0.0009220616605034765, -0.00042543540155800315, 0.0022695587225649563],
+                "guarded_stats": [0.0008516346779107704, -0.0003543827286939795, 0.00205765208451552],
+                "weak_stats": [0.0011071494872608183, -0.00039993258381575245, 0.002614231558337389],
+                "shuffled_stats": [0.0009780013346227146, -0.000505497879693157, 0.002461500548938586],
+                "pick_stats": [0.0015932596286562279, 1.653570929658504e-05, 0.003169983548015871],
+                "numeric_fixed_stats": [0.0017989969969653648, 0.0001445546004600327, 0.003453439393470697],
+                "pooled_constant": [0.00015186819925668146, -0.0008565447979419801, 0.0011602811964553429],
+                "pooled_numeric": [-0.0006711979681527524, -0.0019414702111976317, 0.0005990742748921268],
+                "pooled_confidence": [0.00035221257877127794, -0.0007093814762281636, 0.0014138066337707196],
+                "pooled_group": [-5.483660449105e-05, -0.0011210373117595575, 0.0010113641027774574],
+                "pooled_shuffled": [-5.5939674119239875e-05, -0.0014297862949634115, 0.0013179069467249317],
+                "pick_constant": [0.0008230661674094331, -0.0007498081510621219, 0.0023959404858809883],
+                "pooled_market": [0.003694980562399038, 0.00026435633303199726, 0.007125604791766079]
+              }
+            },
+            "matched": {
+              "contrasts": 17,
+              "max_t": 2.6978146799031224,
+              "intervals": {
+                "constant_stats": [0.002530836345407703, -0.005242597581668742, 0.010304270272484147],
+                "numeric_stats": [-0.0027364213276837913, -0.011207413495662113, 0.0057345708402945315],
+                "confidence_stats": [0.0013049108976546813, -0.005575409731589201, 0.008185231526898562],
+                "group_stats": [0.0022210317980582714, -0.004746491026646523, 0.009188554622763065],
+                "pooled_stats": [-0.0009168072674415608, -0.004652352380224812, 0.00281873784534169],
+                "guarded_stats": [-0.0001245724031198013, -0.005649007778441237, 0.005399862972201634],
+                "weak_stats": [-0.0009252500358116966, -0.0034015870251072073, 0.0015510869534838144],
+                "shuffled_stats": [0.004996586179394802, -0.005619764913281172, 0.015612937272070776],
+                "pick_stats": [-0.0027364213276837913, -0.011207413495662113, 0.0057345708402945315],
+                "numeric_fixed_stats": [-0.0018103075580013655, -0.013074505220736036, 0.009453890104733303],
+                "pooled_constant": [-0.003447643612849263, -0.008298834984352585, 0.0014035477586540595],
+                "pooled_numeric": [0.001819614060242231, -0.005735929208694435, 0.009375157329178896],
+                "pooled_confidence": [-0.0022217181650962424, -0.006339719904717321, 0.001896283574524836],
+                "pooled_group": [-0.0031378390654998303, -0.007249752454485651, 0.0009740743234859907],
+                "pooled_shuffled": [-0.005913393446836362, -0.0139177353192611, 0.0020909484255883784],
+                "pick_constant": [-0.005267257673091495, -0.014477515452074268, 0.003943000105891279],
+                "pooled_market": [0.009838949142977465, -0.00914081011076385, 0.02881870839671878]
+              }
+            },
+            "double": {
+              "contrasts": 17,
+              "max_t": 2.7208219311352435,
+              "intervals": {
+                "constant_stats": [0.0019039627776513766, -0.0033696514017913723, 0.007177576957094126],
+                "numeric_stats": [0.0012484124969529668, -0.00470483368194333, 0.007201658675849263],
+                "confidence_stats": [0.00040933936293447234, -0.005249879975624765, 0.006068558701493709],
+                "group_stats": [0.0017277538346747025, -0.0033613723762234023, 0.006816880045572807],
+                "pooled_stats": [0.0002908719003645665, -0.0022491444715573416, 0.0028308882722864748],
+                "guarded_stats": [0.0009712005088241654, -0.0025699389272553067, 0.004512339944903638],
+                "weak_stats": [-0.00014490755685146902, -0.0021515511647394016, 0.0018617360510364634],
+                "shuffled_stats": [0.002691926233740701, -0.004922623079514501, 0.010306475546995902],
+                "pick_stats": [0.0012484124969529668, -0.00470483368194333, 0.007201658675849263],
+                "numeric_fixed_stats": [0.0014667951554954847, -0.0045792583684395455, 0.007512848679430514],
+                "pooled_constant": [-0.0016130908772868102, -0.005543339655532855, 0.0023171579009592345],
+                "pooled_numeric": [-0.0009575405965884002, -0.005552497036093554, 0.0036374158429167544],
+                "pooled_confidence": [-0.00011846746256990594, -0.004591577085509972, 0.0043546421603701604],
+                "pooled_group": [-0.0014368819343101365, -0.005183649588492333, 0.0023098857198720606],
+                "pooled_shuffled": [-0.0024010543333761345, -0.008685623444156812, 0.003883514777404543],
+                "pick_constant": [-0.00065555028069841, -0.006716647674777522, 0.005405547113380702],
+                "pooled_market": [0.002287492931061573, -0.012512340918388536, 0.01708732678051168]
+              }
+            }
+          }
+        },
+        "trust-small-scout-prior-edit": {
+          "folds": {
+            "2018": {
+              "pick": "network",
+              "fit": 3690,
+              "constant": 0.24066481464023576,
+              "mean": 0.2598464204053341,
+              "spread": 0.2735012403502192,
+              "sources": {
+                "1": [117, 0.28671798843126267],
+                "2": [930, 0.29369394567955326],
+                "3": [170, 0.06943374565282069],
+                "4": [13, 0.0866143237799406]
+              }
+            },
+            "2019": {
+              "pick": "guarded",
+              "fit": 4920,
+              "constant": 0.11334808299348914,
+              "mean": 0.31825487495004706,
+              "spread": 0.3512770834940338,
+              "sources": {
+                "1": [274, 0.11987667883122612],
+                "2": [744, 0.4041672886786757],
+                "3": [41, 0.08500584866851568]
+              }
+            },
+            "2020": {
+              "pick": "numeric",
+              "fit": 5979,
+              "constant": 0.14973972796745608,
+              "mean": 0.4632945849435163,
+              "spread": 0.3173369788604805,
+              "sources": {
+                "0": [1, 0.10473811626434326],
+                "1": [262, 0.48796829614319076],
+                "2": [422, 0.6110331419594939],
+                "3": [310, 0.2909010161518029],
+                "4": [31, 0.20088633140098425],
+                "5": [54, 0.3359804230707663]
+              }
+            },
+            "2021": {
+              "pick": "numeric",
+              "fit": 7059,
+              "constant": 0.24583563962607324,
+              "mean": 0.24782339195660277,
+              "spread": 0.2696086700015397,
+              "sources": {
+                "1": [288, 0.13189641558791562],
+                "2": [550, 0.35002942632545125],
+                "3": [308, 0.20591604897401647],
+                "4": [30, 0.09979450289780895],
+                "5": [54, 0.14637855124763316]
+              }
+            },
+            "2022": {
+              "pick": "numeric",
+              "fit": 8289,
+              "constant": 0.3053984786762787,
+              "mean": 0.41090590285394735,
+              "spread": 0.2564559951818821,
+              "sources": {
+                "1": [51, 0.23447637068217292],
+                "2": [647, 0.42212561055027537],
+                "3": [417, 0.4139293587031803],
+                "4": [61, 0.4131503634948711],
+                "5": [54, 0.4172218671689431]
+              }
+            },
+            "2023": {
+              "pick": "numeric",
+              "fit": 9519,
+              "constant": 0.29279336796639166,
+              "mean": 0.3020522026345134,
+              "spread": 0.23424512571895156,
+              "sources": {
+                "1": [1, 0.6854111552238464],
+                "2": [1180, 0.33149806740614823],
+                "3": [481, 0.2576966349523429],
+                "4": [72, 0.19102644741845629],
+                "5": [60, 0.2053755867605408]
+              }
+            }
+          },
+          "bands": {
+            "earlier": {
+              "contrasts": 16,
+              "max_t": 2.6382460267029004,
+              "intervals": {
+                "constant_stats": [-0.0006745880648620126, -0.0013133240015092596, -3.585212821476558e-05],
+                "numeric_stats": [-0.0021104506745044404, -0.0034900739425268623, -0.0007308274064820185],
+                "confidence_stats": [-0.0006705863969216331, -0.0014646811161321462, 0.00012350832228887997],
+                "group_stats": [-0.000739929801396461, -0.0014353953417839027, -4.446426100901922e-05],
+                "pooled_stats": [-0.0008502234601403482, -0.002470234514621163, 0.0007697875943404663],
+                "guarded_stats": [-0.0011603972298275128, -0.0025343605628570967, 0.00021356610320207112],
+                "weak_stats": [-0.0008458200149822241, -0.0025169499480531218, 0.0008253099180886738],
+                "shuffled_stats": [-0.0001850082596548769, -0.0014051618433538883, 0.0010351453240441343],
+                "pick_stats": [-0.001937202847481253, -0.003274047057335958, -0.000600358637626548],
+                "numeric_fixed_stats": [-0.002014540368970064, -0.0033704255875480526, -0.0006586551503920755],
+                "pooled_constant": [-0.0001756353952783321, -0.0014107617957714318, 0.0010594910052147675],
+                "pooled_numeric": [0.0012602272143641072, 0.00019671409196917486, 0.0023237403367590394],
+                "pooled_confidence": [-0.0001796370632187094, -0.0013872616924876374, 0.0010279875660502186],
+                "pooled_group": [-0.0001102936587438831, -0.001324248740449111, 0.001103661422961345],
+                "pooled_shuffled": [-0.0006652152004854665, -0.0019412868134126501, 0.0006108564124417173],
+                "pick_constant": [-0.00126261478261925, -0.0022802136295151237, -0.0002450159357233765]
+              }
+            },
+            "dev": {
+              "contrasts": 16,
+              "max_t": 2.66807809889522,
+              "intervals": {
+                "constant_stats": [0.0008219693073342838, -0.0003066078622878251, 0.0019505464769563926],
+                "numeric_stats": [0.0015789952037895034, 1.4857846177659473e-05, 0.003143132561401347],
+                "confidence_stats": [0.0006941566244151602, -0.00046833153351208, 0.0018566447823424005],
+                "group_stats": [0.0010490290610285394, -0.00026132016468613994, 0.0023593782867432187],
+                "pooled_stats": [0.0010349001447050627, -0.0002866054361941508, 0.002356405725604276],
+                "guarded_stats": [0.0009891199870910858, -0.00021238262676910678, 0.0021906226009512785],
+                "weak_stats": [0.0011993733365410727, -0.0002943726742040667, 0.002693119347286212],
+                "shuffled_stats": [0.000836597928028706, -0.000372124277089448, 0.00204532013314686],
+                "pick_stats": [0.0015789952037895034, 1.4857846177659473e-05, 0.003143132561401347],
+                "numeric_fixed_stats": [0.0017868710830187093, 0.0001364728375160434, 0.003437269328521375],
+                "pooled_constant": [0.00021293083737077993, -0.0008004786254912394, 0.0012263403002327994],
+                "pooled_numeric": [-0.0005440950590844407, -0.0017710193583991576, 0.0006828292402302761],
+                "pooled_confidence": [0.00034074352028990275, -0.000707545680490148, 0.0013890327210699534],
+                "pooled_group": [-1.4128916323475194e-05, -0.0010768135642065426, 0.0010485557315595923],
+                "pooled_shuffled": [0.0001983022166763574, -0.0010694645427921938, 0.0014660689761449087],
+                "pick_constant": [0.0007570258964552201, -0.00075281096890959, 0.0022668627618200304]
+              }
+            },
+            "quoted": {
+              "contrasts": 17,
+              "max_t": 2.699182711816503,
+              "intervals": {
+                "constant_stats": [0.0008019618339471079, -0.0003418131467071595, 0.0019457368146013753],
+                "numeric_stats": [0.0015932596286562279, 2.0820767902702316e-05, 0.0031656984894097534],
+                "confidence_stats": [0.0006782600754056997, -0.0004925681282537436, 0.001849088279065143],
+                "group_stats": [0.001025203624017771, -0.0003022918516464102, 0.002352699099681952],
+                "pooled_stats": [0.0010314209173373614, -0.00028782567052372077, 0.0023506675051984437],
+                "guarded_stats": [0.000985391022887078, -0.00021707290701491935, 0.0021878549527890754],
+                "weak_stats": [0.001193306840451316, -0.00029515968946034745, 0.0026817733703629796],
+                "shuffled_stats": [0.0008085954479604276, -0.000406955197366054, 0.002024146093286909],
+                "pick_stats": [0.0015932596286562279, 2.0820767902702316e-05, 0.0031656984894097534],
+                "numeric_fixed_stats": [0.0017989969969653648, 0.00014905087437484072, 0.003448943119555889],
+                "pooled_constant": [0.00022945908339025426, -0.0007857463777689373, 0.0012446645445494458],
+                "pooled_numeric": [-0.0005618387113188656, -0.001781730743905846, 0.0006580533212681148],
+                "pooled_confidence": [0.0003531608419316623, -0.0006993848263595118, 0.0014057065102228365],
+                "pooled_group": [6.217293319591469e-06, -0.0010608871544895634, 0.0010733217411287464],
+                "pooled_shuffled": [0.00022282546937693484, -0.0010401930642884348, 0.0014858440030423043],
+                "pick_constant": [0.0007912977947091192, -0.0007271737826144135, 0.002309769372032652],
+                "pooled_market": [0.0038043398192329175, 0.00040518391589776685, 0.007203495722568069]
+              }
+            },
+            "matched": {
+              "contrasts": 17,
+              "max_t": 2.688794394353414,
+              "intervals": {
+                "constant_stats": [0.0002735042605950895, -0.00689991909072985, 0.007446927611920029],
+                "numeric_stats": [-0.0027364213276837913, -0.011179090286950369, 0.005706247631582787],
+                "confidence_stats": [0.0006288531057600296, -0.004973698397081364, 0.006231404608601423],
+                "group_stats": [0.00021024855179536036, -0.006293424037303945, 0.006713921140894665],
+                "pooled_stats": [-0.0012373228997487947, -0.004607690015855279, 0.00213304421635769],
+                "guarded_stats": [-0.0012254560086426619, -0.0064000399770760795, 0.003949127959790756],
+                "weak_stats": [-0.0013248738633391216, -0.003989049023310571, 0.001339301296632328],
+                "shuffled_stats": [0.0003686410805144531, -0.00757068786640483, 0.008307970027433737],
+                "pick_stats": [-0.0027364213276837913, -0.011179090286950369, 0.005706247631582787],
+                "numeric_fixed_stats": [-0.0018103075580013655, -0.013036842782258284, 0.009416227666255552],
+                "pooled_constant": [-0.0015108271603438844, -0.006139607764823137, 0.003117953444135369],
+                "pooled_numeric": [0.001499098427934998, -0.005403897382764009, 0.008402094238634005],
+                "pooled_confidence": [-0.001866176005508824, -0.005093285045399888, 0.0013609330343822396],
+                "pooled_group": [-0.0014475714515441553, -0.005463080678217477, 0.0025679377751291668],
+                "pooled_shuffled": [-0.0016059639802632481, -0.007166182330156624, 0.003954254369630128],
+                "pick_constant": [-0.0030099255882788814, -0.011007634255072875, 0.004987783078515113],
+                "pooled_market": [0.009518433510670244, -0.009273135409094408, 0.028310002430434897]
+              }
+            },
+            "double": {
+              "contrasts": 17,
+              "max_t": 2.719931823088968,
+              "intervals": {
+                "constant_stats": [0.000826044992410952, -0.004405886382357034, 0.006057976367178938],
+                "numeric_stats": [0.0012484124969529668, -0.004702886096816698, 0.007199711090722631],
+                "confidence_stats": [-0.0003919331111942247, -0.005831180585192024, 0.005047314362803575],
+                "group_stats": [0.0007958626783473696, -0.004334844803092264, 0.005926570159787002],
+                "pooled_stats": [0.0001340264654227984, -0.0025270917376881133, 0.0027951446685337104],
+                "guarded_stats": [0.0006059869169661545, -0.002998458471540887, 0.004210432305473196],
+                "weak_stats": [-0.00023257591831205073, -0.002623891643469121, 0.00215873980684502],
+                "shuffled_stats": [0.0005267880474018964, -0.004953254820392402, 0.006006830915196194],
+                "pick_stats": [0.0012484124969529668, -0.004702886096816698, 0.007199711090722631],
+                "numeric_fixed_stats": [0.0014667951554954847, -0.004577280421691806, 0.007510870732682775],
+                "pooled_constant": [-0.0006920185269881539, -0.004398574099921325, 0.0030145370459450176],
+                "pooled_numeric": [-0.001114386031530169, -0.005577168883088811, 0.0033483968200284722],
+                "pooled_confidence": [0.0005259595766170227, -0.0035878711058138788, 0.004639790259047924],
+                "pooled_group": [-0.0006618362129245709, -0.004273644629796917, 0.002949972203947775],
+                "pooled_shuffled": [-0.0003927615819790976, -0.004300166193050025, 0.0035146430290918297],
+                "pick_constant": [0.0004223675045420151, -0.0051437820221415095, 0.005988517031225539],
+                "pooled_market": [0.0021306474961198044, -0.012635064594195243, 0.016896359586434852]
+              }
+            }
+          }
+        },
+        "source-delivery": {
+          "counts": {
+            "train": {
+              "games": 646,
+              "prompts": 1938,
+              "included_documents": 3908,
+              "included_words": 6500400,
+              "article_docs": 456,
+              "article_words": 210126,
+              "article_under50": 0,
+              "team_docs": 745,
+              "team_words": 295174,
+              "team_under50": 51,
+              "pinned_team": 1270,
+              "pdf_docs": 525,
+              "pdf_words": 2639837,
+              "pdf_under50": 1,
+              "pdf_verified": 525,
+              "pdf_possible_words": 4662454,
+              "pdf_matched_words": 2799140,
+              "pdf_status_candidates": 10763,
+              "pdf_status_included": 9085,
+              "pdf_status_any_excluded": 423,
+              "pdf_tactics_candidates": 41433,
+              "pdf_tactics_included": 35474,
+              "pdf_tactics_any_excluded": 519,
+              "pdf_current_status_candidates": 154,
+              "pdf_current_status_included": 114,
+              "pdf_current_status_any_excluded": 31,
+              "pdf_play_detail_candidates": 999,
+              "pdf_play_detail_included": 731,
+              "pdf_play_detail_any_excluded": 154,
+              "screened_extra_lines": 179479,
+              "changed_source": 67,
+              "same_raw": 65,
+              "screened_focused_lines": 294
+            },
+            "dev": {
+              "games": 246,
+              "prompts": 738,
+              "included_documents": 1672,
+              "included_words": 2648686,
+              "article_docs": 246,
+              "article_words": 122962,
+              "article_under50": 0,
+              "pdf_docs": 195,
+              "pdf_words": 1057254,
+              "pdf_under50": 1,
+              "pinned_team": 467,
+              "team_docs": 272,
+              "team_words": 82646,
+              "team_under50": 5,
+              "pdf_verified": 195,
+              "pdf_possible_words": 1916569,
+              "pdf_matched_words": 1117612,
+              "pdf_status_candidates": 3916,
+              "pdf_status_included": 3337,
+              "pdf_status_any_excluded": 153,
+              "pdf_tactics_candidates": 14558,
+              "pdf_tactics_included": 12587,
+              "pdf_tactics_any_excluded": 194,
+              "pdf_current_status_candidates": 43,
+              "pdf_current_status_included": 43,
+              "pdf_current_status_any_excluded": 0,
+              "pdf_play_detail_candidates": 393,
+              "pdf_play_detail_included": 284,
+              "pdf_play_detail_any_excluded": 79,
+              "screened_extra_lines": 79816,
+              "changed_source": 31,
+              "same_raw": 28,
+              "screened_focused_lines": 105
+            }
+          },
+          "current_notes": "8d732cecdcdab3f7c789d5acc831bf0aeb872d44ee9605b724b2cfb6174ad4e1"
         }
       },
       "scout_quality": {
