@@ -79,6 +79,8 @@ At the original penalty of 4, reading the entire article changed DEV Brier by �
 
 An additional 866 TRAIN readings replace 788 earlier texts and fill 78 gaps. Hold all 1,794 DEV inputs fixed. With pregame measurements the compact Qwen score changes from 0.20980 to 0.20975. Across four recipes the largest drop is 0.00049 with four-factor supervision (simultaneous 95% date interval for the change −0.00105 to +0.00007). All four fits use every TRAIN outcome.
 
+A separate replay verified the receipt, availability and normalized preview text for 233 archived TRAIN articles hosted by ESPN. Only the isolated pregame article passes through the text screen. Together with five other readings, the update filled 43 gaps and replaced 195 earlier readings. The local experiment now has text for 13,092 TRAIN games and every DEV game. The remaining 116 TRAIN games still contribute outcomes. With the 1,794 DEV inputs fixed, the pooled MPNet adjustment moved from 0.20409 to 0.20417 (paired interval for the change −0.00006 to +0.00021). More coverage alone has yet to establish a forecast gain.
+
 ### Which team benefits?
 
 Freeze the expanded preview snapshot above. Read all 9,425,944 screened tokens in the 14,765 games with text using [MPNet](https://huggingface.co/sentence-transformers/all-mpnet-base-v2). Verify that the windows reconstruct the entire token sequence. Encode a second copy exchanging the masked Home and Away labels. Track the change in the document vector and the difference between the two teams' contextual token vectors, averaging across both presentations. A separate control counts phrases near team mentions and subtracts Away counts from Home counts after TF-IDF weighting. A missing standalone text score falls back to the earlier home-win rate.
@@ -95,6 +97,8 @@ For each text representation, choose the ridge penalty on earlier-season predict
 Swapping the teams in the phrase control raised DEV loss from 0.24263 to 0.28133. The combined text readings improved on pooled MPNet by 0.00980 (95% date interval 0.00652 to 0.01313). The text adjustment changed lineup loss by −0.00016 (−0.00036 to +0.00003) on DEV and +0.00011 on earlier seasons. On 1,789 quoted DEV games it scored 0.20403 against 0.20142 for the moneyline. The 246-game subset is easier for the lineup network. It already scores 0.19074 against 0.19131 for the moneyline, a difference of −0.00057 (−0.00814 to +0.00683).
 
 The [gate](../scripts/train_report_conditioned_network.py) adapts an [input-dependent mixture of experts](https://www.cs.toronto.edu/~hinton/absps/jjnh91.pdf). It learns a text weight between zero and one from both forecasts' confidence, their disagreement and optional pregame source information. Missing text leaves the lineup forecast unchanged. A fixed-weight control minimizes Brier on the same earlier-season forecasts. With the existing Qwen4 rotation and MiniLM model, the fixed blend used 19.8% Qwen and scored 0.20494 on DEV. The source-aware gate averaged 20.2% and scored 0.20510. Neither displaced the lineup network.
+
+The separate [natural language inference](https://aclanthology.org/D19-1404/) reader compares opposing statements that one team has the advantage. Across 14,765 games it reads 9,583,385 tokens in 79,010 passages. Switching the two teams’ claims raises DEV Brier from 0.24606 to 0.25504 with the penalty held fixed. The same test on earlier games favors the correct direction by 0.00534. Using these signals to adjust lineups gives 0.20414 versus 0.20411 for lineups. Adding them to the existing directional text model changes its lineup adjustment by less than 0.00001. Recognizing the intended side and improving the win forecast are separate tasks.
 
 ### Reading the preview before the scouts
 
@@ -275,6 +279,30 @@ Across five seeds, this gate kept a mean 41.8% of the change on the first 60 DEV
 On the initial 60 report games the gate gives 0.19187 versus 0.19390 under reassignment. Only 52 of 20,000 random reassignments match or improve on the original. This is exploratory. The same advantage is absent across 1,794 DEV games (0.20504 versus 0.20502). Even on those 60 games, the change versus a fixed weight fitted on earlier forecasts is uncertain (−0.00345 with simultaneous interval −0.00820 to +0.00130 over 14 contrasts).
 
 Before scoring any later reports, save the original five fitted networks, input scaling and base predictions (`frozen-trust.npz`, SHA-256 `7cf97a10412bd3b7c4c67dabb7ce3fcf6e6dbba0da5b096864a02a68f0abd51d`). Replay all 1,794 original weights and predictions. In the new group, keep the writer and gate fixed and apply the same reassignment rule within that group. Report Brier against lineups, the market, the raw writer, the fixed TRAIN weight and the original 60-game mean weight. Treat this as a replication within historical DEV.
+
+### Checking what the scouts contribute
+
+The next checkpoint covers 253 TRAIN games and 95 DEV games, with three completed Claude reports per game. Only TRAIN supplies the 253 pairs of guided and blind columns. Replaying the requests confirmed that the original prompts and results matched. The 95 DEV games span 75 dates and 28 teams. On the added 35 games, the lineup model scores 0.15691 and the market 0.15581. Both are substantially lower than on the first 60. Compare methods on the same games before interpreting a change across checkpoints.
+
+**The original combination advantage did not repeat.** Keep the 162 original teacher pairs and the two networks fixed. On the 35 additional games the network that blends the two forecasts gave Qwen 24.7% weight on average. The network that applies only the change from rewriting the packet gave that change 37.3% weight. The first table compares these two choices before any refit.
+
+| Frozen forecast or benchmark | Original 60 | Additional 35 | All 95 |
+| --- | ---: | ---: | ---: |
+| Moneyline | 0.18204 | 0.15581 | 0.17237 |
+| Lineup model | 0.19279 | 0.15691 | 0.17957 |
+| Compact Qwen with blind writing | 0.20520 | 0.16175 | 0.18919 |
+| Compact Qwen with guided writing | 0.20549 | 0.16112 | 0.18914 |
+| Apply the change from rewriting | 0.19559 | 0.15682 | 0.18131 |
+| Fixed blend fitted on earlier games | 0.19532 | 0.15717 | 0.18126 |
+| Blend using game context | 0.19187 | 0.15818 | 0.17946 |
+
+Among the additional games, 19,170 of 20,000 within-group reassignments matched or improved the context network’s score. Its difference from lineups was +0.00128 (simultaneous interval −0.00251 to +0.00507 across five comparisons). Among all 95 games the difference was −0.00011 (−0.00259 to +0.00237). For the guided writer versus the blind writer the difference was −0.00005 (−0.00053 to +0.00043 across six comparisons). Keep the original models fixed as more reports arrive.
+
+With the same phrase reader and lineup model, using Claude’s three reports instead of the supplied source packet changes Brier from 0.18030 to 0.17939 on the 95 games. The preview alone gives 0.17893, lineups 0.17957 and the moneyline 0.17237. The reports’ difference from the raw packet is −0.00091 (simultaneous 95% date interval −0.00250 to +0.00068 across nine comparisons). On the 253 earlier games it is +0.00018. Of these 95 DEV games, 65 have screened PDF prose. The lineup forecast already scores 0.16644 there versus 0.20801 for the remaining 30.
+
+**Does a highlight identify the right side?** Following the distinction between [matching an explanation and improving the prediction](https://aclanthology.org/2022.findings-acl.86/), measure those tasks separately. On 168 TRAIN games held out by season, the three picks from a model using scout role, position and length matched the teacher 49.6% of the time. Adding words and embeddings gave 49.0%. Random selection would give 20.6%.
+
+For a separate check, Codex read 72 TRAIN paragraphs without the postmortem marks or the game results. Draw six per scout per topic, each from a different game. Use the same topic expressions as the claim reader. The questions concern shot efficiency, ball security, offensive rebounds and drawing free throws. Codex identified an advantage for one side in 43, mixed evidence in three and no clear claim in 26. Treat this as a single model’s interpretation of the prose. The private sample page lets the reader judge each passage before revealing the comparison.
 
 ## Reading the local pilot
 
