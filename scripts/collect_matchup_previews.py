@@ -18,13 +18,13 @@ import pyarrow.parquet as pq
 from capture_pregame_notes import DEST, fetch, preserve, slate_lock
 from collect_notes_v2 import CONFIG_PATH, CUP_FINALS, cutoff_of, league_page, records_before, strip_html, utc
 from collect_pilot import ET, ROOT, iso
-from collect_recent_articles import (RESULT, SCOUTING, SLUGS, archive_time, crawl_time, fixture_records,
+from collect_recent_articles import (RESULT, SCOUTING, SLUGS, archive_time, article_has_result, crawl_time, fixture_records,
                                      fixture_sentence, mentions_opponent, reports_final, title_date_matches)
 from collect_rich_stats import NBA_ABBR
 from index_pregame_notes import articles, schedule
 from nba_dataset import write_table
 from notes_snapshot import digest, stamp
-from postgame_screen import nickname, postgame_flags
+from postgame_screen import nickname
 
 RAW = ROOT / "data/raw/matchup_previews"
 INDEX = DEST.parent / "matchup_previews.parquet"
@@ -45,7 +45,9 @@ SFGATE = "https://www.sfgate.com/warriors/article/"
 NBC = "https://www.nbcsports.com/nba/news/"
 DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
 THE_SCORE = "https://www.thescore.com/nba/news/"
-ESPN_PREVIEW = re.compile(r"https?://(?:scores\.)?espn\.go\.com(?::80)?/nba/preview\?gameId=(\d{9})")
+ESPN_PREVIEW = re.compile(
+    r"https?://(?:(?:(?:scores|sports)\.)?espn\.go|www\.espn)\.com(?::80)?/nba/preview"
+    r"(?:\?gameId=(\d{9})|/_/id/(\d{9})/gameId/\2/([a-z0-9-]+-vs-[a-z0-9-]+))")
 CBS_PREVIEW = re.compile(
     r"https?://www\.cbssports\.com(?::80)?/nba/gametracker/preview/"
     r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview|/)?")
@@ -2155,8 +2157,8 @@ def preview_receipt(raw, meta):
 
 def wire_screen_text(text):
     """Ignore common basketball phrases only while checking wire copy for ads."""
-    return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from)\b",
-                  "", text, flags=re.I)
+    return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round) picks|look for (?:even )?more from|"
+                  r"what you sign up for|with the points coming from)\b", "", text, flags=re.I)
 
 
 def score_wire_story(raw, meta, fixtures, before):
@@ -2687,50 +2689,136 @@ def wire_paragraphs(story):
     return "\n".join(" ".join(strip_html(p).split()) for p in parts)
 
 
+def espn_package(page, header, ident, tip, heading, captured, story):
+    """Verify the date, byline and full visible story against the archived preview record."""
+    fields = re.findall(r'espn\.gamepackage\.(gameId|type|timestamp|status) = "([^"]+)"', page)
+    expected = [("gameId", ident), ("type", "preview"), ("timestamp", tip.astimezone(UTC).strftime("%Y-%m-%dT%H:%MZ")),
+                ("status", "pre")]
+    marker = "espn.gamepackage.data = "
+    if fields != expected or page.count(marker) != 1:
+        return
+    try:
+        package, _ = json.JSONDecoder().raw_decode(page.partition(marker)[2])
+        item = package["article"]
+        published, revised = stamp(item["published"]), stamp(item["lastModified"])
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return
+    times = re.findall(r'<span class="timestamp" data-behavior="date_time" data-date="([^"]+)">', header)
+    # Final edits can precede publication. The displayed clock must be the later of the two.
+    publisher = {"STATS LLC": "STATS", "Field Level Media": "Field Level Media"}.get(item.get("source"))
+    byline = f'<li><div class="author"><span>{item.get("source")} </span></div></li>'
+    authors = re.findall(r'<ul class="authors">(.*?)</ul>', header)
+    if (item.get("type") != "Preview" or item.get("gameId") != ident or item.get("headline") != heading
+            or not publisher or not isinstance(item.get("story"), str)
+            or authors != [byline] and not (publisher == "STATS" and authors == [""])
+            or len(times) != 1 or stamp(times[0]) != max(published, revised)
+            or min(published, revised) < captured - timedelta(hours=48) or max(published, revised) > captured):
+        return
+    plain = strip_html(item.get("story"))
+    if plain and plain.split() == strip_html(story).split():
+        return publisher, story.removesuffix("<p>--Field Level Media</p>"), published
+
+
+def espn_article(page, game, ident, title, captured):
+    """The 2015 redesign moved the wire story inside an article alongside a score feed."""
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    heading = "-".join(stats_names(game)) + " Preview"
+    dated = f'{" vs. ".join(stats_names(game))} - Game Preview - {tip:%B} {tip.day}, {tip.year} - ESPN'
+    if page.count('<article class="article"') != 1:
+        return
+    article, end, _ = page.partition('<article class="article"')[2].partition('<footer class="article-footer">')
+    start = (rf' data-id="(?:nbaid{ident}|\d+)" data-behavior="story_scroll story_progress" '
+             rf'data-src="/nba/preview\?gameId={ident}">')
+    times = re.findall(r'<div class="dateWrapper" data-behavior="date_time" data-date="([^"]+)">'
+                       r'<span class="time" data-dateFormat="time1">([^<]+)</span></div>', article)
+    headlines = re.findall(r'<header class="article-header"><h1>([^<]+)</h1>', article)
+    if not end or not re.match(start, article) or len(headlines) != 1:
+        return
+    block = article.partition('<div class="article-body">')[2]
+    header, sep, body = block.partition("<p>")
+    authors = re.findall(r'<ul class="authors">(.*?)</ul>', header)
+    if not sep or not header.rstrip().endswith("</li></ul>") or not re.search(r"</p>\s*</div>\s*$", body):
+        return
+    story = "<p>" + body.strip().removesuffix("</div>").rstrip()
+    stats = ['<li><div class="author"><span>STATS LLC </span></div></li>']
+    if title == dated and not times:
+        # Only an empty ad slot is allowed between complete paragraphs.
+        slot = (r'</p><(article|div) class="ad-300"><div class="ad-center"><div class="ad-slot ad-slot-incontent2 '
+                r'ad-wrapper" data-slot-type="incontent2" data-slot-kvps="pos=incontent2" data-independent="true">'
+                r'</div></div></\1><p>')
+        story = re.sub(slot, "</p><p>", story)
+        return espn_package(page, header, ident, tip, headlines[0], captured, story)
+    if (headlines != [heading] or title not in (heading, f'{game["away_team"]} vs {game["home_team"]} - Preview')
+            or times != [(tip.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), tip.strftime("%I:%M %p ET").lstrip("0"))]):
+        return
+    if authors == stats:
+        return "STATS", story, None
+    if authors == [""] and story.startswith("<p>(AP) -- "):
+        return "Associated Press", story, None
+
+
+def espn_legacy_story(page, game, title):
+    day = date.fromisoformat(game["game_date_et"])
+    expected = f'{game["away_team"]} vs. {game["home_team"]} - Preview - {day:%B %d, %Y} - ESPN'
+    heading = "-".join(stats_names(game)) + "&nbsp;Preview"
+    # The sole double-wrapped paragraph block ends before the recommendations.
+    if title != expected or page.count("<p><p>") != 1:
+        return
+    head, _, rest = page.partition("<p><p>")
+    if re.findall(r"<h2>([^<]+)</h2>", head) != [heading]:
+        return
+    story, _, tail = rest.partition("</p></p>")
+    if not tail.lstrip().startswith(('</div><div class="bg-opaque mod-outbrain ', '<!-- begin sp links -->')):
+        return
+    # Some January 2015 pages insert the video player between the byline and text.
+    _, credit, media = head.rpartition('<cite class="source">STATS LLC</cite></div></div>')
+    video = (media.startswith('<div class="mod-inline video-player ')
+             and re.search(r"espn\.video\.embeded\.play\(\);\s*</script>\s*$", media))
+    if credit and (not media or video):
+        return "STATS", "<p>" + story + "</p>", None
+    if re.match(r"^(?:[A-Z .,'-]+ )?\(AP\) -- ", story):
+        return "Associated Press", "<p>" + story + "</p>", None
+
+
 def espn_wire_preview(raw, meta, fixtures):
-    """Isolate the pre-tip STATS or AP article in a legacy ESPN preview page."""
+    """Isolate a pre-tip wire article in a legacy ESPN preview page."""
     url = meta["url"]
     key = ESPN_PREVIEW.fullmatch(url)
     if not key or not (meta.get("replay_url") or meta.get("warc_url")):
         return
+    ident = key[1] or key[2]
     captured, evidence = preview_receipt(raw, meta)
     games = [g for cutoff, g in fixtures.get(captured.date(), ())
-             if g["game_id"] == "espn:" + key[1] and captured <= cutoff <= captured + timedelta(hours=48)]
+             if g["game_id"] == "espn:" + ident and captured <= cutoff <= captured + timedelta(hours=48)]
     if len(games) != 1 or captured > stamp(meta["retrieved_at_utc"]):
         return
     game, = games
     body = gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw
-    page = body.decode("cp1252", errors="replace")
-    day = date.fromisoformat(game["game_date_et"])
-    title = f'{game["away_team"]} vs. {game["home_team"]} - Preview - {day:%B %d, %Y} - ESPN'
+    page = body.decode("utf-8" if b"charset=utf-8" in body.lower() else "cp1252", errors="replace")
+    page = page.replace('<article class="article " ', '<article class="article" ')
     canonical = re.findall(r'<link rel="canonical" href="([^"]+)"', page)
-    heading = "-".join(stats_names(game)) + "&nbsp;Preview"
-    if (len(canonical) != 1 or not (link := ESPN_PREVIEW.fullmatch(canonical[0])) or link[1] != key[1]
-            or re.findall(r"<title>([^<]+)</title>", page.replace("Los Angeles Clippers", "LA Clippers")) != [title]
-            or re.findall(r"<h2>([^<]+)</h2>", page) != [heading]):
+    titles = re.findall(r"<title>([^<]+)</title>", page.replace("Los Angeles Clippers", "LA Clippers"))
+    slug = "-vs-".join(game[s + "_team"].replace("LA Clippers", "Los Angeles Clippers").lower().replace(" ", "-")
+                       for s in ("away", "home"))
+    if (len(titles) != 1 or len(canonical) != 1 or not (link := ESPN_PREVIEW.fullmatch(canonical[0]))
+            or (link[1] or link[2]) != ident or any(k[3] and k[3] != slug for k in (key, link))):
         return
-    # The sole double-wrapped paragraph block ends before the recommendations.
-    # Never take page summaries, score panels, video, or adjoining headlines.
-    if page.count("<p><p>") != 1 or page.count("</p></p>") != 1:
+    title, = titles
+    section = (espn_article(page, game, ident, title, captured) if '<article class="article"' in page
+               else espn_legacy_story(page, game, title))
+    if not section:
         return
-    head, _, rest = page.partition("<p><p>")
-    story, _, tail = rest.partition("</p></p>")
-    if not tail.lstrip().startswith('</div><div class="bg-opaque mod-outbrain '):
-        return
+    publisher, story, published = section
     # Name links often end immediately before a possessive or punctuation.
-    story = re.sub(r'</?a\b[^>]*>', '', story)
-    text = wire_paragraphs("<p>" + story + "</p>")
-    if head.endswith('<cite class="source">STATS LLC</cite></div></div>'):
-        publisher = "STATS"
-    elif re.match(r"^[A-Z .,'-]+ \(AP\) -- ", text):
-        publisher = "Associated Press"
+    text = wire_paragraphs(re.sub(r"</?a\b[^>]*>", "", story))
+    if publisher == "Associated Press":
         text = text.partition("\n---\nFollow ")[0]
-    else:
+    check = wire_screen_text(text)
+    # With a dated package, the bylined story is also verified in full against its game ID.
+    if ("\ufffd" in text or team_mentions(game, text if published else text[:1500]) != 2 or PICKS.search(check)
+            or PROMO.search(check) or not FORWARD.search(text)):
         return
-    if ("\ufffd" in text or team_mentions(game, text[:1500]) != 2 or PICKS.search(wire_screen_text(text))
-            or PROMO.search(text) or not FORWARD.search(text)):
-        return
-    return game, dict(publisher=publisher, evidence=evidence, available_utc=captured, published_utc=None,
+    return game, dict(publisher=publisher, evidence=evidence, available_utc=captured, published_utc=published,
                       url=url, article_id=url, title=title, text=text)
 
 
@@ -3154,7 +3242,9 @@ def preview_rows(games, config, syndicated=()):
                 kind = "statistical"
             if "home_score" in game:
                 scored = dict(game, home_record_before=before[gid, "home"], away_record_before=before[gid, "away"])
-                if postgame_flags(text, scored) or any(reports_final(game, game[s + "_abbr"], text) for s in SIDES):
+                captured = row["evidence"] in {"archive", "common_crawl"}
+                if (article_has_result(text, scored, check_attribution=captured)
+                        or any(reports_final(game, game[s + "_abbr"], text) for s in SIDES)):
                     continue
             key = digest(text.encode())
             if texts.setdefault(key, gid) != gid:

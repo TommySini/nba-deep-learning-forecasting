@@ -211,6 +211,34 @@ def journal_articles(directory, *, syndicated=False):
                 yield row, credit
 
 
+def article_passage(text):
+    """Remove contact lines and empty embeds after verifying the original journal and line numbers."""
+    boilerplate = re.compile(
+        r"^(?:Your browser does not support iframes\.|(?:Note: )?The contents of this page have not been reviewed|"
+        r"Follow John Denton on Twitter|Christopher Dempsey:\s*christopher\.dempsey@|"
+        r"(?:Twitter|X): @\w+$|Email me at |Thanks for reading CCI\. Reach out:|Got a question for Sam\?|"
+        r"Follow along with @cavs|— [^\n]{1,43} \(@\w+\)\s+[A-Za-z]+ \d+, \d{4}|"
+        r"View this post on Instagram|A post shared by |For more information, please contact |"
+        r"CLICK HERE (?:TO (?:PURCHASE TICKETS|WATCH$|VIEW GAME NOTES FOR THIS CONTEST\.)|FOR MORE (?:INFORMATION|GAMEDAY))|"
+        r"BUY TICKETS$|TICKETS:(?:\s|&nbsp;)*Mavs\.com|"
+        r"(?:For )?Ball Arena entry requirements|&lt;(?:img src|a href)=|\[swf file=|https?://|"
+        r"To break down [^\n]+Roundtable discussion:|The next time Thunder fans[^\n]+nbathundershop\.com)", re.I)
+    original = text.splitlines()
+    lines = []
+    for line in original:
+        if boilerplate.match(line.strip()):
+            continue
+        line = re.sub(r"\s*(?:pic\.twitter\.com/|https?://t\.co/)[\w-]+\s*$", "", line)
+        line = re.sub(r"\s+Email me at\s+\S+@\S+.*$", "", line)
+        line = re.sub(r" \(for more on that, click here: https?://\S+ \)", "", line)
+        line = re.sub(r" For more information on how to [^.]+?, go to https?://\S+", "", line)
+        lines.append(line)
+    passage = text if lines == original else "\n".join(lines).strip()
+    if not passage:
+        raise ValueError("Team article contains no usable text")
+    return passage
+
+
 def articles(*, syndicated=False):
     for directory in (HISTORICAL, DIRECTORY):
         for row, credit in journal_articles(directory, syndicated=syndicated):
@@ -222,7 +250,7 @@ def articles(*, syndicated=False):
             if not archive and available <= received <= stamp(row["cutoff_utc"]):
                 evidence, available = "pregame_capture", received
             result = source(row["game_id"], row["publisher"], row["kind"], directory.name, evidence, available,
-                            row["url"], directory / row["path"], row["sha256"], row["text"],
+                            row["url"], directory / row["path"], row["sha256"], article_passage(row["text"]),
                             archive and (archive.get("warc_url") or archive["replay_url"]), lines=row.get("lines"))
             if row.get("api_url") and row["kind"] != "reprinted_notes":
                 result["feed_url"] = row["api_url"]
