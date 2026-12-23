@@ -3920,6 +3920,12 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(row["published_utc"], stamp("2024-12-17T15:23:00Z"))
         self.assertEqual(row["text"], self.lead)
         self.assertEqual(row["evidence"], "archive")
+        stats = page.replace("AP ", "A REPORTER, STATS Senior Editor Stats LLC ")
+        self.assertEqual(parse(stats)[1]["publisher"], "STATS")
+        self.assertIsNone(parse(stats.replace("Senior Editor", "Advertiser")))
+        self.assertIsNone(parse(stats.replace("A REPORTER, STATS Senior Editor", "")))
+        self.assertIsNone(parse(stats, hour=23))
+        self.assertIsNone(parse(stats.replace(self.lead, self.lead + " See our picks and betting odds.")))
         for change in (("AP ", "FOX "), ("articleInline", "other"), ("121724", "121624"),
                        ("12/17/2024", "12/18/2024"), ("Celtics-Knicks", "Celtics-Hawks")):
             self.assertIsNone(parse(page.replace(*change)))
@@ -4218,6 +4224,45 @@ class MatchupPreviewTests(unittest.TestCase):
                         dict(source=""), dict(published="2024-12-17T15:00:03Z")):
             self.assertIsNone(parse(visible + meta + json.dumps({"article": dict(item, **changes)})))
 
+    def test_espn_capsule_checks_the_canonical_id_both_clocks_and_teams(self):
+        url = "https://www.espn.com/nba/preview/_/gameId/400123456"
+        fixture = dict(self.game, game_id="espn:400123456")
+        games = {self.cutoff.date(): [(self.cutoff, fixture)]}
+        records = {("espn:400123456", "home"): (11, 4), ("espn:400123456", "away"): (12, 3)}
+        text = ("Boston Celtics (12-3) vs. New York Knicks (11-4) New York; Tuesday, 7 p.m. EST "
+                "BOTTOM LINE: Boston visits New York.")
+        story = text + " ------ The Associated Press created this story using Data Skrive."
+        item = dict(gameId="400123456", type="Preview", source="Data Skrive", headline="Boston visits New York",
+                    published="2024-12-17T15:00:01Z", lastModified="2024-12-17T15:00:02Z", story=story)
+        page = (f'<meta charset=utf-8><link rel="canonical" href="{url}"/>'
+                '<title>Celtics vs. Knicks - Game Preview - December 17, 2024 - ESPN</title>'
+                '<article class="article" data-id="400123456" data-behavior="story_scroll story_progress" '
+                'data-src="/nba/preview?gameId=400123456"><header class="article-header">'
+                '<h1>Boston visits New York</h1></header><div class="article-body">'
+                '<span class="timestamp" data-behavior="date_time" data-date="2024-12-17T15:00:01Z"></span>'
+                '<ul class="authors"><li><div class="author"><span>Data Skrive </span></div></li></ul>'
+                f'<p>{story}</p></div><footer class="article-footer">Unrelated scores</footer></article>'
+                'espn.gamepackage.gameId = "400123456"; espn.gamepackage.type = "preview"; '
+                'espn.gamepackage.timestamp = "2024-12-18T00:00Z"; espn.gamepackage.status = "pre"; '
+                'espn.gamepackage.data = ' + json.dumps({"article": item}))
+
+        def parse(body):
+            raw = body.encode()
+            meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
+                        replay_url=f"https://web.archive.org/web/20241217234000id_/{url}",
+                        memento_datetime="Tue, 17 Dec 2024 23:40:00 GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.espn_wire_preview(raw, meta, games, records)
+
+        _, row = parse(page)
+        self.assertEqual(row["publisher"], "Associated Press")
+        self.assertEqual(row["available_utc"], stamp(item["lastModified"]))
+        self.assertEqual(row["text"], text)
+        for old, new in ((url, url[:-1] + "7"), ("15:00:02", "23:00:01"), ("11-4", "10-4"),
+                         ("7 p.m.", "8 p.m."), ("The Associated Press", "An editor")):
+            self.assertIsNone(parse(page.replace(old, new)), old)
+        self.assertIsNone(parse(page.replace("Boston visits New York.", "Other story.", 1)))
+
     def test_game_tracker_requires_a_timed_archive_and_complete_identified_wire_story(self):
         url = "http://www.cbssports.com/nba/gametracker/preview/NBA_20241217_BOS@NY"
         page = ('<title>NBA Preview - Boston Celtics at New York Knicks - Dec 17, 2024 - CBSSports.com </title>'
@@ -4303,6 +4348,30 @@ class MatchupPreviewTests(unittest.TestCase):
         for term in (str(tip), "BOS@NY", "Dec 17", "FLM", "--Field Level Media",
                      "Copyright 2024", "Boston Celtics vs.", "preview-container", "</p><div class=\"ad-pos-div"):
             self.assertIsNone(parse(page.replace(term, "Wrong")), term)
+
+    def test_yahoo_stats_checks_the_footer_clock_and_drops_the_postgame_gallery(self):
+        url = "http://sports.yahoo.com/nba/preview?gid=2024121718"
+        clock = "Dec 17, 3:32 pm EST"
+        page = (f'<link rel="canonical" href="{url}" /><title>Celtics-Knicks Preview - NBA - Yahoo Sports</title>'
+                '<div id="ysp-reg-gamenews-byline"> <div class="bd"> <cite>By A WRITER, STATS Editor</cite> '
+                f'<span>{clock}</span> <span>Tipoff: 7:00 pm EST Tue Dec 17, 2024</span> </div> </div> '
+                f'<div id="copy"> <div class="body_copy"> <p>{self.lead}</p> '
+                '<div id="sidebar"> <div id="leadphoto">Photo taken after the final buzzer.</div> </div> '
+                f'<p>Boston is healthy.</p> <div class="foot"> <div class="updated">Updated {clock}</div>')
+
+        def parse(markup=page):
+            return previews.yahoo_story(markup, previews.YAHOO_GAME.fullmatch(url), self.received, self.fixtures)
+
+        match, row = parse()
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["text"], self.lead + "\nBoston is healthy.")
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T20:32:59.999999Z"))
+        self.assertEqual(parse(page.replace("final buzzer", "win by 30")), (match, row))
+        for before, after in (("Updated Dec 17", "Updated Dec 18"), ("7:00 pm", "7:30 pm"),
+                              ("EST", "EDT"), ("121718", "121702"), ("STATS", "Guest"),
+                              ('id="sidebar"', 'id="unknown"'), ("Celtics-Knicks", "Knicks-Celtics"),
+                              ("3:32 pm", "6:00 pm"), ("Dec 17, 3:32 pm EST", "Dec 17, 2024")):
+            self.assertIsNone(parse(page.replace(before, after)), before)
 
     def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
         url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"
@@ -4539,6 +4608,20 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIn("CLEVELAND CAVALIERS (12-3)\nC One\nPF Two", parse()[1]["text"])
         self.assertIsNone(parse(articleBody=body.replace("11-4", "10-5")))
         self.assertIsNone(parse(articleBody=body.replace("PG Five", "", 1)))
+        home = body.replace("EST, ", "").replace("PROJECTED STARTERS", "STARTING LINEUPS")
+        self.assertIn("STARTING LINEUPS\nBOSTON CELTICS", parse(articleBody=home)[1]["text"])
+        self.assertIsNone(parse(articleBody=home.replace("7 p.m.", "6:30 p.m.")))
+
+        # The road series printed the start of coverage as a separate listing.
+        cavs.update(home_abbr="BOS", home_team="Boston Celtics", away_abbr="CLE", away_team="Cleveland Cavaliers")
+        records.update({("first", "home"): (11, 4), ("first", "away"): (12, 3)})
+        meta.update(url=previews.FOX_OTHER + "cavs-12-3-at-celtics-11-4-game-16")
+        broadcast = body.replace("Cleveland TV", "TD Garden, Boston.TV").replace("7 p.m.", "6:30 p.m.")
+        item.update(headline="Cavs (12-3) at Celtics (11-4) - Game #16", articleBody=broadcast)
+        self.assertNotIn("6:30", parse()[1]["text"])
+        for old, new in (("6:30", "6:00"), ("TV/Radio:", "TIP-OFF:"), ("Boston.", "Chicago."), ("11-4", "12-4")):
+            self.assertIsNone(parse(articleBody=broadcast.replace(old, new)))
+        self.assertIsNone(parse(headline=item["headline"].split(" - ")[0]))
 
     def test_ap_back_to_back_requires_previous_game_score_date_and_reviewed_text(self):
         prior = game("prior", "2024-12-17T02:00:00Z", "NYK", "BOS", date="2024-12-16", away_score=114)
@@ -4575,6 +4658,37 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(previews.fox_revision(b"", item))
         self.assertIsNone(previews.fox_revision(self.fox_byline(second, "Dec. 17, 2024 1:01 p.m. ET"), item))
         self.assertIsNone(previews.fox_revision(raw, dict(item, datePublished="2024-12-17T17:00:00Z")))
+
+    def test_fox_reviewed_column_requires_both_previous_games_and_the_original_text(self):
+        url = previews.FOX + "celtics-seek-third-win-dec-17-2024"
+        past = [game("a", "2024-12-15T19:00Z", "BOS", "PHI"),
+                game("b", "2024-12-15T20:00Z", "NYK", "CLE", home_score=103, away_score=101)]
+        fixtures = {date(2024, 12, 15): [(notes.cutoff_of(g, CONFIG), g) for g in past],
+                    date(2024, 12, 16): [(self.cutoff, self.game)]}
+        records = notes.records_before(past + [self.game])
+        passage = "The Boston Celtics visit the New York Knicks seeking their third win."
+        text = passage + " Boston beat Philadelphia 110-100. New York beat Cleveland 103-101."
+        clock = "2024-12-16T23:00:00Z"
+
+        def parse(body=text, **changes):
+            common = dict(datePublished=clock, dateModified=clock)
+            page = {"@type": "WebPage", "@id": url, "url": url}
+            item = {"@type": "NewsArticle", "@id": url + "#article", "mainEntityOfPage": {"@id": url},
+                    "articleSection": "fs/nba", "headline": "Celtics seek third win (Dec 17, 2024)",
+                    "articleBody": body}
+            graph = json.dumps({"@graph": [page | common, item | common]})
+            raw = f'<script type="application/ld+json">{graph}</script>'.encode() + self.fox_byline(clock)
+            review = dict(game_id="first", passage=passage, text_sha256=previews.digest(body.encode()))
+            meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), review=review | changes)
+            return previews.fox_story(raw, meta, fixtures, records)
+
+        self.assertEqual(parse()[0], self.game)
+        self.assertIsNone(parse(text.replace("110-100", "99-97")))
+        self.assertIsNone(parse(text.replace("Cleveland", "Philadelphia")))
+        self.assertIsNone(parse(text + " The Celtics (2-0) are confident."))
+        self.assertIsNone(parse(text_sha256="0" * 64))
+        with self.assertRaisesRegex(ValueError, "review disagrees"):
+            parse(game_id="second")
 
     def test_fox_uses_the_article_revision_and_the_actual_capsule_matchup(self):
         url = previews.FOX + "celtics-knicks-preview"

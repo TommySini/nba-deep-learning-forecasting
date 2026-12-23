@@ -48,11 +48,12 @@ DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
 THE_SCORE = "https://www.thescore.com/nba/news/"
 ESPN_PREVIEW = re.compile(
     r"https?://(?:(?:(?:scores|sports)\.)?espn\.go|www\.espn)\.com(?::80)?/nba/preview"
-    r"(?:\?gameId=(\d{9})|/_/id/(\d{9})/gameId/\2/([a-z0-9-]+-vs-[a-z0-9-]+))")
+    r"(?:(?:\?gameId=|/_/gameId/)(\d{9})|/_/id/(\d{9})/gameId/\2/([a-z0-9-]+-vs-[a-z0-9-]+))")
 CBS_PREVIEW = re.compile(
     r"https?://www\.cbssports\.com(?::80)?/nba/gametracker/preview/"
     r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview|/)?")
 CBS_TEAMS = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "PHO": "PHX", "SA": "SAS"}
+YAHOO_GAME = re.compile(r"http://sports\.yahoo\.com(?::80)?/nba/preview\?gid=(20\d{6})(\d{2})")
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
     r"|stats\.(?:washingtonpost|nesn)|hosted\.stats)\.com"
@@ -286,6 +287,7 @@ def ap_capsule(story, before):
         return
     # Some syndicators omit linked names from the automated production credit.
     body = row["text"].partition("The Associated Press created this story")[0].rstrip("_ \r\n")
+    body = re.sub(r"\s+-{3,}$", "", body)
     return game, dict(row, text=body)
 
 
@@ -406,13 +408,13 @@ def gazette_story(raw, meta, fixtures, before):
 
 
 def cleveland_preview(item, meta, fixtures, before):
-    """FOX Sports Ohio printed both records, the projected lineups and a dated tip."""
+    """FOX Sports Ohio printed both records, lineups and a tip or broadcast listing."""
     url, title, text = meta["url"], item["headline"].strip(), item["articleBody"].strip()
-    heading = re.fullmatch(r"(?:Game #(\d+) - )?Cavaliers \(\d+-\d+\) (at|vs\.) [\w ]+ \(\d+-\d+\)"
+    heading = re.fullmatch(r"(?:Game #(\d+) - )?(?:Cavaliers|Cavs) \(\d+-\d+\) (at|vs\.) [\w ]+ \(\d+-\d+\)"
                            r"(?: - Game #(\d+))?", title)
-    clock = re.search(r"(?:TIP-OFF:?|TV/Radio:)\s*(\d{1,2}(?::\d\d)? p\.m\.)(?: (E[DS]?T))?"
-                      r"(?:TV: |TELEVISION|, )FOX Sports Ohio", text)
-    lineup = re.search(r"(PROBABLE|PROJECTED) STARTERS(.+?)(NOTABLE|Pregame notes:)", text, re.S)
+    clock = re.search(r"(?:TIP-OFF:?|TV/Radio:)\s*((?:1[0-2]|[1-9])(?::[0-5]\d)? p\.m\.)(?: (E[DS]?T))?"
+                      r"(?:TV: |TELEVISION|,? )FOX Sports Ohio", text)
+    lineup = re.search(r"((?:PROBABLE|PROJECTED) STARTERS|STARTING LINEUPS)(.+?)(NOTABLE|Pregame notes:)", text, re.S)
     if not heading or not clock or not lineup or not re.search("VENUE|Venue:", text[:clock.start()]):
         return
     published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
@@ -422,6 +424,18 @@ def cleveland_preview(item, meta, fixtures, before):
     game = regional_game(fixtures, before, title, title, tip, published, modified, "CLE")
     side = "away" if heading[2] == "at" else "home"
     number = heading[1] or heading[3]
+    # Some road columns give a TV/radio start half an hour before tip
+    # and label Eastern wall time EST even in March. Require the host
+    # city, game number and both lineup records. Never shift a labeled tip.
+    if (not game and side == "away" and number and lineup[3] == "Pregame notes:"
+            and clock[0].startswith("TV/Radio:")):
+        start = datetime.strptime(clock[1].replace("p.m.", "PM"), "%I:%M %p" if ":" in clock[1] else "%I %p")
+        if start.hour == 23 and start.minute >= 30:
+            return
+        tip = (start + timedelta(minutes=30)).strftime("When: %-I:%M p.m. ET")
+        game = regional_game(fixtures, before, title, title, tip, published, modified, "CLE")
+        if not game or not text[:clock.start()].rstrip(". ").endswith(", " + game["home_team"].rsplit(" ", 1)[0]):
+            return
     if (not game or game[side + "_abbr"] != "CLE" or team_mentions(game, url.rsplit("/", 1)[1].replace("-", " ")) != 2
             or published.astimezone(ET).date().isoformat() != game["game_date_et"]
             or number and int(number) != sum(before[game["game_id"], side]) + 1):
@@ -449,7 +463,7 @@ def cleveland_preview(item, meta, fixtures, before):
     notes = re.split(r"Follow Sam Amico|Twitter: @", text[lineup.end():], maxsplit=1)[0].strip()
     if len(notes.split()) < 90:
         return
-    body = f"{lead}\n{lineup[1]} STARTERS\n{starters}\n{lineup[3]}\n{notes}".strip()
+    body = f"{lead}\n{lineup[1]}\n{starters}\n{lineup[3]}\n{notes}".strip()
     body = re.sub(r"(?<=[a-z]\.)(?=[A-Z])", " ", body)
     return preview_entry(game, "FOX Sports", url, title, body, published, modified)
 
@@ -531,16 +545,18 @@ def fox_story(raw, meta, fixtures, before, codes=None):
     dated = section == "fs/nba" and re.search(r" \([A-Z][a-z]{2} \d{2}, 20\d{2}\)$", title)
     labeled = (title.lower().endswith(" preview") or title.lower().startswith("preview:")
                or "BOTTOM LINE:" in text[:350])
+    review = meta.get("review") or {}
+    column = review if section != "NBA" and review.get("passage") else None
     if section == "NBA" and not labeled:
         return
     if section == "fs/other":
-        if re.match(r"(?:Game #\d+ - )?Cavaliers \(\d+-\d+\)", title):
+        if re.match(r"(?:Game #\d+ - )?(?:Cavaliers|Cavs) \(\d+-\d+\)", title):
             return cleveland_preview(item, meta, fixtures, before)
         # Regional editions sometimes prefix the wire text with a TV listing.
         text = re.sub(r"^(?:TV:|Streaming live).{0,150}?FOX SPORTS GO\s*", "", text, flags=re.I | re.S)
         text = re.sub(r"^Game time:.{0,65}?TV:\s*(?:FOX Sports Florida|Sun Sports)\s*", "", text, flags=re.I)
         if not labeled:
-            if (re.search(r"\b(?:played|scored|beat|earned|took|rallied|won|lost)\b.{0,72}\bon \w+day\b",
+            if not column and (re.search(r"\b(?:played|scored|beat|earned|took|rallied|won|lost)\b.{0,72}\bon \w+day\b",
                           text[:260], re.I) or not re.search(
                     r"\b(?:pre[ -]?game|before \w+day|[Vv]isits?|looks?|seek(?:s|ing)?|hopes?|tries|"
                     r"welcomes?|aims?|faces?|hosts?|heads?|meets?|prepares?|takes? on|goes for|will)\b",
@@ -550,12 +566,25 @@ def fox_story(raw, meta, fixtures, before, codes=None):
             text = re.sub(r"^By [A-Z .'-]+STATS Writer", "", text)
             text = re.sub(r"(?<=[a-z]\.)(?=[A-Z])", " ", text)
     story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
-                            stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text)
+                            stamp(item["dateModified"]), "FOX Sports", url, item["@id"], title, text, column)
     if story and not title_date_matches(title, story[0]["game_date_et"]):
         return
+    if story and column:
+        # Longer columns can name the opponent late or omit the weekday.
+        # Corroborate the reviewed matchup with BOTH previous results.
+        game, row = story
+        day = date.fromisoformat(game["game_date_et"])
+        if (digest(text.encode()) != column.get("text_sha256") or team_mentions(game, column["passage"]) != 2
+                or not dated and day.strftime("%A") not in text
+                and not (day.month == 12 and day.day == 31 and "New Year's Eve" in column["passage"])):
+            return
+        for side in SIDES:
+            record = before.get((game["game_id"], side))
+            if (not record or record == (0, 0) or any(r != record for r in named_records(game, side, text))
+                    or not prior_game_evidence(game, game[side + "_abbr"], record, text, fixtures, row["available_utc"])):
+                return
     if section == "NBA":
         capsule = ap_capsule(story, before)
-        review = meta.get("review") or {}
         if "previous_game_id" in review:
             return rematch_excerpt(capsule, review, codes or {})
         return capsule
@@ -2284,6 +2313,8 @@ def published_story(fixtures, received, published, modified, publisher, url, art
     if not published <= modified <= received:
         return
     lead = text[:1700 if review and not market else 1100]
+    if publisher == "FOX Sports" and review:
+        lead = text[:2400]
     if market and review and review.get("text_sha256"):
         lead = text[:2200]
     # In syndicated capsule previews, the two teams and venue precede the analysis.
@@ -2326,10 +2357,11 @@ def published_story(fixtures, received, published, modified, publisher, url, art
                     or publisher == "On SI" and not advance and title.startswith("Game Preview: ")
                     and mentions_opponent(game, market, title)):
                 strength = 2
+        if (review and not market and not listing and (publisher != "FOX Sports" or strength)
+                and team_mentions(game, review["passage"]) == 2):
+            strength = 2
         if (listing or market or publisher == "FOX Sports") and strength != 2:
             continue
-        if review and not market and team_mentions(game, review["passage"]) == 2:
-            strength = 2
         if strength and team_mentions(game, lead) == 2:
             options.append((strength, cutoff, game))
     if not options:
@@ -2421,6 +2453,9 @@ def wire_screen_text(text):
     """Ignore common basketball phrases only while checking wire copy for ads."""
     return re.sub(r"\b(?:(?:draft|(?:first|second)[- ]round|other top) picks|look for (?:even )?more from|"
                   r"need more from him|what you sign up for|against all odds(?=[,.])|defied the odds by|"
+                  r"odds seemingly were stacked against|increase their odds for a top draft pick|"
+                  r"posted on Instagram at the time of the trade|recent work on social media|"
+                  r"picks in the \d{4} draft|"
                   r"odds of catching [A-Z][\w ]{1,25} for the No\. \d spot|with the points coming from|"
                   r"apologized via Twitter|wrote on Twitter that|(?:told|said to) (?:NBA|ESPN|Cleveland)\.com)\b",
                   "", text, flags=re.I)
@@ -2903,7 +2938,7 @@ def fox_ap_revision(page, canonical, match, fixtures, before, captured, evidence
 
 
 def archived_fox_story(raw, meta, fixtures, before=None):
-    """Read the AP byline and story from the captured edition of an old FOX page."""
+    """Read a credited wire story from the captured edition of an old FOX page."""
     url = meta["url"]
     if not (meta.get("replay_url") or meta.get("warc_url")):
         return
@@ -2922,8 +2957,15 @@ def archived_fox_story(raw, meta, fixtures, before=None):
     titles = re.findall(r'<h1 class="story-headline[^"]*">([^<]+ Preview)</h1>', page)
     authors = re.findall(r'<span class="byline-name[^"]*">([^<]+)</span>', page)
     times = re.findall(r'<time class="byline-timestamp">(.*?)</time>', page, re.S)
-    if (f'<link rel="canonical" href="{canonical}"' not in page or len(titles) != 1
-            or [name.strip() for name in authors] != ["AP"] or len(times) != 1):
+    if (re.findall(r'<link rel="canonical" href="([^"]+)"', page) != [canonical] or len(titles) != 1
+            or len(authors) != 1 or len(times) != 1):
+        return
+    credit = authors[0].strip()
+    if credit in {"AP", "AP |"}:
+        publisher = "Associated Press"
+    elif re.fullmatch(r"[A-Z][A-Z .'-]+, STATS (?:Writer|(?:Senior )?Editor) Stats LLC", credit):
+        publisher = "STATS"
+    else:
         return
     title = html.unescape(titles[0])
     clock = re.fullmatch(r"([A-Z][a-z]{2} \d{1,2}, \d{4} at \d{1,2}:\d{2}[ap]) ET", strip_html(times[0]).strip())
@@ -2939,10 +2981,11 @@ def archived_fox_story(raw, meta, fixtures, before=None):
     body, end, _ = page.partition('class="flex-article-content content-body story-body">')[2].partition(
         '<div class="parsys parbase esi inlineParsys articleInline">')
     text = "\n".join(s for s in analysis_paragraphs(body) if s)
-    if not end or PICKS.search(text) or PROMO.search(text):
+    check = wire_screen_text(text)
+    if not end or PICKS.search(check) or PROMO.search(check):
         return
     result = published_story(fixtures, captured, posted.astimezone(UTC), captured,
-                             "Associated Press", url, url, title, text)
+                             publisher, url, url, title, text)
     if result and team_mentions(result[0], title) == 2:
         game, row = result
         return game, dict(row, evidence=evidence)
@@ -2973,14 +3016,17 @@ def espn_package(page, header, ident, tip, heading, captured, story):
     except (KeyError, ValueError, TypeError, AttributeError):
         return
     times = re.findall(r'<span class="timestamp" data-behavior="date_time" data-date="([^"]+)">', header)
-    # Final edits can precede publication. The displayed clock must be the later of the two.
-    publisher = {"STATS LLC": "STATS", "Field Level Media": "Field Level Media"}.get(item.get("source"))
+    # The AP capsule template displays publication. Other feeds display
+    # the later clock. Always gate the story on both clocks.
+    publisher = {"STATS LLC": "STATS", "Field Level Media": "Field Level Media",
+                 "Data Skrive": "Data Skrive"}.get(item.get("source"))
+    displayed = published if publisher == "Data Skrive" else max(published, revised)
     byline = f'<li><div class="author"><span>{item.get("source")} </span></div></li>'
     authors = re.findall(r'<ul class="authors">(.*?)</ul>', header)
     if (item.get("type") != "Preview" or item.get("gameId") != ident or item.get("headline") != heading
             or not publisher or not isinstance(item.get("story"), str)
             or authors != [byline] and not (publisher == "STATS" and authors == [""])
-            or len(times) != 1 or stamp(times[0]) != max(published, revised)
+            or len(times) != 1 or stamp(times[0]) != displayed
             or min(published, revised) < captured - timedelta(hours=48) or max(published, revised) > captured):
         return
     plain = strip_html(item.get("story"))
@@ -3099,6 +3145,14 @@ def espn_wire_preview(raw, meta, fixtures, before=None):
         available, evidence = revised, "publisher_revision"
     # Name links often end immediately before a possessive or punctuation.
     text = wire_paragraphs(re.sub(r"</?a\b[^>]*>", "", story))
+    if publisher == "Data Skrive":
+        text = capsule_text(" ".join(text.split()))
+        if (not before or "The Associated Press created this story" not in text
+                or "\ufffd" in text or PICKS.search(text) or PROMO.search(text)):
+            return
+        row = dict(publisher="Associated Press", evidence=evidence, available_utc=available, published_utc=published,
+                   url=url, article_id=url, title=title, text=text)
+        return ap_capsule((game, row), before)
     if publisher == "Associated Press":
         text = text.partition("\n---\nFollow ")[0]
     review = meta.get("review")
@@ -3292,11 +3346,54 @@ def stats_column(game, title, text, review):
     return False
 
 
+def yahoo_story(page, key, captured, fixtures):
+    """Yahoo's STATS stories show both the issue minute and the last edit below the copy."""
+    page = " ".join(page.split())
+    url = key[0]
+    canonical = url.replace(":80/", "/")
+    titles = re.findall(r"<title>([^<]+ Preview) - NBA - Yahoo!? Sports</title>", page)
+    bylines = re.findall(
+        r'id="ysp-reg-gamenews-byline"> <div class="bd"> <cite>By [A-Z .\'-]+, STATS (?:Writer|Editor)</cite> '
+        r'<span>([^<]+)</span> <span>Tipoff: ([^<]+)</span>', page)
+    clocks = re.findall(r'<div class="foot"> <div class="updated">Updated ([^<]+)</div>', page)
+    if (len(titles) != 1 or len(bylines) != 1 or clocks != [bylines[0][0]]
+            or re.findall(r'<link rel="canonical" href="([^"]+)"', page) != [canonical]
+            or page.count('<div id="copy">') != 1):
+        return
+    issued, listing = bylines[0]
+    try:
+        day = datetime.strptime(key[1], "%Y%m%d").date()
+        posted = datetime.strptime(issued[:-4] + f" {day.year}", "%b %d, %I:%M %p %Y").replace(tzinfo=ET, fold=1)
+    except ValueError:
+        return
+    if issued[-3:] != posted.tzname():
+        return
+    # A postgame photo carousel sits between story paragraphs in later captures.
+    body, end, _ = page.partition('<div id="copy"> <div class="body_copy"> ')[2].partition(' <div class="foot">')
+    if not end or "\ufffd" in body:
+        return
+    body = re.sub(r'<div id="sidebar"> <div id="leadphoto">(?:(?!<p[ >]).)*?</div> </div> (?=<p>)', "", body)
+    text = wire_paragraphs(body)
+    if not text:
+        return
+    start = posted.astimezone(UTC)
+    row = published_story(fixtures, captured, start, start.replace(second=59, microsecond=999999),
+                          "STATS", url, url, titles[0], text)
+    if not row:
+        return
+    game, _ = row
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    if (tip.date() == day and int(key[2]) == STATS_TEAMS[game["home_abbr"]]
+            and listing.casefold() == tip.strftime("%-I:%M %p %Z %a %b %-d, %Y").casefold()
+            and titles[0] == "-".join(stats_names(game)) + " Preview"):
+        return row
+
+
 def stats_preview(raw, meta, fixtures, before=None):
     """Syndicated STATS matchup pages contain a dated story and a separate scouting list."""
     url = meta["url"]
-    key = STATS_GAME.fullmatch(url)
-    if not key or not (meta.get("replay_url") or meta.get("warc_url")):
+    key, yahoo = STATS_GAME.fullmatch(url), YAHOO_GAME.fullmatch(url)
+    if not (key or yahoo) or not (meta.get("replay_url") or meta.get("warc_url")):
         return
     captured, evidence = preview_receipt(raw, meta)
     if captured > stamp(meta["retrieved_at_utc"]):
@@ -3305,6 +3402,8 @@ def stats_preview(raw, meta, fixtures, before=None):
     # The NBC footer sometimes uses a Latin-1 copyright symbol. Require
     # intact UTF-8 inside the preview, irrespective of the footer encoding.
     page = (gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw).decode(errors="replace")
+    if yahoo:
+        return yahoo_story(page, yahoo, captured, fixtures)
     blocks = re.findall(r'<div id="shsPreview">(.*?)<p id="shsStoryDate">Updated ([^<]+)</p>', page, re.S)
     if len(blocks) != 1 or "\ufffd" in blocks[0][0]:
         return
@@ -3531,7 +3630,7 @@ def preview_rows(games, config, syndicated=()):
             matches = [article]
         elif CBS_PREVIEW.fullmatch(meta["url"]):
             matches = [cbs_preview(raw, meta, fixtures)]
-        elif STATS_GAME.fullmatch(meta["url"]):
+        elif STATS_GAME.fullmatch(meta["url"]) or YAHOO_GAME.fullmatch(meta["url"]):
             matches = [stats_preview(raw, meta, fixtures, before)]
         elif meta["url"].startswith((FUBO, IHEART)):
             kind = "statistical"
