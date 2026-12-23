@@ -74,8 +74,12 @@ GOTHAM = "https://gothamcitysportsnews.blogspot.com/"
 DOCS = "https://www.docsports.com/"
 GMS = "https://www.getmoresports.com/"
 MADDUX = "https://www.madduxsports.com/blog/"
+KINGS_HERALD = "https://kingsherald.com/"
+BALLERS = "https://ballers.ph/"
 MEMPHIS = "https://www.allheartinhoopcity.com/"
 WORDPRESS_FEEDS = {
+    KINGS_HERALD + "wp-json/wp/v2/posts?": ("SAC", "Sactown Royalty"),
+    BALLERS + "wp-json/wp/v2/posts?": (None, "Ballers PH"),
     MEMPHIS + "wp-json/wp/v2/posts?": ("MEM", "All Heart in Hoop City"),
     "https://www.forumblueandgold.com/wp-json/wp/v2/posts?": ("LAL", "Forum Blue & Gold"),
     "https://www.warriorsworld.net/wp-json/wp/v2/posts?": ("GSW", "Warriors World"),
@@ -1751,12 +1755,55 @@ def memphis_preview(page, item, review, game, published):
         return text
 
 
+def reviewed_feed_text(game, item, meta, before, modified, site):
+    """Bind an archived column to the publisher's revision listing and the exact fixture."""
+    url = item["link"]
+    review = meta.get("reviews", {}).get(url)
+    if not review or review["game_id"] != game["game_id"]:
+        return
+    pattern = r"post-sitemap\d*\.xml" if site == KINGS_HERALD else r"sitemap_index\.xml"
+    if sitemap_revision(dict(meta, url=url), re.escape(site) + pattern) != modified:
+        return
+    title = " ".join(html.unescape(item["title"]["rendered"]).split())
+    lines = analysis_paragraphs(item["content"]["rendered"])
+    tip = stamp(game["scheduled_start_utc"])
+    if site == KINGS_HERALD:
+        # Sactown Royalty's archived introductions name the weekday and
+        # both teams. The broadcast panel precedes the betting lines.
+        if (item["_embedded"]["author"][0]["name"] != "Str Archive"
+                or not title.startswith("Kings vs. ") or "Preview:" not in title
+                or not lines or team_mentions(game, lines[0]) != 2
+                or tip.astimezone(ET).strftime("%A") not in lines[0]):
+            return
+        end = [i for i, line in enumerate(lines) if line.startswith("How to Watch/Listen:")]
+        if end == [review["paragraphs"]]:
+            return reviewed_paragraphs(lines, review, title)
+        return
+    # Manila's calendar date can be a day later than the NBA schedule.
+    local = tip.astimezone(ZoneInfo("Asia/Manila"))
+    clock = local.strftime("%I:%M %p" if local.minute else "%I %p").lstrip("0")
+    when = f"Catch this game live on {local:%A, %B} {local.day}, at {clock}, Manila time."
+    if (when not in lines or not title.endswith(f"{local:%B} {local.day}, {local.year}")
+            or team_mentions(game, title) != 2):
+        return
+    for side, label in (("home", "HOME"), ("away", "ROAD")):
+        record = "%d-%d" % before[game["game_id"], side]
+        header = f"{label} TEAM: {game[side + '_team']} ({record},"
+        if sum(line.startswith(header) for line in lines) != 1:
+            return
+    return commercial_excerpt(game, lines, review, before)
+
+
 def wordpress_articles(raw, meta, fixtures, before):
     """Replay selected public WordPress posts without adjacent stories or comments."""
     feed = next(base for base in WORDPRESS_FEEDS if meta["url"].startswith(base))
     team, name = WORDPRESS_FEEDS[feed]
-    site = feed.partition("/wp-json/")[0]
-    zone = TIP_ZONES["C" if team == "MEM" else "P"] if team else timezone(timedelta(hours=-5))
+    site = feed.partition("wp-json/")[0]
+    zone = TIP_ZONES["C" if team == "MEM" else "P"]
+    if site == BALLERS:
+        zone = ZoneInfo("Asia/Manila")
+    elif site == MADDUX:
+        zone = timezone(timedelta(hours=-5))
     items = json.loads(raw)
     ids = sorted({str(x["id"]) for x in items}, key=int)
     params = dict(include=",".join(ids), per_page=20, _embed="author")
@@ -1776,12 +1823,14 @@ def wordpress_articles(raw, meta, fixtures, before):
                for t, k in ((published, "date"), (modified, "modified"))):
             continue
         day = published.astimezone(ET).date()
-        path = f"{day:%Y/%m/%d}/" if team == "LAL" else ""
-        url = item["link"]
-        suffix = "" if team else f'-{item["id"]}'
-        if url != f'{site}/{path}{item["slug"]}{suffix}/' or not published <= modified <= stamp(meta["retrieved_at_utc"]):
-            continue
+        path = {KINGS_HERALD: "str-archive/", BALLERS: "nba-previews/"}.get(site, "")
         if team == "LAL":
+            path = f"{day:%Y/%m/%d}/"
+        url = item["link"]
+        suffix = f'-{item["id"]}' if site == MADDUX else ""
+        if url != f'{site}{path}{item["slug"]}{suffix}/' or not published <= modified <= stamp(meta["retrieved_at_utc"]):
+            continue
+        if team == "LAL" or site in (KINGS_HERALD, BALLERS):
             authors = item["_embedded"]["author"]
             if len(authors) != 1 or authors[0].get("id") != item["author"] or not authors[0].get("name"):
                 continue
@@ -1810,12 +1859,14 @@ def wordpress_articles(raw, meta, fixtures, before):
                 continue
         games = [g for cutoff, g in fixtures.get(published.date(), ())
                  if modified <= cutoff and "home_score" in g and g["game_date_et"] == day.isoformat()
-                 and team in (g["away_abbr"], g["home_abbr"])
-                 and (team == "MEM" or mentions_opponent(g, team, title))]
-        if len(games) != 1 or not title_date_matches(title, day.isoformat()):
+                 and (team in (g["away_abbr"], g["home_abbr"]) if team else team_mentions(g, title) == 2)
+                 and (not team or team == "MEM" or mentions_opponent(g, team, title))]
+        if len(games) != 1 or (site != BALLERS and not title_date_matches(title, day.isoformat())):
             continue
         game = games[0]
-        if team == "MEM":
+        if site in (KINGS_HERALD, BALLERS):
+            text = reviewed_feed_text(game, item, meta, before, modified, site)
+        elif team == "MEM":
             text = memphis_preview(page, item, meta.get("reviews", {}).get(url), game, published)
         else:
             text = pacific_text(item["content"]["rendered"], game, before)
@@ -3236,7 +3287,7 @@ def preview_rows(games, config, syndicated=()):
             extract = gms_preview if meta["url"].startswith(GMS) else docsports_article
             matches = [extract(raw, meta, fixtures, before)]
         elif meta["url"].startswith(tuple(WORDPRESS_FEEDS)):
-            kind = "commercial_excerpt" if meta["url"].startswith(MADDUX) else "independent"
+            kind = "commercial_excerpt" if meta["url"].startswith((MADDUX, BALLERS)) else "independent"
             matches = wordpress_articles(raw, meta, fixtures, before)
         elif extract := next((fn for site, fn in columns.items() if meta["url"].startswith(site)), None):
             article = extract(raw, meta, fixtures, before)

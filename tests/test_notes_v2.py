@@ -2411,6 +2411,48 @@ class MatchupPreviewTests(unittest.TestCase):
                               save(description="Starts at 7:30 PM ET."), save(headline="Boston Celtics vs Miami Heat")):
                 self.assertIsNone(previews.docsports_article(raw, meta, self.fixtures, notes.records_before([self.game])))
 
+    def test_sacramento_preview_ends_before_the_listings_and_requires_a_matching_revision(self):
+        fixture = dict(self.game, home_team="Sacramento Kings", home_abbr="SAC")
+        lead = "The Sacramento Kings will host the Boston Celtics on Tuesday."
+        url = previews.KINGS_HERALD + "str-archive/kings-vs-celtics/"
+        item = dict(link=url, title={"rendered": "Kings vs. Celtics Preview: Back home"},
+                    _embedded={"author": [{"name": "Str Archive"}]})
+        revision = stamp("2024-12-17T18:00:00Z")
+        review = dict(game_id="first", paragraphs=1, text_sha256=previews.digest(lead.encode()))
+        body = f"<p>{lead}</p><p>How to Watch/Listen: TV</p><p>Spread: Kings -3</p>"
+
+        def parse(text=body, listing=revision):
+            post = dict(item, content={"rendered": text})
+            with patch.object(previews, "sitemap_revision", return_value=listing):
+                return previews.reviewed_feed_text(fixture, post, {"reviews": {url: review}}, {},
+                                                   revision, previews.KINGS_HERALD)
+
+        self.assertEqual(parse(), lead)
+        self.assertIsNone(parse(listing=self.received))
+        self.assertIsNone(parse(body.replace("Listen", "Bet")))
+        self.assertIsNone(parse(body.replace("Tuesday", "Friday")))
+        self.assertIsNone(parse(body.replace("Boston", "New York")))
+
+    def test_manila_edition_needs_both_standings_and_the_converted_tip(self):
+        url = previews.BALLERS + "nba-previews/knicks-vs-celtics/"
+        title = "Game Preview: New York Knicks vs. Boston Celtics – December 18, 2024"
+        lead = ("<p>Catch this game live on Wednesday, December 18, at 8 AM, Manila time.</p>"
+                "<p>HOME TEAM: New York Knicks (9-6, 6-3 at home)</p>"
+                "<p>ROAD TEAM: Boston Celtics (10-5, 4-3 on the road)</p>")
+        before = {("first", "away"): (10, 5), ("first", "home"): (9, 6)}
+        meta = {"reviews": {url: {"game_id": "first"}}}
+
+        def parse(text=lead, heading=title):
+            item = dict(link=url, title={"rendered": heading}, content={"rendered": text})
+            with patch.object(previews, "sitemap_revision", return_value=self.cutoff), \
+                    patch.object(previews, "commercial_excerpt", return_value="checked passage"):
+                return previews.reviewed_feed_text(self.game, item, meta, before, self.cutoff, previews.BALLERS)
+
+        self.assertEqual(parse(), "checked passage")
+        for change in ("8 AM", "10-5", "9-6", "Wednesday", "HOME TEAM"):
+            self.assertIsNone(parse(lead.replace(change, "wrong")))
+        self.assertIsNone(parse(heading=title.replace("18", "17")))
+
     def test_pacific_columns_bind_each_post_to_its_local_clock_author_and_matchup(self):
         game_day = date(2024, 12, 17)
         fixture = dict(self.game, home_abbr="LAL", home_team="Los Angeles Lakers")
