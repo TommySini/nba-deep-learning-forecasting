@@ -1049,6 +1049,25 @@ class NotesV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pregame.article_passage("View this post on Instagram\nBUY TICKETS")
 
+    def test_scouting_labels_follow_wire_checks_and_keep_attached_matchup(self):
+        text = ("Alex ConoverWeb Editorial AssociateEmail Wolves host the Bulls.\n"
+                'var opponent = "bulls";\nplayer-1.jpg\n[block:boxes=preview]\n'
+                "The starters practiced. Daily fantasy players, get Towns on your roster.")
+        self.assertEqual(pregame.article_passage(text), "Wolves host the Bulls.\nThe starters practiced.")
+        report = dict(kind="matchup_preview", publisher="MIN", game_id="1",
+                      title="Scouting Report | Wolves vs. Bulls", text=text)
+        rows = [report, dict(report, game_id="2", byline="AP"),
+                dict(report, game_id="3", lines=[0, 2]),
+                dict(report, game_id="4", title="Breaking down the scouting report")]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "team"
+            directory.mkdir()
+            (directory / "articles.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+            self.assertEqual([r["kind"] for r, _ in pregame.journal_articles(directory)],
+                             ["scouting_report", "matchup_preview", "matchup_preview"])
+            wire, = pregame.journal_articles(directory, syndicated=True)
+            self.assertEqual((wire[0]["kind"], wire[1]), ("matchup_preview", "Associated Press"))
+
     def test_story_removes_market_lines_but_keeps_basketball_numbers(self):
         lead = "Boston scores 114.5 points per game."
         text = [lead, "LINE: Boston -7.5", "The Celtics are favored by three points.",
@@ -1185,6 +1204,48 @@ class NotesV2Tests(unittest.TestCase):
         for changed in ("March 17", "bosdalhtml", "STATS LLC", "Celtics at Mavericks |"):
             with self.assertRaises(ValueError):
                 articles.legacy_article(markup.replace(changed, "wrong"), url, captured)
+
+    def test_archived_rockets_game_day_requires_the_pregame_edition(self):
+        captured = stamp("2013-11-14T23:31:58Z")
+        url = "http://www.nba.com/rockets/news/game-day-rockets-knicks"
+        markup = (f'<title>Game Day: Rockets at Knicks</title><meta property="og:url" content="{url}">'
+                  '<body id="pid-news-game-day-rockets-knicks"><img src="/2013/11/con11142013.jpg">'
+                  '<div id="node-88" class="node odd full-node node-type-story"><div class="inner">'
+                  '<div class="content clearfix">Jason Friedman<p>Pre-game:</p><p>The Rockets face New York.</p>'
+                  '<p>All stats courtesy of NBA.com except where otherwise noted.</p></div></div></div>'
+                  '<div>Other results</div>')
+        item = articles.legacy_article(markup, url, captured)
+        text = articles.story_text(articles.story_blocks(item))
+        self.assertIn("The Rockets face New York.", text)
+        self.assertNotIn("Other results", text)
+        for changed in (markup.replace("con1114", "con1113"), markup.replace("Pre-game:", "Halftime:"),
+                        markup.replace("noted.", "noted. POST-GAME OBSERVATIONS")):
+            with self.assertRaises(ValueError):
+                articles.legacy_article(changed, url, captured)
+
+    def test_archived_wolves_report_excludes_the_broadcast_header(self):
+        captured = stamp("2013-01-19T22:48:02Z")
+        url = "http://www.nba.com/timberwolves/news/scouting-report-wolves-vs-rockets"
+        markup = (f'<title>Scouting Report: Wolves vs. Rockets</title><meta property="og:url" content="{url}">'
+                  '<body id="pid-news-scouting-report-wolves-vs-rockets">'
+                  '<div id="node-12" class="node odd full-node node-type-story"><div class="inner">'
+                  '<div class="meta"><span class="submitted">Submitted by editor on Sat, 2013-01-19 08:55</span></div>'
+                  '<div class="content clearfix">Alex Conover<p>Rockets (21-19)</p>'
+                  '<p>Houston has a five-game losing streak. Tipoff is set for 7 p.m.</p>'
+                  '<p>Injury Report</p><p>Tonight’s Probable Starters</p>'
+                  '<p>For more news and notes on the team follow us.</p></div></div></div>')
+        item = articles.legacy_article(markup, url, captured)
+        text = articles.story_text(articles.story_blocks(item))
+        self.assertIn("Injury Report", text)
+        self.assertNotIn("21-19", text)
+        self.assertNotIn("streak", text)
+        with self.assertRaises(ValueError):
+            articles.legacy_article(markup.replace("2013-01-19", "2013-01-18"), url, captured)
+        modern = (f'<title>Scouting Report | Wolves vs. Rockets</title><link rel="canonical" href="{url}">'
+                  '<span class="article__post-date">Posted: Jan 19, 2013</span>'
+                  '<div class="field field-name-body"><p>Newer story layout</p></div>')
+        item = articles.legacy_article(modern, url, captured)
+        self.assertEqual(articles.story_text(articles.story_blocks(item)), "Newer story layout")
 
     def test_archived_preview_tabs_must_belong_to_the_dated_fixture(self):
         captured = stamp("2014-01-10T17:51:00Z")
@@ -1367,6 +1428,12 @@ class NotesV2Tests(unittest.TestCase):
         result = parse(page)
         self.assertEqual(result["kind"], "scouting_section")
         self.assertEqual(result["text"], "The Enemy\n" + detail.strip())
+        alternate = (page.replace("7:00PM (EST)", "2024, 7:00PM")
+                     .replace("Tickets", "Posted: December 17, 2024 (7pm eastern)")
+                     .replace("Tale of the Tape", "Tale of the Tape   Category"))
+        self.assertEqual(parse(alternate)["text"], result["text"])
+        self.assertIsNone(parse(alternate.replace("7pm eastern", "8pm eastern")))
+        self.assertIsNone(parse(alternate.replace("Posted: December 17", "Posted: December 16")))
         self.assertIsNone(parse(page, "01"))
         for changed in ("7:00PM", "Tuesday", "The Enemy", "Tale of the Tape", "Boston"):
             self.assertIsNone(parse(page.replace(changed, "Wrong")))
@@ -3510,6 +3577,9 @@ class MatchupPreviewTests(unittest.TestCase):
         match, row = parse()
         self.assertEqual(match, fixture)
         self.assertEqual(row["text"], self.lead + "\nBoston will rely on its guards.")
+        old = '<meta charset=utf-8>' + page.replace("will rely", "will … rely")
+        self.assertIn("will … rely", parse(old)[1]["text"])
+        self.assertIsNone(parse(old.replace("…", "é")))
         self.assertEqual(row["available_utc"], self.cutoff)
         self.assertIsNone(parse(minute="01"))
         for old, new in (("400123456", "400123457"), ("December 17", "December 18"),
@@ -3598,6 +3668,20 @@ class MatchupPreviewTests(unittest.TestCase):
         match, row = parse()
         self.assertEqual(match, self.game)
         self.assertEqual(row["text"], self.lead + "\nBoston’s guards return.")
+        tagged = page.replace("Boston’s guards", '<team idref="32">Boston</team>’s '
+                              '<player idref="9"><player idref="10">guards</player></player>')
+        self.assertEqual(parse(tagged)[1]["text"], row["text"])
+        self.assertIsNone(parse(tagged.replace('idref="9"', 'href="other"')))
+        links = (f'<meta property="og:url" content="{url}"><link rel="canonical" href="{url}">'
+                 '<meta name="vr:content_id" content="NBA_20241217_BOS@NY">')
+        alternate = links + (page.replace("07:00 P.M.", "7:00 PM")
+                             .replace('storyCopy"><!-- T1234 for NBA_20241217_BOS@NY -->',
+                                      'storyCopy" itemprop="articleBody">')
+                             .replace('</p></div></div><i>', '</p><p><i>')
+                             .replace('</i>', '</i></p></div></div>'))
+        self.assertEqual(parse(alternate)[1]["text"], row["text"])
+        for term in ("og:url", "canonical", "vr:content_id", "7:00 PM", "articleBody", "STATS LLC"):
+            self.assertIsNone(parse(alternate.replace(term, "Other")))
         self.assertEqual(row["available_utc"], self.cutoff)
         self.assertIsNone(parse(minute="01"))
         self.assertIsNone(parse(replay_url=None))

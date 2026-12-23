@@ -208,6 +208,11 @@ def journal_articles(directory, *, syndicated=False):
     for gid, rows in games.items():
         for row, credit in zip(rows, preview_credits(rows, neutral.get(gid))):
             if bool(credit) == syndicated:
+                # Keep whole scouting articles in the preview comparison until
+                # we have ruled out wire copies under a team-specific headline.
+                if (not credit and row["kind"] == "matchup_preview" and not row.get("lines")
+                        and re.match(r"^Scouting Report\s*[:|]\s*\S", row.get("title", ""), re.I)):
+                    row = dict(row, kind="scouting_report")
                 yield row, credit
 
 
@@ -216,7 +221,9 @@ def article_passage(text):
     boilerplate = re.compile(
         r"^(?:Your browser does not support iframes\.|(?:Note: )?The contents of this page have not been reviewed|"
         r"Follow John Denton on Twitter|Christopher Dempsey:\s*christopher\.dempsey@|"
-        r"(?:Twitter|X): @\w+$|Email me at |Thanks for reading CCI\. Reach out:|Got a question for Sam\?|"
+        r"(?:Twitter|X): @\w+$|Twitter$|Follow @charliewiddoes$|Email me at |Thanks for reading CCI\. Reach out:|"
+        r"Got a question for Sam\?|[\w.-]+\.(?:jpg|png|jpeg)$|\[block:boxes=\w+\]$|"
+        r'var (?:opponent|dateCode|page(?:Selector|Title)(?:Tag|Class))\s*=\s*"[^"]+"|'
         r"Follow along with @cavs|— [^\n]{1,43} \(@\w+\)\s+[A-Za-z]+ \d+, \d{4}|"
         r"View this post on Instagram|A post shared by |For more information, please contact |"
         r"CLICK HERE (?:TO (?:PURCHASE TICKETS|WATCH$|VIEW GAME NOTES FOR THIS CONTEST\.)|FOR MORE (?:INFORMATION|GAMEDAY))|"
@@ -226,8 +233,14 @@ def article_passage(text):
     original = text.splitlines()
     lines = []
     for line in original:
+        # Some early Minnesota bylines run into the first matchup line.
+        line = re.sub(r"^\s*(?:[A-Z][a-z]+ [A-Z][a-z]+(?: \| )?)?Web Editorial (?:Associate|Assistant)"
+                      r"(?:Email)?(?:\s*/\s*)?(?:Twitter)?\s*", "", line)
+        line = re.sub(r"(?:View Timberwolves Game Notes\s+)?Got questions during tonight[’']s game\? "
+                      r"Send them to Wolves Radio via Twitter using the hash tag #WolvesRadio!\s*", "", line)
         if boilerplate.match(line.strip()):
             continue
+        line = re.sub(r"(?:If you have a daily fantasy league,|Daily fantasy players,)[^.!\n]+[.!]", "", line)
         line = re.sub(r"\s*(?:pic\.twitter\.com/|https?://t\.co/)[\w-]+\s*$", "", line)
         line = re.sub(r"\s+Email me at\s+\S+@\S+.*$", "", line)
         line = re.sub(r" \(for more on that, click here: https?://\S+ \)", "", line)

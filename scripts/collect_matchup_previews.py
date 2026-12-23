@@ -2794,7 +2794,12 @@ def espn_wire_preview(raw, meta, fixtures):
         return
     game, = games
     body = gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw
-    page = body.decode("utf-8" if b"charset=utf-8" in body.lower() else "cp1252", errors="replace")
+    encoding = "utf-8" if b"charset=utf-8" in body.lower() else "cp1252"
+    # A few legacy pages declare UTF-8 but use a Windows ellipsis as
+    # their only non-ASCII byte. Do not reinterpret mixed multibyte text.
+    if b"\x85" in body and body.replace(b"\x85", b"").isascii():
+        encoding = "cp1252"
+    page = body.decode(encoding, errors="replace")
     page = page.replace('<article class="article " ', '<article class="article" ')
     canonical = re.findall(r'<link rel="canonical" href="([^"]+)"', page)
     titles = re.findall(r"<title>([^<]+)</title>", page.replace("Los Angeles Clippers", "LA Clippers"))
@@ -2892,16 +2897,35 @@ def cbs_preview(raw, meta, fixtures):
     page = body.decode("cp1252")
     title = f'NBA Preview - {game["away_team"]} at {game["home_team"]} - {local:%b %d, %Y} - CBSSports.com'
     clock = local.strftime("%I:%M %p %Z").replace("PM", "P.M.").replace("AM", "A.M.")
+    clocks = re.findall(r'<time class="gameTime"><b>Time:</b> ([^<]+)</time>', page)
     if (re.findall(r"<title>([^<]+?)\s*</title>", page.replace("Los Angeles Clippers", "LA Clippers")) != [title]
-            or re.findall(r'<time class="gameTime"><b>Time:</b> ([^<]+)</time>', page) != [clock]):
+            or page.count('<div class="storyCopy"') != 1):
         return
-    stories = re.findall(r'<div class="storyCopy"(?: itemprop="articleBody")?>\s*'
-                         r'<!-- T\d+ for (\S+) -->\s*(.*?)</div>\s*</div>\s*'
-                         rf'<i>Copyright {local.year} by STATS LLC\.', page, re.S)
-    if len(stories) != 1 or stories[0][0] != key[1]:
+    if clocks == [clock]:
+        match = re.search(r'<div class="storyCopy"(?: itemprop="articleBody")?>\s*'
+                          rf'<!-- T\d+ for {re.escape(key[1])} -->\s*(.*?)</div>\s*</div>\s*'
+                          rf'<i>Copyright {local.year} by STATS LLC\.', page, re.S)
+    elif clocks == [local.strftime("%I:%M %p %Z").lstrip("0")]:
+        # This layout places the identifier in the page metadata and the
+        # copyright in the last paragraph of the same story container.
+        canonical = url.replace(":80/", "/")
+        if (re.findall(r'<link rel="canonical" href="([^"]+)"', page) != [canonical]
+                or re.findall(r'<meta property="og:url" content="([^"]+)"', page) != [canonical]
+                or re.findall(r'<meta name="vr:content_id" content="([^"]+)"', page) != [key[1]]):
+            return
+        match = re.search(r'<div class="storyCopy" itemprop="articleBody">\s*(.*?)'
+                          rf'<p><(i|em)>Copyright {local.year} by STATS LLC\.[^<]*</\2></p></div>', page, re.S)
+    else:
         return
-    text = wire_paragraphs(stories[0][1].strip())
-    if team_mentions(game, text[:1500]) != 2:
+    if not match:
+        return
+    # Some names carry two nested player links. Keep only the visible
+    # name, never the feed's IDs. Reject any other markup in the story.
+    story = match[1].strip()
+    for _ in range(2):
+        story = re.sub(r'<(team|player) idref="\d+">([^<>]+)</\1>', r"\2", story)
+    text = wire_paragraphs(story)
+    if team_mentions(game, text) != 2:
         return
     return game, dict(publisher="STATS", evidence=evidence, available_utc=captured, published_utc=None,
                       url=url, article_id=url, title=title, text=text)

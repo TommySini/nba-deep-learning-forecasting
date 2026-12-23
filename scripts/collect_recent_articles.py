@@ -73,7 +73,7 @@ SITE = {"DAL": "mavs", "PHI": "sixers", "CHA": "hornets", "POR": "blazers"}
 SLUGS = {team: slug for slug, team in json.loads(CONFIG_PATH.read_text())["slugs"].items()}
 EXTRA_FEEDS = {"NYK": "category/game-notes", "POR": "tag/preview", "DEN": "category/game-preview",
                "DAL": "category/inside-report", "GSW": "category/gameday", "BOS": "tag/game-preview"}
-REPORT_KINDS = ("pdf", "game_notes", "notes_section", "scouting_section", "reprinted_notes",
+REPORT_KINDS = ("pdf", "game_notes", "notes_section", "scouting_report", "scouting_section", "reprinted_notes",
                 "pdf_excerpt", "image_excerpt", "matchup_preview")
 
 
@@ -590,6 +590,11 @@ def legacy_article(markup, url, captured, *, revision=False):
     cavs = not revision and re.fullmatch(r"/cavaliers/news/gameday-preview-[\w-]+-\d{6}", path)
     pacers = (not revision and re.fullmatch(r"/pacers/preview-pacers-[\w-]+-\d{6}", path)
               and 'id="left_side"' in markup)
+    original = not revision and "field-name-body" not in markup
+    houston = original and path.startswith("/rockets/news/game-day-rockets-")
+    wolves = original and path.startswith("/timberwolves/news/scouting-report-wolves-")
+    node = r'<div id="node-\d+" class="node odd full-node node-type-story">\s*<div class="inner">\s*'
+    content = r'<div class="content clearfix">'
     posted_day = None
     if tab:
         if (f'id="pid-gameday-{tab[1]}"' not in markup or f'id="pagecontainer" name="{tab[1]}"' not in markup
@@ -599,8 +604,23 @@ def legacy_article(markup, url, captured, *, revision=False):
     elif not revision and re.fullmatch(r"/sixers/games/\d{6}-(?:vs|at)-[a-z-]+-preview", path):
         if (f'id="pid-games-{path.split("/")[-1]}"' not in markup or not title.startswith("Game Night: ")):
             raise ValueError("Mismatched Sixers game page")
-        field_pattern = (r'<div id="node-\d+" class="node odd full-node node-type-story">\s*'
-                         r'<div class="inner">\s*<div class="content clearfix">')
+        field_pattern = node + content
+    elif houston or wolves:
+        # Rockets Game Day later contains live and postgame updates under
+        # the same URL. Only accept an archived, same-day pregame copy.
+        link, = re.findall(r'<meta property="og:url" content="([^"]+)"', markup)
+        posted_day = captured.astimezone(ET).date()
+        if (link != url or f'id="pid-news-{path.split("/")[-1]}"' not in markup
+                or not title.startswith("Game Day: Rockets " if houston else "Scouting Report: Wolves ")):
+            raise ValueError("Mismatched team story")
+        if houston:
+            if f"/{posted_day:%Y/%m/con%m%d%Y}.jpg" not in markup:
+                raise ValueError("Game Day image date disagrees with the capture")
+            field_pattern = node + content
+        else:
+            submitted = (r'<div class="meta">\s*<span class="submitted">Submitted by \w+ on '
+                         rf'{posted_day:%a, %Y-%m-%d} \d\d:\d\d</span>\s*</div>\s*')
+            field_pattern = node + submitted + content
     elif boston:
         # The old Drupal pages have many content panels but only one credited story.
         posted_day = datetime.strptime(boston[1], "%Y%m%d").date()
@@ -693,6 +713,21 @@ def legacy_article(markup, url, captured, *, revision=False):
                 break
         else:
             raise ValueError("Incomplete archived article")
+    if houston:
+        header, marker, analysis = body.partition("Pre-game:")
+        if not marker or "Jason Friedman" not in header or not analysis.strip().endswith(
+                "All stats courtesy of NBA.com except where otherwise noted."):
+            raise ValueError("Incomplete Rockets pregame analysis")
+        author = {"name": "Jason Friedman"}
+        body = marker + "\n" + analysis.strip()
+    if wolves:
+        # The broadcast header and introductory streak can predate an
+        # opponent's back-to-back. Start at the tip listing in the story.
+        report, = re.findall(r"(?ms)\b(Tipoff is set for .+?)^\s*For more news and notes on the team follow\b", body)
+        if "Alex Conover" not in body or "Injury Report" not in report or "Probable Starters" not in report:
+            raise ValueError("Incomplete scouting report")
+        author = {"name": "Alex Conover"}
+        body = report.strip()
     if path.startswith("/cavaliers/preview/"):
         body = re.sub(r"(?m)^\s*Predict & Win:\s+Guess the score and win tickets!\s*$", "", body)
     if revision:
@@ -1432,12 +1467,17 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         # stats table, or the prior-season comparison below that table.
         local = stamp(game["scheduled_start_utc"]).astimezone(ET)
         marker = "vs" if game["home_abbr"] == team else "at"
-        when = f"{local:%A, %B} {local.day}, {local.strftime('%I:%M%p (%Z)').lstrip('0')} at "
+        date_label = f"{local:%A, %B} {local.day}"
+        time_label = local.strftime("%I:%M%p").lstrip("0")
         text = "\n".join(line.strip() for line in body.splitlines() if line.strip())
+        eastern = local.strftime("%I%p").lstrip("0").lower() + " eastern"
+        time_matches = text.startswith(f"{date_label}, {time_label} ({local:%Z}) at ") or (
+            local.minute == 0 and text.startswith(f"{date_label}, {local.year}, {time_label} at ")
+            and f"({eastern})" in text and f"Posted: {local:%B} {local.day}, {local.year}" in text)
         if (not target.path.startswith(f"/sixers/games/{local:%y%m%d}-{marker}-")
-                or not text.startswith(when) or not mentions_opponent(game, team, title)):
+                or not time_matches or not mentions_opponent(game, team, title)):
             return None
-        section = re.search(r"(?ms)^(?:The Enemy|Scouting [Tt]he [^\n]+)\n.+?(?=^Tale of the Tape$)", text)
+        section = re.search(r"(?ms)^(?:The Enemy|Scouting [Tt]he [^\n]+)\n.+?(?=^Tale of the Tape\b)", text)
         if not section:
             section = re.search(r"(?m)^When They Played Last Season\n(?:• [^\n]+\n){4}(?=Inside Practice$)", text)
         if not section or len(section[0].split()) < 80 or not mentions_opponent(game, team, section[0]):
