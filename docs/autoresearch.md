@@ -137,6 +137,16 @@ On the same 646 TRAIN and 246 DEV games, apply a fixed directional phrase reader
 
 For 3,200 TRAIN and 1,486 DEV games, compare absences on both teams to their previous rotations. Use only status reports available by the cutoff. Adding a severity-weighted count changed the numeric control by −0.00070 on all DEV (−0.00172 to +0.00028). Also including prior workload changed the lineup model by +0.00003 (−0.00005 to +0.00012). The evidence for an improvement from either change is weak.
 
+### Do explicit team labels help?
+
+Replacing names with a common placeholder can leave the reader unable to connect an absence to a team. In a separate experiment, match recurring names to teams in the previous 35 days of pregame previews from the same season. Use up to eight earlier mentions, require at least two different opponents, exclude the current day, and give each matched person a letter local to the game. Use the usual masked text when the source hash has changed or attribution fails. All three versions use the same screen and 13,208 TRAIN outcomes.
+
+This linked 10,202 TRAIN and 1,725 DEV games. The side agreed with same-day official injury reports for 6,858 of 6,860 matched TRAIN names and 3,567 of 3,567 on DEV. These counts cover repeated person-game observations on the injury lists. They do not validate every other mention, surname or change of team. Some of the people described may be coaches.
+
+The directional phrase reader scored 0.24265 on DEV with the original masking, 0.24153 with distinct letters and 0.24301 with both letters and sides. Exchanging only the inferred sides at prediction time raised the last score to 0.25310. Across nine comparisons the simultaneous interval for the linked model minus exchanged was −0.01863 to −0.00156. Against the original masking it was −0.00421 to +0.00494. The reader responds to the associations, but the estimate of the benefit of adding them remains imprecise.
+
+Inspired by [group robustness](https://arxiv.org/abs/1911.08731), train a separate five-unit network to penalize seasons where blending the compact model made the lineup prediction worse. Use 9,519 rolling TRAIN forecasts and average five seeds. On DEV, the mean text weight fell from 28.1% under equal game weighting to 20.2% under the seasonal penalty. The scores were 0.20492 and 0.20477. Using 30% market smoothing on the gate’s TRAIN labels gave 0.20468. Using just the Qwen change from the numeric control gave 0.20437. Keep the lineup benchmark at 0.20411.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
