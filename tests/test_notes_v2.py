@@ -1533,6 +1533,101 @@ class NotesV2Tests(unittest.TestCase):
         self.assertTrue(check(title, detail, path="/sixers/news/cle11012024"))
         self.assertIsNone(check(title, detail, path="/sixers/news/cle11022024"))
 
+    def test_pelicans_scouting_section_excludes_lineups_and_verifies_both_records(self):
+        fixture = dict(game("g", "2022-01-08T01:00Z", "BOS", "PHI", date="2022-01-07"),
+                       away_abbr="NOP", away_team="New Orleans Pelicans")
+        before = {("g", "home"): (21, 15), ("g", "away"): (14, 22)}
+        detail = "The starting guard creates transition chances and keeps turnovers low. " * 3
+        passage = ("BOSTON SCOUTING REPORT\nOffensive efficiency rank: 5\nDefensive efficiency rank: 8\n"
+                   "Net rating: 6\nPace: 15\nStreak: Won 2\nGo-to guy: " + detail + "\nOn the rise: " + detail)
+        text = ("Pregame notes\n" + passage + "\nPREVIOUS GAME STARTING LINEUPS\nNEW ORLEANS (14-22)\n"
+                "BOSTON (21-15, 4TH IN EAST)\nKEYS TO THE GAME")
+
+        def parse(body):
+            row = dict(publisher="NOP", text=body, kind="matchup_preview", title="Pelicans shootaround update")
+            return articles.preview_notes(fixture, row, before)
+
+        self.assertEqual(parse(text), ("scouting_section", "\n".join(p.strip() for p in passage.splitlines())))
+        for src, bad in (("21-15", "22-14"), ("14-22", "15-22"), ("BOSTON SCOUTING", "UTAH SCOUTING"),
+                         ("On the rise", "Highlights"), ("PREVIOUS GAME", "CURRENT GAME")):
+            self.assertIsNone(parse(text.replace(src, bad)))
+
+    def test_archived_portland_requires_the_weekday_and_pacific_tip(self):
+        fixture = dict(game("g", "2018-11-09T03:00Z", "NYK", "BOS", date="2018-11-08"),
+                       home_abbr="POR", home_team="Portland Trail Blazers")
+        before = {("g", "home"): (8, 3), ("g", "away"): (6, 4)}
+        lead = ("The Portland Trail Blazers (8-3) will host the Celtics Thursday night at the Moda Center. "
+                "Tipoff is scheduled for 7 p.m.")
+        text = lead + "\n" + "The visitors force turnovers and score points in transition. " * 27
+
+        def parse(body):
+            return articles.archived_edition(fixture, "POR", "/blazers/news/homestand-continues-with-celtics",
+                                             "Homestand continues with Celtics", body[:1500],
+                                             "matchup_preview", body, before, same=False)
+
+        self.assertEqual(parse(text)[1], text)
+        for src, bad in (("Thursday", "Wednesday"), ("7 p.m.", "10 p.m."), ("8-3", "8-4"),
+                         ("Celtics", "Pistons")):
+            self.assertIsNone(parse(text.replace(src, bad)))
+
+    def test_older_wolves_columns_need_the_away_fixture_and_local_tip(self):
+        fixture = dict(game("g", "2018-03-03T03:30Z", "BOS", "NYK", date="2018-03-02"),
+                       away_abbr="MIN", away_team="Minnesota Timberwolves")
+        text = "Timberwolves at Celtics, 9:30 p.m.\nBoston protects the rim."
+
+        def parse(report):
+            body = "A. Writer\nWeb Editorial Associate\nTwitter\n" + report
+            return articles.archived_edition(fixture, "MIN", "/timberwolves/scouting-report-wolves-celtics",
+                                             "Scouting Report | Wolves at Celtics", body,
+                                             "matchup_preview", body, {}, same=True)
+
+        self.assertEqual(parse(text)[1], text)
+        self.assertIsNone(parse(text.replace("9:30", "8:30")))
+        self.assertIsNone(parse("8 p.m., Madison Square Garden\nThe Knicks host the Wolves."))
+
+    def test_archived_knicks_need_five_points_and_a_matching_clock(self):
+        fixture = game("g", "2018-02-22T00:00Z", "NYK", "PHI", date="2018-02-21")
+        points = "\n".join(f"{i}. " + "Philadelphia's defense forces turnovers and controls rebounds. " * 5
+                            for i in range(1, 6))
+        title = "Knicks host Sixers"
+        header = "7:00 PM EST | Madison Square Garden\nRadio: ESPN\n"
+
+        def extract(head=header, items=points, same=True):
+            text = head + items
+            return articles.archived_edition(fixture, "NYK", "/knicks/5-things-know/knicks-host-sixers",
+                                             title, text[:1000], "matchup_preview", text, {}, same=same)
+
+        self.assertEqual(extract()[1], points)
+        self.assertEqual(extract("5 Things to Know, by Sports Editor\n")[1], points)
+        for bad in ("7:30 PM EST", "7:00 PM EDT", "7:00 AM EST"):
+            self.assertIsNone(extract(header.replace("7:00 PM EST", bad)))
+        self.assertIsNone(extract(items=points.replace("4. ", "3. ")))
+        self.assertIsNone(extract(items=points.replace("Philadelphia", "Boston")))
+        self.assertIsNone(extract(same=False))
+
+    def test_archived_nets_require_the_dated_series_and_matching_meeting(self):
+        fixture = dict(game("g", "2020-02-09T00:00Z", "BOS", "PHI", date="2020-02-08"),
+                       away_abbr="BKN", away_team="Brooklyn Nets")
+        path = "/nets/news/preview/2020/02/08/nets-vs-celtics"
+        text = "ABOUT THE CELTICS\nThis is the third meeting of the season between the Nets and Celtics."
+
+        def extract(link=path, body=text):
+            return articles.archived_edition(fixture, "BKN", link, "Nets vs. Celtics: Brooklyn Hits the Road",
+                                             "The Nets begin a trip.", "scouting_section", body, {}, same=False)
+
+        self.assertEqual(extract()[1], text)
+        self.assertIsNone(extract(path.replace("02/08", "02/05")))
+        self.assertIsNone(extract(body=text.replace("CELTICS", "MAGIC")))
+        self.assertIsNone(extract(body=text.replace("Celtics.", "Magic.")))
+
+    def test_legacy_miami_rundown_separates_series_notes_from_ticket_links_and_tables(self):
+        bullets = "- The HEAT and Pacers meet for the second time.\n- Last season Miami led.\n- Miami leads at home."
+        for space in ("\n", ""):
+            item = dict(title="Gameday Rundown: HEAT host Pacers", contentExpanded=[
+                {"type": "paragraph", "text": "Attend the game: Buy tickets\nSeries Notes:" + space
+                 + bullets + "\nWhat to watch for:\nMore news\nEfficiencies (Rank):\n105"}])
+            self.assertEqual(articles.article_body("MIA", item), ("notes_section", "Series Notes:\n" + bullets))
+
     def test_archived_edition_checks_the_series_clock_or_dated_permalink(self):
         fixture = dict(game("g", "2020-01-08T01:00:00Z", "BOS", "CLE", date="2020-01-07"),
                        away_abbr="MIN", away_team="Minnesota Timberwolves")
@@ -2140,6 +2235,63 @@ class MatchupPreviewTests(unittest.TestCase):
         sha = previews.digest(xml)
         (path / (sha + ".gz")).write_bytes(gzip.compress(xml))
         return dict(url=link, resolved_url=link, sha256=sha, retrieved_at_utc=self.received.isoformat())
+
+    def test_rockets_fuel_checks_records_tip_order_date_and_sitemap(self):
+        url = previews.ROCKETS_FUEL + "rockets-vs-celtics-pre-game-12-17-24/"
+        fixture = dict(self.game, home_team="Houston Rockets", home_abbr="HOU")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, fixture)]}
+        before = {("first", "home"): (15, 7), ("first", "away"): (16, 8)}
+        posted, revision = "2024-12-17T16:00Z", "2024-12-17T16:20Z"
+        lines = ["The Rockets will host the Celtics tonight.", "Both teams defend the three.",
+                 "Toyota Center: Houston, Texas", "Jersey Colors:", "Boston Celtics (16-8): Green",
+                 "Houston Rockets (15-7): White", "TV: 6 PM CT"]
+        page = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                f'<meta property="article:modified_time" content="{revision}">'
+                '<article id="post-15" class="post-15 post type-post status-publish category-news">'
+                '<h1 class="entry-title">Rockets vs. Celtics Pre-Game 12/17/24</h1>'
+                f'<time class="entry-date published" datetime="{posted}"></time>'
+                f'<a class="url fn n" href="{previews.ROCKETS_FUEL}author/editor/">Editor</a>'
+                '<div class="entry-content">' + "".join(f"<p>{v}</p>" for v in lines) + '</div></article>')
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            def parse(markup, modified=revision):
+                source = self.sitemap_receipt(url, previews.ROCKETS_FUEL + "sitemap-1.xml", modified)
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), sitemap=source)
+                return previews.rockets_story(markup.encode(), meta, fixtures, before)
+
+            self.assertEqual(parse(page)[1]["text"], "\n".join(lines[:2]))
+            self.assertEqual(parse(page.replace("TV: 6 PM CT", "Tip-Off: 6 PM CT</p><p>TV: National"))[0], fixture)
+            for src, bad in (("6 PM CT", "7 PM CT"), ("16-8", "16-9"), ("12/17/24", "12/18/24"),
+                             ("defend", "betting"), ("Boston Celtics", "Houston Rockets")):
+                self.assertIsNone(parse(page.replace(src, bad)))
+            self.assertIsNone(parse(page, posted))
+            late = "2024-12-17T23:01Z"
+            self.assertIsNone(parse(page.replace(revision, late), late))
+
+    def test_strickland_uses_reviewed_paragraphs_and_checks_signed_dated_fixture(self):
+        url = previews.STRICKLAND + "game-day-knicks-celtics-12-17-24"
+        item = dict(headline="Game Day: Knicks vs. Celtics, 12/17/24", author="A. Writer",
+                    datePublished="2024-12-17T12:00Z", dateModified="2024-12-17T13:00Z")
+        review = dict(game_id="first", paragraphs=1, text_sha256=previews.digest(self.lead.encode()))
+
+        def parse(selection=review, visible=None, **changes):
+            data = dict(item, **changes)
+            story = dict(data, url=url, publisher={"name": "The Strickland: Knicks"}, **{"@type": "Article"})
+            fields = "".join(f'<meta itemprop="{k}" content="{v}">' for k, v in data.items())
+            page = (f'<link rel="canonical" href="{url}"><script type="application/ld+json">{json.dumps(story)}</script>'
+                    f'{fields}<article id="article-a1"><a>Game Previews</a><h1>{data["headline"]}</h1>'
+                    f'<a class="blog-author-name">{visible or data["author"]}</a>'
+                    f'<div class="sqs-html-content"><p>{self.lead}</p><p>Knicks by 7</p></div></article>')
+            meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), review=selection)
+            return previews.strickland_story(page.encode(), meta, self.fixtures, notes.records_before([self.game]))
+
+        self.assertEqual(parse()[1]["text"], self.lead)
+        self.assertIsNone(parse(visible="Another author"))
+        self.assertIsNone(parse(selection=dict(review, game_id="second")))
+        self.assertIsNone(parse(selection=dict(review, paragraphs=2,
+                                               text_sha256=previews.digest((self.lead + "\nKnicks by 7").encode()))))
+        self.assertIsNone(parse(headline="Game Day: Knicks @ Celtics, 12/17/24"))
+        self.assertIsNone(parse(headline="Game Day: Knicks vs. Celtics, 12/18/24"))
+        self.assertIsNone(parse(dateModified="2024-12-17T23:01Z"))
 
     def test_chronicle_matches_the_visible_report_and_skips_the_results_gallery(self):
         posted = "2024-12-17T16:00:00Z"
@@ -4427,6 +4579,10 @@ class MatchupPreviewTests(unittest.TestCase):
         _, ap = parse(capsule, credit="The Associated Press")
         self.assertEqual(ap["publisher"], "Associated Press")
         self.assertNotIn("SPORTSBOOK", ap["text"])
+        joined = ["".join(capsule)]
+        self.assertEqual(parse(joined, credit="The Associated Press", visible=capsule)[1], ap)
+        self.assertIsNone(parse(joined, credit="The Associated Press", visible=capsule[:-1]))
+        self.assertIsNone(parse(["".join(lines)], visible=lines))
         self.assertIsNone(parse([capsule[0], "New York; Tuesday, 8 p.m. EST", *capsule[2:]],
                                 credit="The Associated Press"))
 

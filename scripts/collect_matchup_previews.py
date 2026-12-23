@@ -77,6 +77,8 @@ GMS = "https://www.getmoresports.com/"
 MADDUX = "https://www.madduxsports.com/blog/"
 KINGS_HERALD = "https://kingsherald.com/"
 BALLERS = "https://ballers.ph/"
+ROCKETS_FUEL = "https://rocketsfuel.com/"
+STRICKLAND = "https://www.thestrick.land/strick/"
 MEMPHIS = "https://www.allheartinhoopcity.com/"
 WORDPRESS_FEEDS = {
     KINGS_HERALD + "wp-json/wp/v2/posts?": ("SAC", "Sactown Royalty"),
@@ -1231,6 +1233,108 @@ def analysis_paragraphs(markup):
     return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
 
 
+def rockets_story(raw, meta, fixtures, before):
+    """Rockets Fuel prints the full matchup, both records and the Central tip in its uniform listing."""
+    url, page = meta["url"], raw.decode()
+    if (meta["resolved_url"] != url or f'<link rel="canonical" href="{url}"' not in page
+            or not re.fullmatch(re.escape(ROCKETS_FUEL) + r"rockets-vs-[a-z0-9-]+-pre-game-[0-9-]+/", url)):
+        return
+    modified = sitemap_revision(meta, re.escape(ROCKETS_FUEL) + r"sitemap-\d+\.xml")
+    times = re.findall(r'<meta property="article:(published|modified)_time" content="([^"]+)"', page)
+    if not modified or len(times) != 2 or set(dict(times)) != {"published", "modified"}:
+        return
+    published = stamp(dict(times)["published"])
+    if stamp(dict(times)["modified"]) != modified or not published <= modified <= stamp(meta["retrieved_at_utc"]):
+        return
+    articles = re.findall(r'<article id="post-(\d+)" class="post-\1 post type-post status-publish [^"]*">(.*?)</article>',
+                          page, re.S)
+    if len(articles) != 1:
+        return
+    _, article = articles[0]
+    dates = re.findall(r'<time class="entry-date published[^"]*" datetime="([^"]+)"', article)
+    titles = re.findall(r'<h1 class="entry-title">([^<]+)</h1>', article)
+    if (len(titles) != 1 or [stamp(t) for t in dates] != [published]
+            or '<a class="url fn n" href="https://rocketsfuel.com/author/' not in article):
+        return
+    title = html.unescape(titles[0])
+    body = article.partition('<div class="entry-content">')[2].partition("</div>")[0]
+    lines = [p for p in analysis_paragraphs(body) if p]
+    if lines.count("Jersey Colors:") != 1:
+        return
+    start = lines.index("Jersey Colors:")
+    if start < 3 or len(lines) - start not in (4, 5) or not lines[-1].startswith("TV: "):
+        return
+    listing = "\n".join(lines[start + 1:start + 3])
+    tip = re.match(r"(?:TV|Tip(?:-Off)?): (\d{1,2}(?::\d\d)? [AP]M CT)\b", lines[start + 3], re.I)
+    if not tip or not re.fullmatch(r".+: [\w .'-]+, [\w .'-]+", lines[start - 1]):
+        return
+    game = regional_game(fixtures, before, title, listing, "When: " + tip[1], published, modified, "HOU")
+    if not game:
+        return
+    day = date.fromisoformat(game["game_date_et"])
+    fixture = f"{day.month}/{day.day}/{day:%y}"
+    teams = [s.split(" (", 1)[0].rstrip(":").replace("Los Angeles Clippers", "LA Clippers")
+             for s in lines[start + 1:start + 3]]
+    if (teams != [game["away_team"], game["home_team"]] or not title.endswith(" Pre-Game " + fixture)
+            or not url.endswith(fixture.replace("/", "-") + "/")):
+        return
+    # The arena, uniform colors and broadcast listing serve only as fixture evidence.
+    text = "\n".join(lines[:start - 1])
+    if team_mentions(game, text[:1200]) == 2 and FORWARD.search(text) and not PICKS.search(text) and not PROMO.search(text):
+        return preview_entry(game, "Rockets Fuel", url, title, text, published, modified)
+
+
+def strickland_story(raw, meta, fixtures, before):
+    """Match the signed Game Day article to its structured copy and a dated, venue-specific title."""
+    url, page = meta["url"], raw.decode()
+    if (meta["resolved_url"] != url or f'<link rel="canonical" href="{url}"' not in page
+            or not re.fullmatch(re.escape(STRICKLAND) + r"game-day-[a-z0-9-]+", url)):
+        return
+    schemas = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+    stories = [item for item in map(json.loads, schemas) if isinstance(item, dict) and item.get("@type") == "Article"]
+    if len(stories) != 1:
+        return
+    item = stories[0]
+    if (item.get("url") != url or not str(item.get("publisher", {}).get("name", "")).startswith("The Strickland:")
+            or not item.get("author")):
+        return
+    for key in ("author", "headline", "datePublished", "dateModified"):
+        values = re.findall(rf'<meta itemprop="{key}" content="([^"]+)"', page)
+        if [html.unescape(v) for v in values] != [item.get(key)]:
+            return
+    articles = re.findall(r'<article\s+id="article-[a-f0-9]+"[^>]*>(.*?)</article>', page, re.S)
+    if len(articles) != 1:
+        return
+    article = articles[0]
+    title = item["headline"]
+    if ('>Game Previews</a>' not in article or f'>{html.escape(title, quote=False)}</h1>' not in article
+            or f'class="blog-author-name">{item["author"]}</a>' not in article):
+        return
+    blocks = re.findall(r'<div class="sqs-html-content"[^>]*>(.*?)</div>', article, re.S)
+    # Preserve the reviewed basketball paragraphs, excluding prediction,
+    # comment and music sections that sometimes share the same text block.
+    lines = [p for block in blocks for p in analysis_paragraphs(block) if p]
+    review = meta.get("review")
+    text = reviewed_paragraphs(lines, review, title) if review else None
+    if not text or re.search(r"\bKnicks by [-+]?\d", text, re.I):
+        return
+    story = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(item["datePublished"]),
+                            stamp(item["dateModified"]), "The Strickland", url, url, title, text,
+                            market="NYK", before=before)
+    if not story:
+        return
+    game, row = story
+    day = date.fromisoformat(game["game_date_et"])
+    home = game["home_abbr"] == "NYK"
+    opponent = game["away_team" if home else "home_team"].split()[-1]
+    labels = ([f"Knicks vs. {opponent}", f"{opponent} @ Knicks"] if home else [f"Knicks @ {opponent}"])
+    fixture = f"{day.month}/{day.day}/{day:%y}"
+    printed = title.replace(", ", ",").replace("Sixers", "76ers")
+    if (review["game_id"] == game["game_id"] and url.endswith("-" + fixture.replace("/", "-"))
+            and any(printed == f"Game Day: {match},{fixture}" for match in labels)):
+        return game, row
+
+
 def reviewed_paragraphs(lines, review, title, *, wire=False):
     """Replay a one-based selection, including any internal omissions."""
     count, omit = review["paragraphs"], review.get("omit", [])
@@ -2265,13 +2369,17 @@ def score_wire_story(raw, meta, fixtures, before):
     visible = [html.unescape(re.sub(r"<[^>]*>", "", p)).strip() for p in paragraphs]
     lines = [line.strip() for line in story.get("description", "").splitlines() if line.strip()]
     text = "\n".join(lines)
-    if (not end or not lines or lines != visible or story.get("wordCount") != len(text.split())
+    # Older AP metadata joins consecutive paragraphs without whitespace.
+    # Verify the publisher's exact text before restoring the visible breaks.
+    ap = credits[0] == "The Associated Press"
+    joined = ap and len(lines) == 1 and len(visible) > 1 and "".join(visible) == text
+    if (not end or not lines or (lines != visible and not joined)
+            or story.get("wordCount") != len(text.split())
             or re.sub(r"<p>.*?</p>", "", body, flags=re.S).strip()):
         return
-    ap = credits[0] == "The Associated Press"
     publisher = "Associated Press" if ap else "Field Level Media"
     if ap:
-        text = capsule_text(" ".join(lines))
+        text = capsule_text(" ".join(visible))
     match = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(story["datePublished"]),
                             stamp(story["dateModified"]), publisher, url, url, title, text)
     if ap:
@@ -3291,6 +3399,7 @@ def availability_report(row):
 def preview_rows(games, config, syndicated=()):
     columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
                HEAVY: heavy_story, ON_SI: on_si_story, ESSENTIALLY: essentially_story, BROOKLYN: brooklyn_story,
+               ROCKETS_FUEL: rockets_story, STRICKLAND: strickland_story,
                NBC: nbc_story, CHRON: chronicle_story, SFGATE: chronicle_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)

@@ -294,6 +294,14 @@ def printed_notes(team, blocks):
                           r"Broadcast Information|Injury Report|Promotions|Game Night Special|Quotable)\b)",
                           blocks_text(blocks), re.S)
         return "Noteworthy\n" + match[1].strip() if match else ""
+    if team == "MIA":
+        # A legacy rundown can be one paragraph, including the broadcast
+        # guide, ticket links and a table below the three series bullets.
+        series = re.search(r"(?im)^[ \t]*Series Notes:[ \t]*(.+?)^[ \t]*What to watch for:", blocks_text(blocks), re.S)
+        if series:
+            bullets = [line.strip() for line in series[1].splitlines() if line.strip()]
+            if len(bullets) == 3 and all(line.startswith("-") for line in bullets):
+                return "Series Notes:\n" + "\n".join(bullets)
     for i, block in enumerate(blocks):
         lines = blocks_text([block]).splitlines()
         if not lines or lines[0].strip().rstrip(":").lower() not in labels[team]:
@@ -1225,9 +1233,27 @@ def substantial_notes(game, team, detail, signals):
 def preview_notes(game, row, before=None):
     """Keep a labeled section only after verifying the complete preview and its credit."""
     team = row["publisher"]
-    if team not in {"TOR", "POR", "LAC", "CHA", "MIA", "OKC", "BKN"} or wire_credit(row):
+    if team not in {"TOR", "POR", "LAC", "CHA", "MIA", "OKC", "BKN", "NOP"} or wire_credit(row):
         return
     lines = [s.strip() for s in row["text"].splitlines() if s.strip()]
+    if team == "NOP":
+        # Verify the scouting block against the lineup records below it.
+        # The rest of the shootaround story can include unrelated features.
+        headings = [i for i, line in enumerate(lines) if line.endswith(" SCOUTING REPORT")]
+        labels = ("Offensive efficiency rank", "Defensive efficiency rank", "Net rating", "Pace", "Streak",
+                  "Go-to guy", "On the rise")
+        if len(headings) != 1 or not before:
+            return
+        start = headings[0]
+        stop = start + len(labels) + 1
+        if (stop >= len(lines) or lines[stop] != "PREVIOUS GAME STARTING LINEUPS"
+                or not mentions_opponent(game, team, lines[start])
+                or not all(lines[i].startswith(label + ":") for i, label in enumerate(labels, start + 1))):
+            return
+        records = "\n".join(s for s in lines[stop + 1:stop + 10] if s.isupper() and "(" in s)
+        if fixture_records(game, records, before) and all(len(s.split()) >= 30 for s in lines[stop - 2:stop]):
+            return "scouting_section", "\n".join(lines[start:stop])
+        return
     if team == "BKN":
         lines = nets_opponent_section(lines)
         if not lines or not before or not mentions_opponent(game, team, lines[0]):
@@ -1394,6 +1420,20 @@ def preview_notes_fixture(game, team, path, title, opening, selected, before, sa
     return False
 
 
+def knicks_five(game, parts, same_day):
+    """The series has five numbered items below a tip or a signed, same-day heading."""
+    if len(parts) < 6 or not all(re.match(rf"{i}\.\s", line) for i, line in enumerate(parts[-5:], 1)):
+        return False
+    header = parts[:-5]
+    clocks = [s for s in header if re.match(r"\d+:\d+", s)]
+    if not clocks:
+        return same_day and len(header) == 1 and header[0].startswith("5 Things to Know, by ")
+    start = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    hour = start.strftime("%I:%M").lstrip("0")
+    clock = rf"{hour}\s*{start.strftime('%p')[0]}M? (?:ET|{start.tzname()}) \| "
+    return len(clocks) == 1 and bool(re.match(clock, clocks[0], re.I))
+
+
 def reviewed_selection(game, team, kind, title, opening, body, lines, tags, before, same_day, path=""):
     """Replay a manually selected passage when a feature headline omits the matchup."""
     parts = [s.strip() for s in body.splitlines() if s.strip()]
@@ -1491,11 +1531,9 @@ def reviewed_selection(game, team, kind, title, opening, body, lines, tags, befo
         # an exact Eastern tip or a same-day byline above all five items.
         numbered = False
         if team == "NYK" and tagged and named and first == 1 and last == len(parts) == 6:
-            tip = stamp(game["scheduled_start_utc"]).astimezone(ET).strftime("%I:%M %p ET").lstrip("0")
-            if re.match(r"\d+:\d+ [AP]M ET", parts[0]) and not parts[0].startswith(tip + " | "):
+            numbered = knicks_five(game, parts, same_day)
+            if not numbered and re.match(r"\d+:\d+", parts[0]):
                 return
-            numbered = ((parts[0].startswith(tip + " | ") or same_day and parts[0].startswith("5 Things to Know, by "))
-                        and all(re.match(rf"{i}\.\s", line) for i, line in enumerate(parts[1:], 1)))
         concise = numbered or team == "UTA" and timed or tagged and named and same_day and paired
         if (EXCLUDE.search(headline) or len(selected.split()) < (160 if concise else 230)
                 or reviewed_signals(team, title, tagged, same_day, selected) < 4
@@ -1554,7 +1592,49 @@ def archived_edition(game, team, path, title, opening, kind, body, before, *, sa
     """Require independent fixture evidence for a preview preserved after tip."""
     day = game["game_date_et"]
     tip = datetime.fromisoformat(day)
-    key_notes = team == "MEM" and title.lower().startswith("bear necessities: key notes")
+    named = mentions_opponent(game, team, title)
+    # The dated Brooklyn series can open with a long player profile. The
+    # scouting block names the opponent twice and describes this meeting.
+    if (team == "BKN" and kind == "scouting_section" and named and title.startswith("Nets vs. ")
+            and path.startswith(f"/nets/news/preview/{tip:%Y/%m/%d}/nets-vs-")
+            and section_names_opponent(game, team, kind, body)):
+        meeting = re.match(r"ABOUT THE [^\n]+\nThis is the (?:first|second|third|fourth) meeting of the season "
+                           r"between the (?:Brooklyn )?Nets and (?:the )?([^.\n]+)\.", body)
+        if meeting and mentions_opponent(game, team, meeting[1]):
+            return kind, body, opening, False, False
+    if team == "NYK" and same and named and path.startswith("/knicks/5-things-know"):
+        parts = body.splitlines()
+        # Some of the five items cover the Knicks before introducing the
+        # opponent. Preserve all five and discard the TV and radio listings.
+        points = "\n".join(parts[-5:])
+        if (knicks_five(game, parts, same) and len(points.split()) >= 160
+                and len(SCOUTING.findall(points)) >= 4 and mentions_opponent(game, team, points)):
+            return kind, points, points, True, False
+    if (team == "MIN" and same and named and game["away_abbr"] == team
+            and path.startswith("/timberwolves/scouting-report-wolves-")
+            and title.startswith("Scouting Report | Wolves at ")):
+        start = stamp(game["scheduled_start_utc"]).astimezone(ZoneInfo("America/Chicago"))
+        report = body.partition("\nWeb Editorial Associate\nTwitter\n")[2]
+        if (re.match(rf"^(?:Timberwolves at [^\n]+, )?{printed_clock(start)}(?:, |\n)", report, re.I)
+                and mentions_opponent(game, team, report[:400])):
+            return kind, report, report[:1500], False, False
+    if team == "POR" and named and path.startswith("/blazers/") and kind == "matchup_preview":
+        # The Portland game columns print the weekday, opponent and
+        # Pacific start in the introduction, often before a series table.
+        start = stamp(game["scheduled_start_utc"]).astimezone(ZoneInfo("America/Los_Angeles"))
+        lead = opening[:800]
+        records = {tuple(map(int, pair)) for pair in re.findall(r"\((\d{1,2})-(\d{1,2})[),]", lead)}
+        entering = {before.get((game["game_id"], side)) for side in ("away", "home")}
+        if (records <= entering and re.search(rf"\b{start:%A}\b", lead) and mentions_opponent(game, team, lead)
+                and re.search(rf"\bTipoff is scheduled for {printed_clock(start)}", lead, re.I)
+                and (fixture_sentence(game, team, lead, same) or fixture_records(game, lead, before))
+                and len(SCOUTING.findall(body)) >= 4 and len(body.split()) >= 230):
+            return kind, body, opening, True, False
+    if (team == "CLE" and same and named and title.startswith("Five Keys: Cavaliers vs. ")
+            and path.startswith("/cavaliers/features/five-keys-cavaliers-vs-")
+            and len(re.findall("^Key: ", body, re.M)) == 5 and fixture_sentence(game, team, opening, same)):
+        return kind, body, opening, False, False
+    verified_column = team == "MEM" and title.lower().startswith("bear necessities: key notes")
     if (team == "MIN" and game["home_abbr"] == team and "Wolves Host" in title
             and mentions_opponent(game, team, title) and mentions_opponent(game, team, opening[:320])):
         # The home preview gives both records in prose instead of the usual header.
@@ -1569,7 +1649,7 @@ def archived_edition(game, team, path, title, opening, kind, body, before, *, sa
     if (team == "WAS" and path.startswith("/wizards/wizards-") and path.endswith(f"-preview-{tip:%m%d%y}")
             and all(s in body for s in ("Game Info", "Probable Starters", "Injury Report", "Storylines"))
             and mentions_opponent(game, team, title) and fixture_sentence(game, team, opening[:400], same)):
-        key_notes = True
+        verified_column = True
     outlook = False
     # In earlier Sixers columns the named opponent follows a long profile.
     # Isolate the matchup section and leave out the broadcast footer.
@@ -1594,7 +1674,7 @@ def archived_edition(game, team, path, title, opening, kind, body, before, *, sa
                 or not mentions_opponent(game, team, title) or len(section.split()) < 80):
             return None
         kind, body = "scouting_section", heading.strip() + "\n" + section
-        opening, outlook, key_notes = body[:1500], True, True
+        opening, outlook, verified_column = body[:1500], True, True
     # An availability column must name tonight's matchup and both
     # entering records in a single paragraph before qualifying.
     availability = False
@@ -1623,14 +1703,14 @@ def archived_edition(game, team, path, title, opening, kind, body, before, *, sa
                 and (fixture_sentence(game, team, opening[:600], same)
                      or (f"held shootaround {tip:%A}" in opening[:160]
                          and "opener versus" in opening[:160] and mentions_opponent(game, team, opening[:200]))))
-    if (not mentions_opponent(game, team, opening) or not (PREVIEW.search(title) or key_notes or availability)
+    if (not mentions_opponent(game, team, opening) or not (PREVIEW.search(title) or verified_column or availability)
             or not (cavs or practice or availability or outlook or introduction or misprint
                     or fixture_records(game, opening, before)
                     or mentions_opponent(game, team, title) and (
                         dated_title or dated_path(path, day) or dated_header(opening, day)
                         or fixture_sentence(game, team, opening[:600], same)))):
         return None
-    return kind, body, opening, key_notes, availability
+    return kind, body, opening, verified_column, availability
 
 
 def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=None, retrieved=None, api_url=None,
@@ -1687,7 +1767,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if kind != "scouting_section" or not dated_path(target.path, day):
             return None
         body = "SCOUTING REPORT\n" + body.split("SCOUTING REPORT\n", 1)[-1]
-    key_notes = availability = False
+    verified_column = availability = False
     denver = legacy and team == "DEN" and re.search(r"-\d{6}$", target.path)
     if denver:
         body = denver_preview(game, target.path, item["posted_day"], title, body)
@@ -1698,7 +1778,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                                    same=reference.astimezone(ET).date().isoformat() == day, misprint=misprint)
         if not edition:
             return None
-        kind, body, opening, key_notes, availability = edition
+        kind, body, opening, verified_column, availability = edition
     if legacy and not revision and team == "PHI" and target.path.startswith("/sixers/games/"):
         # Use only the opponent section between the signed preview and the
         # stats table, or the prior-season comparison below that table.
@@ -1781,6 +1861,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
         if not mentions_opponent(game, team, scouting):
             return None
     weekday = datetime.fromisoformat(day).strftime("%A")
+    if team == "MIN" and kind == "matchup_preview" and reviewed_lines is None:
+        body = re.sub(r"\A[\w .’'-]{3,45}(?:\n| \| )?Web (?:Editorial )?(?:Associate|Assistant)\nTwitter\n", "", body)
     if kind == "matchup_preview":
         # Some editions retain the preceding game's broadcast listing. Drop
         # that paragraph only when the preview itself names the correct day.
@@ -1863,7 +1945,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                    and (section or (kind == "matchup_preview" and fixture_tag and detailed and len(body.split()) >= 230
                                     and (stated_game or printed))))
     if reviewed_lines is None and not candidate_title(
-            title, notes_column=shootaround or section_fixture, fixture_hint=thunder or confirmed or availability):
+            title, notes_column=shootaround or section_fixture or verified_column,
+            fixture_hint=thunder or confirmed or availability):
         return None
     if team == "BKN" and kind == "matchup_preview" and section:
         section = fixture_tag
@@ -1882,7 +1965,7 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
                          and mentions_opponent(game, team, opening) and SCOUTING.search(body))
     spurs_wire = (team == "SAS" and same_day and named and in_lead and detailed
                   and kind == "matchup_preview" and SPURS_WIRE.fullmatch(title))
-    preview = PREVIEW.search(title) or key_notes or availability or column or shootaround or dated_shootaround or thunder or (
+    preview = PREVIEW.search(title) or verified_column or availability or column or shootaround or dated_shootaround or thunder or (
         confirmed or spurs_wire) or (named and (section or labeled and printed)) or (
         item.get("category") in ("Game Preview", "WU Game Preview")) or (
         captured and kind == "scouting_section" and named and dated_path(target.path, day))
