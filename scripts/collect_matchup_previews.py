@@ -79,6 +79,7 @@ KINGS_HERALD = "https://kingsherald.com/"
 BALLERS = "https://ballers.ph/"
 ROCKETS_FUEL = "https://rocketsfuel.com/"
 STRICKLAND = "https://www.thestrick.land/strick/"
+OREGON = "https://oregonsportsnews.com/"
 MEMPHIS = "https://www.allheartinhoopcity.com/"
 WORDPRESS_FEEDS = {
     KINGS_HERALD + "wp-json/wp/v2/posts?": ("SAC", "Sactown Royalty"),
@@ -475,6 +476,29 @@ def rematch_excerpt(story, review, codes):
         return game, dict(row, text=before + after.split(". ", 1)[1])
 
 
+def fox_revision(raw, item):
+    """Use the latest revision, including the update printed above the article."""
+    # Some pages retain the original publication in both JSON-LD clocks
+    # while the visible update and dcterms.modified are years later.
+    clocks = re.findall(rb'<meta name="dcterms\.modified"[^>]*content="([^"]+)"', raw)
+    rendered = re.findall(rb'>(?:Published|Updated)</span>\s*<span [^>]+>([^<]+)</span>', raw)
+    if len(clocks) != 1 or len(rendered) != 1:
+        return
+    try:
+        published, modified = stamp(item["datePublished"]), stamp(item["dateModified"])
+        updated = stamp(clocks[0].decode())
+        label = re.sub(r"^([A-Z][a-z]{2})[a-z]?\.? ", r"\1 ", rendered[0].decode())
+        label = label.replace("a.m.", "AM").replace("p.m.", "PM")
+        minute = datetime.strptime(label, "%b %d, %Y %I:%M %p ET")
+    except ValueError:
+        return
+    if (any(t.tzinfo is None for t in (published, modified, updated)) or modified < published
+            or not any(minute == t.astimezone(ET).replace(second=0, microsecond=0, tzinfo=None)
+                       for t in (modified, updated))):
+        return
+    return max(modified, updated)
+
+
 def fox_story(raw, meta, fixtures, before, codes=None):
     """Preview slugs recur across seasons. Only use the story currently bound to that URL."""
     url = meta["url"]
@@ -490,10 +514,19 @@ def fox_story(raw, meta, fixtures, before, codes=None):
     if len(pages) != 1 or len(articles) != 1:
         return
     page, item = pages[0], articles[0]
-    if (page["url"] != url or item["@id"] != url + "#article" or item.get("articleSection") != section
+    # Some AP capsules omit articleSection. Confirm the NBA path, publisher,
+    # visible AP credit and exact story length before checking the capsule.
+    ap = (section == "NBA" and "articleSection" not in item
+          and item.get("publisher", {}).get("@id") == "https://www.foxsports.com/#organization"
+          and b">Associated Press</div>" in raw and item.get("wordCount") == len(item["articleBody"].split()))
+    if (page["url"] != url or item["@id"] != url + "#article" or not (ap or item.get("articleSection") == section)
             or item["mainEntityOfPage"]["@id"] != page["@id"]
             or any(page[k] != item[k] for k in ("datePublished", "dateModified"))):
         return
+    revision = fox_revision(raw, item)
+    if not revision:
+        return
+    item = dict(item, dateModified=iso(revision))
     title, text = item["headline"].strip(), capsule_text(item["articleBody"].strip())
     dated = section == "fs/nba" and re.search(r" \([A-Z][a-z]{2} \d{2}, 20\d{2}\)$", title)
     labeled = (title.lower().endswith(" preview") or title.lower().startswith("preview:")
@@ -1026,10 +1059,22 @@ def wordpress_revision(raw, meta, site):
     rich = site in (LAST_WORD, BROOKLYN)
     item = graph.get(url + ("#richSnippet" if rich else "#article"))
     web = graph.get(url + ("#webpage" if rich else ""))
-    article_type = {HEAT: "Article", GMS: "Article", BROOKLYN: "BlogPosting"}.get(site, "NewsArticle")
+    article_type = {HEAT: "Article", GMS: "Article", OREGON: "Article", BROOKLYN: "BlogPosting"}.get(site, "NewsArticle")
     if (not item or not web or item["@type"] != article_type or web["@type"] != "WebPage"
-            or item["mainEntityOfPage"]["@id"] != web["@id"]
-            or item["publisher"]["@id"] != site + "#organization" or web["url"] != url):
+            or item["mainEntityOfPage"]["@id"] != web["@id"] or web["url"] != url):
+        return
+    if site == OREGON:
+        # This theme identifies the publication through the parent WebSite.
+        website = graph.get(site + "#website", {})
+        author = item.get("author", {})
+        person = graph.get(author.get("@id"), {})
+        if (web.get("isPartOf", {}).get("@id") != site + "#website" or website.get("@type") != "WebSite"
+                or website.get("name") != "Oregon Sports News" or website.get("url") != site
+                or person.get("@type") != "Person" or not person.get("name") or person["name"] != author.get("name")
+                or not person.get("url", "").startswith(site + "author/")
+                or f'href="{person["url"]}">{person["name"]}</a>' not in page):
+            return
+    elif item["publisher"]["@id"] != site + "#organization":
         return
     published = stamp(item["datePublished"])
     if site == HEAT and not meta["sitemap"]["url"].endswith(f".{published.astimezone(ET).year}.xml"):
@@ -1231,6 +1276,53 @@ def heat_story(raw, meta, fixtures, before):
 
 def analysis_paragraphs(markup):
     return [" ".join(strip_html(p).split()) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", markup, re.S | re.I)]
+
+
+def oregon_story(raw, meta, fixtures, before):
+    """Keep only the named Portland matchup in a signed weekly column."""
+    review = meta.get("review")
+    if not review or review.get("omit") or not meta.get("sitemap"):
+        return
+    edition = wordpress_revision(raw, meta, OREGON)
+    if not edition:
+        return
+    page, item, published, modified, _ = edition
+    title = html.unescape(item["headline"])
+    if (not title.startswith(("Portland Trail Blazers Week Preview", "Portland Trail Blazers Weekly Preview"))
+            or item.get("articleSection") != ["Portland Trail Blazers"]
+            or f'<h1 class="entry-title">{item["headline"]}</h1>' not in page):
+        return
+    bodies = re.findall(r'<div class="entry-content clearfix">(.*?)</article>', page, re.S)
+    if len(bodies) != 1:
+        return
+    lines = analysis_paragraphs(bodies[0])
+    for cutoff, game in fixtures.get(published.date(), ()):
+        if (review["game_id"] != game["game_id"] or modified > cutoff
+                or "POR" not in (game["away_abbr"], game["home_abbr"])):
+            continue
+        tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+        marker = "@ the " + game["home_team"] if game["away_abbr"] == "POR" else "vs. the " + game["away_team"]
+        heading = f"{tip:%A, %b}. {tip.day}: {marker}"
+        start = [i for i, line in enumerate(lines) if line.startswith(heading + ", ")]
+        if len(start) != 1 or not 0 <= (tip.date() - published.astimezone(ET).date()).days <= 3:
+            return
+        # Strip listings, the author's pick and all subsequent games.
+        section = [heading]
+        for line in lines[start[0] + 1:]:
+            if line.startswith("Prediction:"):
+                break
+            if not line or re.match(r"^\w+day, ", line):
+                return
+            section.append(line)
+        else:
+            return
+        if (len(section) < 4 or len(section) != review["paragraphs"] or not section[1].startswith("The Skinny:")
+                or not section[-1].startswith("Matchup to Watch:")):
+            return
+        text = reviewed_paragraphs(section, review, title)
+        if (text and team_mentions(game, title + "\n" + text) == 2
+                and len(text.split()) >= 160 and len(SCOUTING.findall(text)) >= 4):
+            return preview_entry(game, "Oregon Sports News", meta["url"], title, text, published, modified)
 
 
 def rockets_story(raw, meta, fixtures, before):
@@ -3399,7 +3491,7 @@ def availability_report(row):
 def preview_rows(games, config, syndicated=()):
     columns = {DENVER: denver_story, HEAT: heat_story, LAST_WORD: last_word_story, GOTHAM: gotham_story,
                HEAVY: heavy_story, ON_SI: on_si_story, ESSENTIALLY: essentially_story, BROOKLYN: brooklyn_story,
-               ROCKETS_FUEL: rockets_story, STRICKLAND: strickland_story,
+               ROCKETS_FUEL: rockets_story, STRICKLAND: strickland_story, OREGON: oregon_story,
                NBC: nbc_story, CHRON: chronicle_story, SFGATE: chronicle_story}
     fixtures, codes = defaultdict(list), {}
     before = records_before((g for g in games if "home_score" in g), standings=True)

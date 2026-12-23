@@ -107,6 +107,12 @@ def wire_credit(row):
     # installments omit the syndicated writer or the original credit line.
     if row.get("publisher") == "SAS" and SPURS_WIRE.fullmatch(row.get("title", "")):
         return "Syndicated preview"
+    # Denver's 2015–16 series reposted league and wire columns. Some
+    # copies lost the first-line credit and list only the CMS editor.
+    if (row.get("publisher") == "DEN" and "2015-10" <= row.get("published_utc", "") < "2016-05"
+            and (re.fullmatch(r"Nuggets (?:at|vs\.?) [\w .-]+ Preview", row.get("title", ""))
+                 or row["text"].partition("\n")[0].strip().endswith("NBA.com"))):
+        return "Syndicated preview"
 
 
 def story_blocks(item):
@@ -129,6 +135,8 @@ def story_text(blocks):
     text = re.sub(r" Even Vegas recognizes it\. [^.]+according to PointsBet\.", "", text)
     # Keep the injury list below the Wolves' season betting comparison.
     text = re.sub(r"(?im)^Overcoming the Odds\s*\n[^\n]*\n[^\n]*\bover/under\b[^\n]*\n(?=Injury Report:)", "", text)
+    text = re.sub(r"(?im)^(?:[^\n]{0,100} (?:night|uniforms)\. )?(?:all fans in attendance|"
+                  r"(?:only )?the first [\d,]+ fans(?: in attendance)?) will receive [^.\n]+[.!] *(?:\n|$)", "", text)
     text = re.split(r"(?m)^VOTE THE NORTH\s*\n(?=The \d{4} NBA All-Star Game)", text, maxsplit=1)[0]
     text = re.sub(r"\bPREDICTION: [^\n]*\d{2,3}, [^\n]*\d{2,3}\s*$", "", text)
     text = re.sub(r'(?m)^\s*add(?:Byline|Photo)\([^\n]*?\);[ \t]*', '', text)
@@ -674,7 +682,7 @@ def legacy_article(markup, url, captured, *, revision=False):
     wolves = original and path.startswith("/timberwolves/news/scouting-report-wolves-")
     node = r'<div id="node-\d+" class="node odd full-node node-type-story">\s*<div class="inner">\s*'
     content = r'<div class="content clearfix">'
-    posted_day = None
+    posted_day = hub_day = alternate_headline = None
     if tab:
         if (f'id="pid-gameday-{tab[1]}"' not in markup or f'id="pagecontainer" name="{tab[1]}"' not in markup
                 or not title.startswith("Gameday: Warriors ")):
@@ -704,7 +712,8 @@ def legacy_article(markup, url, captured, *, revision=False):
         # The old Drupal pages have many content panels but only one credited story.
         posted_day = datetime.strptime(boston[1], "%Y%m%d").date()
         identifier = f"pid-game-preview-preview-{boston[1]}-{boston[2].lower()}html"
-        if (f'id="{identifier}"' not in markup or not title.startswith("Game Preview: Celtics ")
+        if (f'id="{identifier}"' not in markup
+                or not re.match(r"Game Preview: (?:Celtics |[A-Za-z ]+ at Celtics \|)", title)
                 or f'<h1 class="title">{title.split(" | ")[0]}</h1>' not in markup):
             raise ValueError("Mismatched archived game preview")
         field_pattern = (r'<div class="content clearfix">(?=\s*<p class="byline">\s*'
@@ -726,13 +735,14 @@ def legacy_article(markup, url, captured, *, revision=False):
             raise ValueError("Archived article has a different canonical URL")
         # Two layouts display the fixture date instead of a byline date.
         # Require same-day publication and the full NewsArticle metadata.
-        if (not revision and "__post-date" not in markup
-                and (hub := re.fullmatch(r"/warriors/gameday/(20\d{6})/preview", path))):
-            # Older Warriors hubs have no posting clock. The receipt bounds availability.
-            day = datetime.strptime(hub[1], "%Y%m%d").date()
+        if "__post-date" not in markup and (hub := re.fullmatch(r"/warriors/gameday/(20\d{6})/preview", path)):
+            # Early captures use the receipt. Later copies need the original
+            # revision clocks and the same fixture in both page headings.
+            hub_day = datetime.strptime(hub[1], "%Y%m%d").date()
             if (f'ng-init="thisGameID={hub[1]}"' not in markup
                     or not title.startswith("Game Preview: Warriors ")
-                    or not title.split(" | ")[0].endswith(f" - {day.month}/{day.day}/{day:%y}")):
+                    or not title.split(" | ")[0].endswith(f" - {hub_day.month}/{hub_day.day}/{hub_day:%y}")
+                    or revision and f'<h1>{title.split(" | ")[0]}</h1>' not in markup):
                 raise ValueError("Mismatched Warriors preview")
         elif revision and re.fullmatch(r"/blazers/gamedayhub/[\w-]+/\d{6}", path):
             day, = re.findall(r'data-gameurl="(\d{8})/[A-Z]{3}POR"', markup)
@@ -762,23 +772,39 @@ def legacy_article(markup, url, captured, *, revision=False):
     author = {}
     if revision:
         publisher = "NBA.com/" + path.split("/")[1]
-        zone = {"NBA.com/lakers": ZoneInfo("America/Los_Angeles"),
-                "NBA.com/warriors": ZoneInfo("America/Los_Angeles"),
+        pacific = ZoneInfo("America/Los_Angeles")
+        zone = {"NBA.com/lakers": pacific, "NBA.com/warriors": pacific,
+                "NBA.com/blazers": pacific, "NBA.com/clippers": pacific,
                 "NBA.com/nuggets": ZoneInfo("America/Denver"),
                 "NBA.com/bulls": ZoneInfo("America/Chicago")}.get(publisher, ET)
         # Older HTTP captures can already cite the HTTPS edition. Both
         # metadata links must agree, with no other change to the URL.
         article_url = metadata.get("url")
+        original = re.sub(r"^http://www\.nba\.com:80/", "http://www.nba.com/", url)
         headline = html.unescape(metadata.get("headline", "")).split()
+        if headline != html.unescape(title.rsplit(" | ", 1)[0]).split():
+            # Philadelphia sometimes uses a dated fixture for the tab title
+            # and a separate headline for the same story. Verify both below.
+            heading = " ".join(headline)
+            if (not re.fullmatch(r"/sixers/20\d\d/\d\d/\d\d/76ers-vs-[a-z-]+-preview", path)
+                    or "Philadelphia 76ers" not in title or "Preview" not in title
+                    or re.findall(r"<h1>([^<]+)</h1>", markup) != [heading]
+                    or f'<meta property="og:title" content="{heading} | Philadelphia 76ers"' not in markup):
+                raise ValueError("Inconsistent archived headline")
+            alternate_headline = heading
         clocks = [metadata.get(key, "") for key in ("dateCreated", "datePublished", "dateModified")]
         if (metadata.get("@type") != "NewsArticle" or not metadata.get("author")
                 or (metadata.get("publisher") or {}).get("name") != publisher
-                or article_url not in (url, re.sub("^http://", "https://", url))
+                or article_url not in (url, original, re.sub("^http://", "https://", original))
                 or metadata.get("mainEntityOfPage") != article_url
-                or headline != html.unescape(title.rsplit(" | ", 1)[0]).split()
                 or not all(t and re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ", t) for t in clocks)
-                or not clocks[0] == clocks[1] <= clocks[2]
-                or stamp(clocks[1]).astimezone(zone).date() != posted_day):
+                or not clocks[0] == clocks[1] <= clocks[2]):
+            raise ValueError("Inconsistent archived publisher revision")
+        local_day = stamp(clocks[1]).astimezone(zone).date()
+        if hub_day:
+            if (hub_day - local_day).days not in (0, 1) or stamp(clocks[2]).astimezone(zone).date() != hub_day:
+                raise ValueError("Warriors revision disagrees with the game day")
+        elif local_day != posted_day:
             raise ValueError("Inconsistent archived publisher revision")
         # The byline script names the wire even when the CMS lists a posting editor.
         credit = re.search(r'addByline\((?:[^()\n]*?,\s*)?"(STATS LLC|FIELD LEVEL MEDIA)"', markup, re.I)
@@ -862,10 +888,12 @@ def legacy_article(markup, url, captured, *, revision=False):
         body = "\n".join(line.strip() for line in body.splitlines() if line.strip() and not re.match(
             r"(?:Watch:|Listen:|Broadcast info:|For the Grizzlies complete game notes,)", line.strip(), re.I)
                           and not (path.startswith("/timberwolves/") and line.strip().lower() == "tickets"))
+    # Some Drupal captions consist solely of an image filename.
+    body = re.sub(r"(?im)^[ \t]*[\w.-]+\.(?:jpe?g|gif|png)[ \t]*(?:\n|$)", "", body)
     paragraphs = [s.strip() for s in body.splitlines() if s.strip()] if tab else [body]
     return dict(author=author, title=title.rsplit(" | ", 1)[0], permalink=url, status="publish", type="article",
                 date=metadata.get("datePublished"), modified=metadata.get("dateModified"),
-                posted_day=posted_day.isoformat() if posted_day else None,
+                posted_day=posted_day.isoformat() if posted_day else None, alternate_headline=alternate_headline,
                 contentExpanded=[dict(type="paragraph", text=s) for s in paragraphs])
 
 
@@ -1588,11 +1616,64 @@ def denver_preview(game, path, posted, title, body):
         r"MORE:|TUNE[- ]IN:|Statistics as of|All numbers updated as of|\w+day['’]s game will tip.*will air", line.strip()))
 
 
-def archived_edition(game, team, path, title, opening, kind, body, before, *, same, misprint=False):
+def bulls_feature(game, body, published, modified, same):
+    """Check the signed Central byline before using a Bulls game column."""
+    byline = re.match(r"(?:The contents of this page [^\n]+accredited member of the media\.\n)?"
+                      r"By +Sam Smith +\| (\d\d?\.\d\d?\.20\d\d \| \d\d?:\d\d [ap]\.m\.)"
+                      r"(?: CT)?(?: \|[^\n]+)?\n", body.replace("\xa0", " "))
+    if not byline or not published or not modified:
+        return
+    zone = ZoneInfo("America/Chicago")
+    try:
+        clock = byline[1].replace("a.m.", "AM").replace("p.m.", "PM")
+        posted = datetime.strptime(clock, "%m.%d.%Y | %I:%M %p").replace(tzinfo=zone)
+    except ValueError:
+        return
+    start = stamp(game["scheduled_start_utc"]).astimezone(zone)
+    if (posted.date() != published.astimezone(zone).date() or posted > modified
+            or (start.date() - posted.date()).days not in (0, 1)):
+        return
+    text = body[byline.end():].strip()
+    if (len(text.split()) < 230 or len(SCOUTING.findall(text)) < 4
+            or not mentions_opponent(game, "CHI", text[:1500])):
+        return
+    opener = f"scheduled for {start:%b}. {start.day}, Chicago’s home opener"
+    if fixture_sentence(game, "CHI", text[:1500], same) or (
+            same and game["home_abbr"] == "CHI" and opener in text[:500]):
+        return "By Sam Smith\n" + text
+
+
+def archived_edition(game, team, path, title, opening, kind, body, before, *, same, misprint=False,
+                     published=None, modified=None):
     """Require independent fixture evidence for a preview preserved after tip."""
     day = game["game_date_et"]
     tip = datetime.fromisoformat(day)
     named = mentions_opponent(game, team, title)
+    if (team == "CHI" and named and kind == "matchup_preview"
+            and path.startswith(("/bulls/gameday/", "/bulls/news/"))):
+        feature = bulls_feature(game, body, published, modified, same)
+        if feature:
+            return kind, feature, feature[:1500], True, False
+    if (team == "MEM" and named and title.startswith("MikeCheck:") and path.startswith("/grizzlies/news/grind-city-media/")
+            and fixture_sentence(game, team, title, same) and fixture_sentence(game, team, opening[:350], same)):
+        story, _, credit = body.partition("\nThe contents of this page have not been reviewed")
+        if ("All opinions expressed by Michael Wallace" in credit and len(story.split()) >= 230
+                and len(SCOUTING.findall(story)) >= 4 and re.search(r"\b(?:plans|intends) to play\b", opening[:350])):
+            return kind, story, opening, True, False
+    if team == "NOP" and same and named and PELICANS_COLUMN.search(title) and game["away_abbr"] == team:
+        # The away shootaround includes a separate set of notes. Match the
+        # opponent's entering record in the lead and the day in the notes.
+        record = before.get((game["game_id"], "home"))
+        notes = re.search(r"(?ms)^Other notes from shootaround at [^:\n]+:\n.+\Z", body)
+        if (record and f"({record[0]}-{record[1]})" in opening[:240]
+                and mentions_opponent(game, team, opening[:240]) and notes and len(notes[0].split()) >= 100
+                and re.search(rf"\bA victory {tip:%A} would\b", notes[0]) and mentions_opponent(game, team, notes[0])):
+            return "notes_section", notes[0], opening, True, False
+    if (team == "BKN" and same and named and title.startswith("Brooklyn Nets Notebook: Insights ahead of game")
+            and path.startswith(f"/nets/news/{tip:%Y/%m/%d}/nets-notebook-preview-")):
+        section = re.search(r"(?ms)^Nets [^\n]+ vs\. ([^\n]+)\n.+?^Projected Starters:[^\n]+\nInjuries:[^\n]+\Z", body)
+        if section and mentions_opponent(game, team, section[1]) and len(section[0].split()) >= 100:
+            return "scouting_section", section[0], section[0], True, False
     # The dated Brooklyn series can open with a long player profile. The
     # scouting block names the opponent twice and describes this meeting.
     if (team == "BKN" and kind == "scouting_section" and named and title.startswith("Nets vs. ")
@@ -1744,6 +1825,11 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
     if max(times) > cutoff or (revision and captured <= cutoff):
         return None
     misprint = not title_date_matches(title, day)
+    if legacy and (heading := item.get("alternate_headline")):
+        if (not mentions_opponent(game, team, heading) or not mentions_opponent(game, team, title)
+                or not re.search(rf"\b{tip:%b}\.? {tip.day}, {tip.year}\b", title)
+                or not title_date_matches(heading, day) or RESULT.search(heading)):
+            return None
     if misprint:
         if not (revision and team == "CHI" and item["posted_day"] == day
                 and published.astimezone(ET).date() == modified.astimezone(ET).date() == tip.date()
@@ -1775,7 +1861,8 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
             return None
     elif revision:
         edition = archived_edition(game, team, target.path, title, opening, kind, body, before,
-                                   same=reference.astimezone(ET).date().isoformat() == day, misprint=misprint)
+                                   same=reference.astimezone(ET).date().isoformat() == day, misprint=misprint,
+                                   published=published, modified=modified)
         if not edition:
             return None
         kind, body, opening, verified_column, availability = edition
@@ -1817,7 +1904,10 @@ def article_record(team, url, raw, games, before, cutoff_minutes, *, archive=Non
             or team == "WAS" and target.path.startswith("/wizards/wizards-") and "-preview-" in target.path
         )
         date_format = "%m%d%y" if month_first else "%y%m%d"
-        if not target.path.rstrip("/").endswith(datetime.fromisoformat(day).strftime(date_format)):
+        # Grind City Media dates its signed columns by publication, including
+        # features that preview the next day's game.
+        slug_day = item["posted_day"] if revision and team == "MEM" and title.startswith("MikeCheck:") else day
+        if not target.path.rstrip("/").endswith(datetime.fromisoformat(slug_day).strftime(date_format)):
             return None
     if revision and team == "MIN":
         # One home preview prints the right date, start and weekday twice

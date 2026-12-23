@@ -680,6 +680,16 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(record("GAME NIGHT FROM BOSTON: Bulls at Celtics", "TV and radio " * 40))
         self.assertIsNone(record("GAME NIGHT FROM MIAMI: Heat at Bulls", "CCI PREVIEW: " + "Matchup " * 90))
 
+    def test_denver_reprints_remain_shared_without_a_second_copy(self):
+        row = dict(kind="matchup_preview", publisher="DEN", published_utc="2016-01-06T16:38:00Z",
+                   title="Nuggets vs. Timberwolves Preview", byline="admin", text="A look at Minnesota.")
+        self.assertEqual(articles.wire_credit(row), "Syndicated preview")
+        alt = dict(row, title="Timberwolves vs. Nuggets Preview", text="By Taylor Bechtold/NBA.com\nMinnesota.")
+        self.assertEqual(articles.wire_credit(alt), "Syndicated preview")
+        for changes in (dict(kind="game_notes"), dict(publisher="MIN"), dict(published_utc="2017-01-06T16:38:00Z"),
+                        dict(title="Nuggets discuss defending Minnesota")):
+            self.assertIsNone(articles.wire_credit(dict(row, **changes)))
+
     def test_dated_spurs_column_is_a_shared_preview(self):
         fixture = dict(game("sa", "2015-03-20T23:30Z", "CLE", "BOS", 2014),
                        home_abbr="SAS", home_team="San Antonio Spurs")
@@ -1421,9 +1431,9 @@ class NotesV2Tests(unittest.TestCase):
             record(posted="Oct 31")
 
     def test_archived_http_page_can_cite_the_same_https_article(self):
-        def archived(path, posted="Dec 28", headline="Game  Day", suffix="", split=False):
-            url = "http://www.nba.com" + path
-            secure = url.replace("http:", "https:")
+        def archived(path, posted="Dec 28", headline="Game  Day", suffix="", split=False, port=""):
+            url = "http://www.nba.com" + port + path
+            secure = "https://www.nba.com" + path
             clock = "2017-12-29T05:18:59Z"
             meta = {"@type": "NewsArticle", "url": secure + suffix,
                     "mainEntityOfPage": url if split else secure + suffix, "headline": headline,
@@ -1437,7 +1447,12 @@ class NotesV2Tests(unittest.TestCase):
             return articles.legacy_article(markup, url, stamp("2019-01-01T01:00:00Z"), revision=True)
 
         self.assertEqual(archived("/bulls/gameday/keys")["posted_day"], "2017-12-28")
-        for changes in ({"suffix": "-other"}, {"split": True}, {"posted": "Dec 29"}, {"headline": "Recap"}):
+        for team in ("blazers", "clippers", "warriors"):
+            self.assertEqual(archived(f"/{team}/news/preview", port=":80")["posted_day"], "2017-12-28")
+            with self.assertRaises(ValueError):
+                archived(f"/{team}/news/preview", posted="Dec 29")
+        for changes in ({"suffix": "-other"}, {"split": True}, {"posted": "Dec 29"},
+                        {"headline": "Recap"}, {"port": ":8080"}):
             with self.assertRaises(ValueError):
                 archived("/bulls/gameday/keys", **changes)
         for path in ("/raptors/gameday_122917", "/raptors/gameday122917", "/raptors/game-day-122917"):
@@ -1458,6 +1473,8 @@ class NotesV2Tests(unittest.TestCase):
             return articles.legacy_article(markup, url, stamp("2019-01-01T01:00:00Z"), revision=True)
 
         posted = '<span class="author-block__post-date">Posted: Apr 06, 2016</span>'
+        cleaned = read("/timberwolves/news/preview", posted, "<p>Tip time.</p><p>team-5.jpg</p><p>Lineups.</p>")
+        self.assertEqual(cleaned["contentExpanded"][0]["text"], "Tip time.\nLineups.")
         notes = read("/pacers/preview-pacers-bulls-160406", posted,
                      "<h3>Noteworthy</h3><p>Road record.</p><h3>Quotable</h3><p>Unrelated quote.</p>")
         self.assertEqual(articles.printed_notes("IND", articles.story_blocks(notes)), "Noteworthy\nRoad record.")
@@ -1471,6 +1488,114 @@ class NotesV2Tests(unittest.TestCase):
             for slug, value in ((path, ""), (path, field * 2), (path[:-1] + "5", field)):
                 with self.assertRaises(ValueError):
                     read(slug, value, "Pregame")
+
+    def test_warriors_hub_needs_matching_page_heading_and_revision_on_the_game_day(self):
+        url = "https://www.nba.com/warriors/gameday/20160303/preview"
+        title = "Game Preview: Warriors vs. Thunder - 3/3/16"
+        published = "2016-03-02T22:00:00Z"
+
+        def read(heading=title, modified="2016-03-03T16:00:00Z"):
+            item = dict(headline=title, author=["editor"], url=url, mainEntityOfPage=url,
+                        publisher={"name": "NBA.com/warriors"}, datePublished=published, dateCreated=published,
+                        dateModified=modified, **{"@type": "NewsArticle"})
+            page = (f'<title>{title} | Warriors</title><h1>{heading}</h1><link rel="canonical" href="{url}">'
+                    f'<script type="application/ld+json">{json.dumps(item)}</script>'
+                    '<div ng-init="thisGameID=20160303"><div class="field-name-body">Scouting</div></div>')
+            return articles.legacy_article(page, url, stamp("2019-01-01T01:00:00Z"), revision=True)
+
+        self.assertEqual(read()["date"], published)
+        for changes in ({"heading": "Final"}, {"modified": "2016-03-03T04:00:00Z"},
+                        {"modified": "2016-03-04T13:00:00Z"}):
+            with self.assertRaises(ValueError):
+                read(**changes)
+
+    def test_sixers_secondary_headline_must_name_the_same_dated_opponent(self):
+        fixture = game("g", "2024-11-01T23:00Z", "PHI", "BOS")
+        url = "https://www.nba.com/sixers/2024/11/01/76ers-vs-celtics-preview"
+        title = "Philadelphia 76ers vs. Boston Celtics Preview: Nov. 1, 2024"
+        published = "2024-11-01T14:00:00Z"
+
+        def parse(heading="76ers Host Boston", social=None):
+            item = dict(headline=heading, author=["editor"], url=url, mainEntityOfPage=url,
+                        publisher={"name": "NBA.com/sixers"}, datePublished=published, dateCreated=published,
+                        dateModified=published, **{"@type": "NewsArticle"})
+            markup = (f'<title>{title} | Philadelphia 76ers</title><link rel="canonical" href="{url}">'
+                      f'<script type="application/ld+json">{json.dumps(item)}</script><h1>{heading}</h1>'
+                      f'<meta property="og:title" content="{social or heading} | Philadelphia 76ers">'
+                      '<span class="article__post-date">Posted: Nov 01, 2024</span>'
+                      '<div class="field-name-body"><p>Philadelphia will host Boston tonight. '
+                      + 'The Celtics rely on their guards for assists and rebounds. ' * 24 + '</p></div>')
+            raw = gzip.compress(markup.encode(), mtime=0)
+            archive = dict(cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode(),
+                           replay_url=f"https://arquivo.pt/noFrame/replay/20241102220000id_/{url}",
+                           memento_datetime="Sat, 02 Nov 2024 22:00:00 GMT", publisher_revision=True)
+            return articles.article_record("PHI", url, raw, [fixture], notes.records_before([fixture]), 60,
+                                           archive=archive, retrieved="2026-12-22T12:00:00Z")
+
+        self.assertEqual(parse()["game_id"], "g")
+        self.assertIsNone(parse("76ers Host Houston"))
+        with self.assertRaises(ValueError):
+            parse(social="Other story")
+
+    def test_bulls_column_requires_a_credible_local_byline_and_matchup_sentence(self):
+        fixture = dict(game("g", "2016-03-16T23:00Z", "BOS", "CLE"), home_abbr="CHI", home_team="Chicago Bulls")
+        detail = "The Bulls rely on points and rebounds from the second unit. " * 24
+
+        def parse(byline="3.16.2016 | 3:40 p.m.", opponent="Cleveland"):
+            body = f"By  Sam Smith  | {byline}\nChicago will play against {opponent} on Wednesday.\n" + detail
+            return articles.bulls_feature(fixture, body, stamp("2016-03-16T20:30:00Z"),
+                                          stamp("2016-03-16T20:47:00Z"), True)
+
+        self.assertTrue(parse().startswith("By Sam Smith\nChicago"))
+        for printed in ("3.16.2016 | 3:48 p.m.", "3.16.2015 | 3:40 p.m.", "2.31.2016 | 3:40 p.m."):
+            self.assertIsNone(parse(printed))
+        self.assertIsNone(parse(opponent="Houston"))
+
+    def test_archived_team_sections_need_the_same_opponent_and_complete_boundaries(self):
+        fixture = game("g", "2018-02-10T23:00Z", "BOS", "CLE", season=2017)
+        detail = "The defense will have to box out and limit second chance points. " * 12
+        pelicans = dict(fixture, away_abbr="NOP", away_team="New Orleans Pelicans")
+        lead = "BOSTON – The Celtics (24-16) enter the game in fourth place."
+        notes_text = "Other notes from shootaround at the Garden:\nA victory Saturday would put Boston ahead. " + detail
+
+        def shootaround(day="Saturday", record=(24, 16)):
+            return articles.archived_edition(
+                pelicans, "NOP", "/pelicans/news/shootaround", "Pelicans shootaround update in Boston", lead,
+                "matchup_preview", lead + "\n" + notes_text.replace("Saturday", day), {("g", "home"): record}, same=True)
+
+        self.assertEqual(shootaround()[:2], ("notes_section", notes_text))
+        self.assertIsNone(shootaround(day="Friday"))
+        self.assertIsNone(shootaround(record=(25, 16)))
+
+        nets = dict(fixture, home_abbr="BKN", home_team="Brooklyn Nets")
+        scout = "Nets prepare for rematch vs. Cleveland\n" + detail + "\nProjected Starters: Five\nInjuries: None"
+
+        def notebook(section):
+            return articles.archived_edition(
+                nets, "BKN", "/nets/news/2018/02/10/nets-notebook-preview-cavs",
+                "Brooklyn Nets Notebook: Insights ahead of game vs. Cleveland", "Practice report.",
+                "matchup_preview", "Practice report.\n" + section, {}, same=True)
+
+        self.assertEqual(notebook(scout)[:2], ("scouting_section", scout))
+        self.assertIsNone(notebook(scout.replace("Cleveland", "Washington")))
+        self.assertIsNone(notebook(scout.split("\nInjuries")[0]))
+
+    def test_memphis_feature_must_identify_the_game_in_both_the_title_and_lead(self):
+        fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "CLE"), home_abbr="MEM", home_team="Memphis Grizzlies")
+        text = ("A guard intends to play Friday against Cleveland. "
+                + "The Memphis guards have scored points and recorded assists. " * 28)
+        credit = "\nThe contents of this page have not been reviewed. All opinions expressed by Michael Wallace."
+
+        def parse(lead=text, byline=credit):
+            return articles.archived_edition(fixture, "MEM", "/grizzlies/news/grind-city-media/mikecheck-241031",
+                                             "MikeCheck: Guard plans to play Friday against Cleveland", lead[:1500],
+                                             "matchup_preview", lead + byline, {}, same=False)
+
+        self.assertEqual(parse()[1], text)
+        self.assertIsNone(parse(lead=text.replace("Friday", "Wednesday")))
+        self.assertIsNone(parse(byline=""))
+        blocks = [{"type": "paragraph", "text": "The first 5,000 fans will receive a poster.\nLineups."}]
+        self.assertEqual(articles.story_text(blocks), "Lineups.")
 
     def test_sixers_game_night_needs_a_dated_pre_tip_capture_and_an_opponent_section(self):
         fixture = game("g", "2024-12-18T00:00:00Z", "PHI", "BOS", date="2024-12-17")
@@ -2235,6 +2360,44 @@ class MatchupPreviewTests(unittest.TestCase):
         sha = previews.digest(xml)
         (path / (sha + ".gz")).write_bytes(gzip.compress(xml))
         return dict(url=link, resolved_url=link, sha256=sha, retrieved_at_utc=self.received.isoformat())
+
+    def test_oregon_weekly_column_keeps_only_the_dated_matchup_above_the_pick(self):
+        url = previews.OREGON + "portland-trail-blazers-week-preview/"
+        link = previews.OREGON + "post-sitemap2.xml"
+        author = {"name": "Reporter", "@id": previews.OREGON + "#writer"}
+        person = dict(author, url=previews.OREGON + "author/reporter/", **{"@type": "Person"})
+        website = {"@id": previews.OREGON + "#website", "@type": "WebSite",
+                   "name": "Oregon Sports News", "url": previews.OREGON}
+        title = "Portland Trail Blazers Week Preview"
+        posted = "2024-12-17T13:00:00Z"
+        item = dict(headline=title, articleSection=["Portland Trail Blazers"], author=author, datePublished=posted,
+                    mainEntityOfPage={"@id": url}, **{"@id": url + "#article", "@type": "Article"})
+        web = dict(datePublished=posted, url=url, isPartOf={"@id": website["@id"]}, **{"@id": url, "@type": "WebPage"})
+        game_row = dict(self.game, away_abbr="POR", away_team="Portland Trail Blazers")
+        fixtures = {date(2024, 12, 17): [(self.cutoff, game_row)]}
+        section = ["Tuesday, Dec. 17: @ the New York Knicks", "The Skinny: The Knicks will host on Tuesday.",
+                   "The guards will look to score in transition and create assists. " * 20, "Matchup to Watch: Guards."]
+        section[2] = section[2].strip()
+        review = dict(game_id="first", paragraphs=len(section),
+                      text_sha256=previews.digest("\n".join(section).encode()))
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            def read(heading=section[0], end="Prediction: Winner", revision=posted, writer="Reporter"):
+                meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat(), review=review,
+                            sitemap=self.sitemap_receipt(url, link, revision))
+                graph = json.dumps({"@graph": [website, person, web, item]})
+                lines = ["Prior game.", heading + ", TV", *section[1:], end, "Next game."]
+                markup = (f'<link rel="canonical" href="{url}"><meta property="article:published_time" content="{posted}">'
+                          f'<script type="application/ld+json">{graph}</script><h1 class="entry-title">{title}</h1>'
+                          f'<a href="{person["url"]}">{writer}</a><div class="entry-content clearfix">'
+                          + "".join(f"<p>{line}</p>" for line in lines) + "</div></article>")
+                return previews.oregon_story(markup.encode(), meta, fixtures, {})
+
+            self.assertEqual(read()[1]["text"], "\n".join(section))
+            self.assertIsNone(read(heading=section[0].replace("@", "vs.")))
+            self.assertIsNone(read(heading=section[0].replace("17", "15")))
+            self.assertIsNone(read(end="Next matchup"))
+            self.assertIsNone(read(writer="Unrelated"))
+            self.assertIsNone(read(revision="2024-12-17T13:00:01Z"))
 
     def test_rockets_fuel_checks_records_tip_order_date_and_sitemap(self):
         url = previews.ROCKETS_FUEL + "rockets-vs-celtics-pre-game-12-17-24/"
@@ -4395,6 +4558,24 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(extract(receipt=dict(review, previous_game_id="other")))
         self.assertIsNone(extract(receipt=dict(review, game_id="second")))
 
+    def fox_byline(self, revised, label=None):
+        when = stamp(revised).astimezone(previews.ET)
+        label = label or when.strftime("%b. %d, %Y %I:%M %p ET").replace("PM", "p.m.").replace("AM", "a.m.")
+        return (f'<meta name="dcterms.modified" scheme="dcterms.ISO8601" content="{revised}">'
+                f'<span>Updated</span> <span class="time">{label}</span>').encode()
+
+    def test_fox_visible_update_and_both_structured_clocks_must_be_consistent(self):
+        first = "2024-12-17T11:00:00-05:00"
+        second = "2024-12-17T16:01:05Z"
+        item = dict(datePublished=first, dateModified=first)
+        raw = self.fox_byline(second)
+        self.assertEqual(previews.fox_revision(raw, item), stamp(second))
+        self.assertEqual(previews.fox_revision(self.fox_byline(first), dict(item, dateModified=second)), stamp(second))
+        self.assertIsNone(previews.fox_revision(raw + raw, item))
+        self.assertIsNone(previews.fox_revision(b"", item))
+        self.assertIsNone(previews.fox_revision(self.fox_byline(second, "Dec. 17, 2024 1:01 p.m. ET"), item))
+        self.assertIsNone(previews.fox_revision(raw, dict(item, datePublished="2024-12-17T17:00:00Z")))
+
     def test_fox_uses_the_article_revision_and_the_actual_capsule_matchup(self):
         url = previews.FOX + "celtics-knicks-preview"
         meta = dict(url=url, resolved_url=url, retrieved_at_utc="2026-01-01T00:00:00Z")
@@ -4404,15 +4585,19 @@ class MatchupPreviewTests(unittest.TestCase):
                    "articleSection": "fs/nba", "headline": "Boston heads to New York",
                    "articleBody": "Boston Celtics vs. New York Knicks. Tuesday. BOTTOM LINE: " + self.lead}
 
-        def parse(article, timestamps=times):
+        def parse(article, timestamps=times, update=None, credit=b""):
             schema = {"@graph": [page | timestamps, article | timestamps]}
             raw = f'<script type="application/ld+json">{json.dumps(schema)}</script>Other story'.encode()
+            raw += self.fox_byline(update or timestamps["dateModified"]) + credit
             return previews.fox_story(raw, meta, self.fixtures, notes.records_before([self.game]))
 
         fixture, row = parse(payload)
         self.assertEqual(fixture, self.game)
         self.assertEqual(row["text"], payload["articleBody"])
         self.assertEqual(row["available_utc"], stamp("2024-12-17T17:00:00Z"))
+        self.assertEqual(parse(payload, update="2024-12-17T23:00:00Z")[1]["available_utc"], self.cutoff)
+        self.assertIsNone(parse(payload, update="2024-12-17T23:00:01Z"))
+        self.assertIsNone(parse(payload, update="2025-03-04T20:00:00Z"))
         self.assertIsNone(parse(dict(payload, headline="Celtics vs Knicks 11/17 Game Preview")))
         self.assertIsNone(parse(payload, dict(times, dateModified="2024-12-17T18:01:00-05:00")))
         self.assertIsNone(parse(dict(payload, articleBody="Bulls vs. Heat. Tuesday. BOTTOM LINE: " + self.lead)))
@@ -4470,6 +4655,13 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertIsNone(parse(dict(capsule, articleBody=body.replace("7 p.m.", "8 p.m."))))
         self.assertIsNone(parse(dict(capsule, articleBody=body.replace("Associated Press", "Panel"))))
         self.assertIsNone(parse(dict(capsule, articleSection="fs/nba")))
+        untagged = dict(capsule, publisher={"@id": "https://www.foxsports.com/#organization"},
+                        wordCount=len(capsule["articleBody"].split()))
+        untagged.pop("articleSection")
+        credit = b"<div>Associated Press</div>"
+        self.assertEqual(parse(untagged, credit=credit)[0], self.game)
+        self.assertIsNone(parse(untagged))
+        self.assertIsNone(parse(dict(untagged, wordCount=1), credit=credit))
         self.assertIsNone(parse(dict(capsule, articleBody=body.replace("(0-0)", "(0-1)", 1))))
         self.assertEqual(previews.capsule_text("Boston\nLINE: Celtics -2\nBOTTOM LINE: details"),
                          "Boston\nBOTTOM LINE: details")
@@ -4528,6 +4720,7 @@ class MatchupPreviewTests(unittest.TestCase):
                     "articleSection": "fs/nba", "headline": "Boston visits New York", "articleBody": opening + text}
             schema = {"@graph": [page | times, item | times]}
             body = f'<script type="application/ld+json">{json.dumps(schema)}</script>'.encode()
+            body += self.fox_byline(modified)
             fixtures = {date(2019, 12, 17): [(notes.cutoff_of(fixture, CONFIG), dict(fixture, season=season))]}
             return previews.fox_story(body, meta, fixtures, notes.records_before([fixture]))
 
