@@ -127,6 +127,16 @@ Resample dates together across 44 comparisons in this factor study and use the 9
 
 Against lineups alone, the small adjustment changes DEV Brier by −0.00020 (simultaneous interval −0.00041 to +0.00002) and earlier loss by +0.00012. On the 1,789 quoted DEV games, it scores 0.20399 against 0.20142. On the 246 eligible games it leads the market by 0.00073, with a paired interval spanning zero. The gate learns on 5,829 earlier forecasts and gives the standalone reading 24.8% mean weight. It loses to the constant blend on DEV. These tests use the previews before any Claude reports. The simultaneous intervals only cover this comparison family. DEV remains exploratory.
 
+### What does the reader add to the numbers?
+
+Keep the compact Qwen input and the 13,208 outcomes fixed. Test additional MLP adapters, margin prediction, different ways to weight the four factors and a small correction to the numeric forecast. The latter with pregame-supported targets gave the lowest DEV score of these variants, 0.20886. The same 14 measurements alone scored 0.20812. Their difference was +0.00074 (simultaneous date interval −0.00021 to +0.00169 across 27 comparisons). Keep the numeric control in every reading comparison.
+
+Give the combination network the disagreement across 18 lineup settings, four compact Qwen forecasts and four article forecasts. Fit on predictions made using strictly earlier seasons. On DEV it assigned Qwen 38.8% on average, versus 25.8% in the fixed blend. Its Brier was 0.20583, worse than the fixed blend by 0.00109 (paired date interval +0.00038 to +0.00181). Lineups alone scored 0.20411.
+
+On the same 646 TRAIN and 246 DEV games, apply a fixed directional phrase reader to different material. The usual reading scored 0.24004 on DEV, the team notes alone 0.25907 and the full screened packet 0.24824. The packet change was +0.00821 (−0.00260 to +0.01881). This measures the source change before any generated reports.
+
+For 3,200 TRAIN and 1,486 DEV games, compare absences on both teams to their previous rotations. Use only status reports available by the cutoff. Adding a severity-weighted count changed the numeric control by −0.00070 on all DEV (−0.00172 to +0.00028). Also including prior workload changed the lineup model by +0.00003 (−0.00005 to +0.00012). The evidence for an improvement from either change is weak.
+
 ## Reading the local pilot
 
 Render the [aggregate results](../results/local_forecasting.json) alongside the ledger with the command below. Within each panel, choose the statistics model, either blend with counts or the cutoff moneyline as the reference. Negative differences favor the challenger. The intervals resample dates 10,000 times. They omit uncertainty from repeated model selection. Some groups overlap. TRAIN describes the fits.
