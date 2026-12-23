@@ -1437,6 +1437,55 @@
         }
       },
       {
+        "title": "Compact Qwen · additional writing practice",
+        "note": "Freeze the first joint writer and forecast head, then train four additional blocks to continue the final column. Forecast before generating a column. Measure word prediction separately on later TRAIN games. The intensive runs use a larger step and twice as many passes. Compare the copying penalty to the same intensive recipe.",
+        "games": {"TRAIN": 2460, "TRAIN with reports": 108, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · three scouts", "DEV": "DEV", "DEV with reports": "DEV · three scouts"},
+        "controls": {
+          "last_delta": "Last block only",
+          "intensive_delta": "Four blocks · two intensive passes"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.22045953, "TRAIN with reports": 0.22671563, "DEV": 0.20410687, "DEV with reports": 0.19279128, "last_delta": {"n": 60, "delta": -0.01269795, "day_ci95": [-0.03170266, 0.00681234]}, "intensive_delta": {"n": 60, "delta": -0.01608181, "day_ci95": [-0.03603942, 0.00495289]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "last_delta": {"n": 60, "delta": -0.0234537, "day_ci95": [-0.04515319, -0.00193164]}, "intensive_delta": {"n": 60, "delta": -0.02683756, "day_ci95": [-0.04997254, -0.00371978]}},
+          "Last block only": {"TRAIN": 0.22198868, "TRAIN with reports": 0.2364611, "DEV": 0.21001388, "DEV with reports": 0.20548923, "network_delta": {"n": 60, "delta": 0.01269795, "day_ci95": [-0.00681234, 0.03170266]}, "intensive_delta": {"n": 60, "delta": -0.00338386, "day_ci95": [-0.00624357, -8.582e-05]}, "market_delta": {"n": 60, "delta": 0.0234537, "day_ci95": [0.00193164, 0.04515319]}},
+          "Four additional blocks · one pass": {"TRAIN": 0.22198565, "TRAIN with reports": 0.23639199, "DEV": 0.20999526, "DEV with reports": 0.20493249, "network_delta": {"n": 60, "delta": 0.01214121, "day_ci95": [-0.00715504, 0.03089973]}, "last_delta": {"n": 60, "delta": -0.00055674, "day_ci95": [-0.00104792, -9.445e-05]}, "intensive_delta": {"n": 60, "delta": -0.0039406, "day_ci95": [-0.00718153, -0.00027266]}, "market_delta": {"n": 60, "delta": 0.02289696, "day_ci95": [0.00165252, 0.04425268]}},
+          "Four blocks · two intensive passes": {"TRAIN": 0.22197088, "TRAIN with reports": 0.23605565, "DEV": 0.21012706, "DEV with reports": 0.20887309, "network_delta": {"n": 60, "delta": 0.01608181, "day_ci95": [-0.00495289, 0.03603942]}, "last_delta": {"n": 60, "delta": 0.00338386, "day_ci95": [8.582e-05, 0.00624357]}, "market_delta": {"n": 60, "delta": 0.02683756, "day_ci95": [0.00371978, 0.04997254]}},
+          "Two passes with a copying penalty": {"TRAIN": 0.22197217, "TRAIN with reports": 0.23608513, "DEV": 0.21014486, "DEV with reports": 0.20940549, "network_delta": {"n": 60, "delta": 0.01661421, "day_ci95": [-0.00468349, 0.03683718]}, "last_delta": {"n": 60, "delta": 0.00391626, "day_ci95": [-0.00021757, 0.0074316]}, "intensive_delta": {"n": 60, "delta": 0.0005324, "day_ci95": [-0.00037557, 0.00132308]}, "market_delta": {"n": 60, "delta": 0.02736996, "day_ci95": [0.00392222, 0.05072448]}}
+        }
+      },
+      {
+        "title": "Which three passages matter to a forecast?",
+        "note": "Predict one selection per scout using earlier TRAIN postmortems. Keep only those passages or remove them, then rescore the six claims per scout with the same fitted correction. Compare a different passage of the nearest length from each scout, a random choice or position alone. Refits use only games with earlier selection predictions available.",
+        "games": {"TRAIN": 1230, "TRAIN with reports": 54, "DEV": 1794, "DEV with reports": 60},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · three scouts", "DEV": "DEV", "DEV with reports": "DEV · three scouts"},
+        "controls": {
+          "full_delta": "All paragraphs",
+          "players_delta": "Player news alone"
+        },
+        "dates": {"DEV with reports": ["2023-11-11", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.22104835, "TRAIN with reports": 0.2295036, "DEV": 0.20410687, "DEV with reports": 0.19279128, "full_delta": {"n": 60, "delta": 0.00470042, "day_ci95": [-0.00442577, 0.01388277]}, "players_delta": {"n": 60, "delta": 0.00072698, "day_ci95": [-0.00029359, 0.00168836]}, "market_delta": {"n": 60, "delta": 0.01075576, "day_ci95": [-0.00343605, 0.02589467]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.23322559, "DEV": null, "DEV with reports": 0.18203552, "network_delta": {"n": 60, "delta": -0.01075576, "day_ci95": [-0.02589467, 0.00343605]}, "full_delta": {"n": 60, "delta": -0.00605533, "day_ci95": [-0.02603168, 0.0127366]}, "players_delta": {"n": 60, "delta": -0.01002878, "day_ci95": [-0.02517888, 0.00422688]}},
+          "Player news alone": {"TRAIN": 0.22086988, "TRAIN with reports": 0.22771097, "DEV": 0.20397532, "DEV with reports": 0.1920643, "network_delta": {"n": 60, "delta": -0.00072698, "day_ci95": [-0.00168836, 0.00029359]}, "full_delta": {"n": 60, "delta": 0.00397344, "day_ci95": [-0.00534616, 0.01339898]}, "market_delta": {"n": 60, "delta": 0.01002878, "day_ci95": [-0.00422688, 0.02517888]}},
+          "All paragraphs": {"TRAIN": 0.22106421, "TRAIN with reports": 0.23213757, "DEV": 0.20384243, "DEV with reports": 0.18809086, "network_delta": {"n": 60, "delta": -0.00470042, "day_ci95": [-0.01388277, 0.00442577]}, "players_delta": {"n": 60, "delta": -0.00397344, "day_ci95": [-0.01339898, 0.00534616]}, "market_delta": {"n": 60, "delta": 0.00605533, "day_ci95": [-0.0127366, 0.02603168]}},
+          "Keep only · predicted selection": {"TRAIN": 0.22119448, "TRAIN with reports": 0.23510472, "DEV": 0.20409664, "DEV with reports": 0.19569176, "network_delta": {"n": 60, "delta": 0.00290048, "day_ci95": [-0.00807762, 0.01362797]}, "full_delta": {"n": 60, "delta": 0.0076009, "day_ci95": [-0.00631955, 0.02060944]}, "players_delta": {"n": 60, "delta": 0.00362746, "day_ci95": [-0.00737526, 0.01449078]}, "market_delta": {"n": 60, "delta": 0.01365624, "day_ci95": [-0.00667748, 0.03424132]}},
+          "Remove · predicted selection": {"TRAIN": 0.22097306, "TRAIN with reports": 0.23006119, "DEV": 0.20376916, "DEV with reports": 0.18590015, "network_delta": {"n": 60, "delta": -0.00689113, "day_ci95": [-0.01785148, 0.00437056]}, "full_delta": {"n": 60, "delta": -0.0021907, "day_ci95": [-0.00878673, 0.00329182]}, "players_delta": {"n": 60, "delta": -0.00616414, "day_ci95": [-0.01724688, 0.00511186]}, "market_delta": {"n": 60, "delta": 0.00386463, "day_ci95": [-0.01572877, 0.02455808]}},
+          "Keep only · position": {"TRAIN": 0.22095342, "TRAIN with reports": 0.22961381, "DEV": 0.20404757, "DEV with reports": 0.1942246, "network_delta": {"n": 60, "delta": 0.00143332, "day_ci95": [-0.00819513, 0.01126614]}, "full_delta": {"n": 60, "delta": 0.00613375, "day_ci95": [-0.00588478, 0.01735031]}, "players_delta": {"n": 60, "delta": 0.0021603, "day_ci95": [-0.00761888, 0.01216737]}, "market_delta": {"n": 60, "delta": 0.01218908, "day_ci95": [-0.00597713, 0.03193094]}},
+          "Remove · position": {"TRAIN": 0.22112721, "TRAIN with reports": 0.23357243, "DEV": 0.20383279, "DEV with reports": 0.1878028, "network_delta": {"n": 60, "delta": -0.00498848, "day_ci95": [-0.01531953, 0.00576985]}, "full_delta": {"n": 60, "delta": -0.00028806, "day_ci95": [-0.00576442, 0.00524877]}, "players_delta": {"n": 60, "delta": -0.0042615, "day_ci95": [-0.01466106, 0.00664002]}, "market_delta": {"n": 60, "delta": 0.00576728, "day_ci95": [-0.01345625, 0.02581043]}},
+          "Keep only · similar length": {"TRAIN": 0.22127557, "TRAIN with reports": 0.23695185, "DEV": 0.20392842, "DEV with reports": 0.19066209, "network_delta": {"n": 60, "delta": -0.00212919, "day_ci95": [-0.01364472, 0.009466]}, "full_delta": {"n": 60, "delta": 0.00257123, "day_ci95": [-0.01003118, 0.01542305]}, "players_delta": {"n": 60, "delta": -0.00140221, "day_ci95": [-0.01278538, 0.01016827]}, "market_delta": {"n": 60, "delta": 0.00862656, "day_ci95": [-0.00912114, 0.02834676]}},
+          "Remove · similar length": {"TRAIN": 0.22101124, "TRAIN with reports": 0.23093085, "DEV": 0.20392091, "DEV with reports": 0.19043754, "network_delta": {"n": 60, "delta": -0.00235374, "day_ci95": [-0.01241084, 0.00754912]}, "full_delta": {"n": 60, "delta": 0.00234668, "day_ci95": [-0.00205561, 0.00653556]}, "players_delta": {"n": 60, "delta": -0.00162676, "day_ci95": [-0.01207795, 0.00854719]}, "market_delta": {"n": 60, "delta": 0.00840202, "day_ci95": [-0.01101825, 0.02837312]}},
+          "Keep only · random choice": {"TRAIN": 0.22123906, "TRAIN with reports": 0.23612016, "DEV": 0.20413371, "DEV with reports": 0.19680013, "network_delta": {"n": 60, "delta": 0.00400885, "day_ci95": [-0.0065778, 0.01363601]}, "full_delta": {"n": 60, "delta": 0.00870927, "day_ci95": [-0.00433238, 0.02068267]}, "players_delta": {"n": 60, "delta": 0.00473583, "day_ci95": [-0.00583128, 0.01416224]}, "market_delta": {"n": 60, "delta": 0.01476461, "day_ci95": [-0.00405949, 0.03404661]}},
+          "Remove · random choice": {"TRAIN": 0.22084073, "TRAIN with reports": 0.22704704, "DEV": 0.20385303, "DEV with reports": 0.18840795, "network_delta": {"n": 60, "delta": -0.00438333, "day_ci95": [-0.01508363, 0.00655693]}, "full_delta": {"n": 60, "delta": 0.00031709, "day_ci95": [-0.00402331, 0.00490394]}, "players_delta": {"n": 60, "delta": -0.00365635, "day_ci95": [-0.01462756, 0.00739082]}, "market_delta": {"n": 60, "delta": 0.00637242, "day_ci95": [-0.01306906, 0.02698914]}},
+          "Keep only · content beyond position": {"TRAIN": 0.22136491, "TRAIN with reports": 0.23898678, "DEV": 0.2038497, "DEV with reports": 0.18830836, "network_delta": {"n": 60, "delta": -0.00448292, "day_ci95": [-0.01673056, 0.00806552]}, "full_delta": {"n": 60, "delta": 0.00021751, "day_ci95": [-0.01385845, 0.01378559]}, "players_delta": {"n": 60, "delta": -0.00375594, "day_ci95": [-0.01605227, 0.00890145]}, "market_delta": {"n": 60, "delta": 0.00627284, "day_ci95": [-0.01315967, 0.02617517]}},
+          "Remove · content beyond position": {"TRAIN": 0.22094265, "TRAIN with reports": 0.22936853, "DEV": 0.20391757, "DEV with reports": 0.19033769, "network_delta": {"n": 60, "delta": -0.00245359, "day_ci95": [-0.01322685, 0.00841764]}, "full_delta": {"n": 60, "delta": 0.00224684, "day_ci95": [-0.00464593, 0.00800646]}, "players_delta": {"n": 60, "delta": -0.0017266, "day_ci95": [-0.01268445, 0.00920185]}, "market_delta": {"n": 60, "delta": 0.00830217, "day_ci95": [-0.01150856, 0.02909461]}},
+          "Refit on all passages": {"TRAIN": 0.22092979, "TRAIN with reports": 0.22907562, "DEV": 0.203974, "DEV with reports": 0.19202489, "network_delta": {"n": 60, "delta": -0.00076639, "day_ci95": [-0.00850439, 0.00785185]}, "full_delta": {"n": 60, "delta": 0.00393403, "day_ci95": [-0.00056943, 0.00875623]}, "players_delta": {"n": 60, "delta": -3.941e-05, "day_ci95": [-0.00797679, 0.00880548]}, "market_delta": {"n": 60, "delta": 0.00998936, "day_ci95": [-0.00728647, 0.02920161]}},
+          "Refit on the selected three": {"TRAIN": 0.22088026, "TRAIN with reports": 0.22794754, "DEV": 0.20399677, "DEV with reports": 0.19270581, "network_delta": {"n": 60, "delta": -8.547e-05, "day_ci95": [-0.00635174, 0.00595232]}, "full_delta": {"n": 60, "delta": 0.00461495, "day_ci95": [-0.00683516, 0.01618257]}, "players_delta": {"n": 60, "delta": 0.00064151, "day_ci95": [-0.00552573, 0.00674376]}, "market_delta": {"n": 60, "delta": 0.01067028, "day_ci95": [-0.00533172, 0.02737918]}},
+          "Refit on three of similar length": {"TRAIN": 0.22069279, "TRAIN with reports": 0.22367737, "DEV": 0.20396973, "DEV with reports": 0.1918971, "network_delta": {"n": 60, "delta": -0.00089418, "day_ci95": [-0.00827859, 0.00688473]}, "full_delta": {"n": 60, "delta": 0.00380624, "day_ci95": [-0.00893002, 0.01624264]}, "players_delta": {"n": 60, "delta": -0.0001672, "day_ci95": [-0.00751793, 0.00748695]}, "market_delta": {"n": 60, "delta": 0.00986158, "day_ci95": [-0.00623514, 0.02680696]}}
+        }
+      },
+      {
         "title": "Which input helps? · three Claude reports",
         "note": "Start from the lineup model with player news. Ask about six separate advantages for each side, using the three Claude reports. A correction learned on older games can keep the three evidence sources separate, pool their signals or omit one. The random control averages 12 independent permutations within games. Only games with all three scouts count as completed in the Claude comparison.",
         "games": {"TRAIN": 1230, "TRAIN with reports": 54, "DEV": 1794, "DEV with reports": 60},
@@ -1593,6 +1642,25 @@
           "Fixed lineup and writer blend · add the change": {"TRAIN": 0.22067141, "TRAIN with reports": 0.23220645, "DEV": 0.20496333, "DEV with reports": 0.19709393, "network_delta": {"n": 60, "delta": 0.00430265, "day_ci95": [-0.00196514, 0.01027076]}, "fixed_delta": {"n": 60, "delta": 0.00430265, "day_ci95": [-0.00196514, 0.01027076]}, "details_delta": {"n": 60, "delta": 0.00150506, "day_ci95": [-0.00399407, 0.00675886]}, "market_delta": {"n": 60, "delta": 0.0150584, "day_ci95": [0.00049204, 0.03045329]}},
           "Writer reading sources": {"TRAIN": 0.22497184, "TRAIN with reports": 0.23490798, "DEV": 0.20988924, "DEV with reports": 0.20176226, "network_delta": {"n": 60, "delta": 0.00897098, "day_ci95": [-0.00932651, 0.02690835]}, "fixed_delta": {"n": 60, "delta": 0.00897098, "day_ci95": [-0.00932651, 0.02690835]}, "details_delta": {"n": 60, "delta": 0.00617339, "day_ci95": [-0.01210632, 0.0241341]}, "market_delta": {"n": 60, "delta": 0.01972673, "day_ci95": [0.00030554, 0.03951171]}},
           "Writer reading sources · add the change": {"TRAIN": 0.22506758, "TRAIN with reports": 0.23708872, "DEV": 0.20997391, "DEV with reports": 0.20429414, "network_delta": {"n": 60, "delta": 0.01150286, "day_ci95": [-0.00713515, 0.02976793]}, "fixed_delta": {"n": 60, "delta": 0.01150286, "day_ci95": [-0.00713515, 0.02976793]}, "details_delta": {"n": 60, "delta": 0.00870527, "day_ci95": [-0.00948862, 0.02643022]}, "market_delta": {"n": 60, "delta": 0.02225862, "day_ci95": [0.00186029, 0.04287934]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · remove only the prose from team PDFs",
+        "note": "Keep the matchup preview, non-PDF sources, pregame measurements and prompt intact. Fit the packet reader twice, with and without team PDF prose. Test each set of weights on both versions of the same games. Count a PDF only if its text reached the model. The paired columns use 437 TRAIN and 156 DEV games.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 437, "DEV": 1794, "DEV with reports": 156},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · PDF prose", "DEV": "DEV", "DEV with reports": "DEV · PDF prose"},
+        "controls": {
+          "full_delta": "Train and read with PDF prose",
+          "short_delta": "Train and read without PDF prose"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21044642, "DEV": 0.20410687, "DEV with reports": 0.18547271, "full_delta": {"n": 156, "delta": -0.00881636, "day_ci95": [-0.01972497, 0.00168637]}, "short_delta": {"n": 156, "delta": -0.00782497, "day_ci95": [-0.01847372, 0.00251396]}, "market_delta": {"n": 156, "delta": -0.00047627, "day_ci95": [-0.00910795, 0.00792236]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.18594898, "network_delta": {"n": 156, "delta": 0.00047627, "day_ci95": [-0.00792236, 0.00910795]}, "full_delta": {"n": 156, "delta": -0.00834009, "day_ci95": [-0.02078308, 0.00361334]}, "short_delta": {"n": 156, "delta": -0.0073487, "day_ci95": [-0.01962522, 0.00462774]}},
+          "Train and read with PDF prose": {"TRAIN": 0.22180528, "TRAIN with reports": 0.21669202, "DEV": 0.20989451, "DEV with reports": 0.19428907, "network_delta": {"n": 156, "delta": 0.00881636, "day_ci95": [-0.00168637, 0.01972497]}, "short_delta": {"n": 156, "delta": 0.00099138, "day_ci95": [-0.0002233, 0.00224819]}, "market_delta": {"n": 156, "delta": 0.00834009, "day_ci95": [-0.00361334, 0.02078308]}},
+          "Remove PDF prose only when predicting": {"TRAIN": 0.22181249, "TRAIN with reports": 0.21678817, "DEV": 0.20981635, "DEV with reports": 0.19339031, "network_delta": {"n": 156, "delta": 0.0079176, "day_ci95": [-0.00246016, 0.01865312]}, "full_delta": {"n": 156, "delta": -0.00089876, "day_ci95": [-0.00207327, 0.00026412]}, "short_delta": {"n": 156, "delta": 9.263e-05, "day_ci95": [-0.00010745, 0.00030386]}, "market_delta": {"n": 156, "delta": 0.00744133, "day_ci95": [-0.00453885, 0.01973661]}},
+          "Train and read without PDF prose": {"TRAIN": 0.2219032, "TRAIN with reports": 0.21707235, "DEV": 0.20975257, "DEV with reports": 0.19329768, "network_delta": {"n": 156, "delta": 0.00782497, "day_ci95": [-0.00251396, 0.01847372]}, "full_delta": {"n": 156, "delta": -0.00099138, "day_ci95": [-0.00224819, 0.0002233]}, "market_delta": {"n": 156, "delta": 0.0073487, "day_ci95": [-0.00462774, 0.01962522]}},
+          "Restore PDF prose only when predicting": {"TRAIN": 0.22186596, "TRAIN with reports": 0.21657566, "DEV": 0.20981606, "DEV with reports": 0.19402786, "network_delta": {"n": 156, "delta": 0.00855515, "day_ci95": [-0.0016964, 0.01919166]}, "full_delta": {"n": 156, "delta": -0.00026121, "day_ci95": [-0.00095087, 0.00046165]}, "short_delta": {"n": 156, "delta": 0.00073018, "day_ci95": [-0.00029059, 0.00181798]}, "market_delta": {"n": 156, "delta": 0.00807888, "day_ci95": [-0.00373613, 0.02041836]}}
         }
       },
       {
@@ -1797,6 +1865,28 @@
           "Highlights · raw": {"TRAIN": 0.22215551, "TRAIN with reports": 0.26290792, "DEV": 0.2126546, "DEV with reports": 0.27471799, "network_delta": {"n": 60, "delta": 0.08192671, "day_ci95": [-0.0148974, 0.1892674]}, "neutral_delta": {"n": 60, "delta": 0.06358372, "day_ci95": [-0.04355097, 0.18069581]}, "order_delta": {"n": 60, "delta": 0.06591336, "day_ci95": [-0.03921282, 0.18107228]}, "market_delta": {"n": 60, "delta": 0.09268247, "day_ci95": [-0.00156979, 0.19651123]}},
           "Blind teacher · direct question": {"TRAIN": 0.22175313, "TRAIN with reports": 0.23727763, "DEV": 0.21044599, "DEV with reports": 0.21347777, "network_delta": {"n": 60, "delta": 0.02068649, "day_ci95": [-0.00297157, 0.04279369]}, "neutral_delta": {"n": 60, "delta": 0.0023435, "day_ci95": [0.00011465, 0.00425132]}, "order_delta": {"n": 60, "delta": 0.00467314, "day_ci95": [-1.003e-05, 0.00870929]}, "market_delta": {"n": 60, "delta": 0.03144225, "day_ci95": [0.00554486, 0.05723744]}},
           "Blind teacher · predict the highlights": {"TRAIN": 0.22175787, "TRAIN with reports": 0.23753362, "DEV": 0.21058987, "DEV with reports": 0.21777982, "network_delta": {"n": 60, "delta": 0.02498854, "day_ci95": [-0.00080025, 0.0491557]}, "neutral_delta": {"n": 60, "delta": 0.00664554, "day_ci95": [0.00118225, 0.01139505]}, "order_delta": {"n": 60, "delta": 0.00897518, "day_ci95": [0.00102345, 0.01588011]}, "market_delta": {"n": 60, "delta": 0.03574429, "day_ci95": [0.00763499, 0.06349426]}}
+        }
+      },
+      {
+        "title": "Compact Qwen · 866 additional pregame readings",
+        "note": "The new articles appear on TRAIN only. They add text for 78 games and replace existing team material on 788. All variants train on 13,208 outcomes with identical DEV evidence.",
+        "games": {"TRAIN": 5829, "TRAIN with reports": 5811, "DEV": 1794, "DEV with reports": 1789},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · quoted", "DEV": "DEV", "DEV with reports": "DEV · quoted"},
+        "controls": {
+          "original_delta": "Plus pregame measurements · original"
+        },
+        "dates": {"DEV with reports": ["2023-10-24", "2025-01-15"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21798752, "DEV": 0.20410687, "DEV with reports": 0.20418919, "original_delta": {"n": 1789, "delta": -0.00561941, "day_ci95": [-0.00855282, -0.00277006]}, "market_delta": {"n": 1789, "delta": 0.00277292, "day_ci95": [0.00031969, 0.00523113]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.210917, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00277292, "day_ci95": [-0.00523113, -0.00031969]}, "original_delta": {"n": 1789, "delta": -0.00839233, "day_ci95": [-0.01210294, -0.0048122]}},
+          "Article only · original": {"TRAIN": 0.24861575, "TRAIN with reports": 0.24852653, "DEV": 0.24598754, "DEV with reports": 0.24614949, "network_delta": {"n": 1789, "delta": 0.0419603, "day_ci95": [0.0337182, 0.05017165]}, "original_delta": {"n": 1789, "delta": 0.03634089, "day_ci95": [0.02786309, 0.04465679]}, "market_delta": {"n": 1789, "delta": 0.04473321, "day_ci95": [0.03647004, 0.0527714]}},
+          "Article only · 866 more": {"TRAIN": 0.24807702, "TRAIN with reports": 0.24800254, "DEV": 0.24573402, "DEV with reports": 0.24588997, "network_delta": {"n": 1789, "delta": 0.04170078, "day_ci95": [0.03350651, 0.04980764]}, "original_delta": {"n": 1789, "delta": 0.03608137, "day_ci95": [0.02767362, 0.0443496]}, "market_delta": {"n": 1789, "delta": 0.0444737, "day_ci95": [0.03627414, 0.05249763]}},
+          "Plus pregame measurements · original": {"TRAIN": 0.22211392, "TRAIN with reports": 0.22203648, "DEV": 0.20979777, "DEV with reports": 0.2098086, "network_delta": {"n": 1789, "delta": 0.00561941, "day_ci95": [0.00277006, 0.00855282]}, "market_delta": {"n": 1789, "delta": 0.00839233, "day_ci95": [0.0048122, 0.01210294]}},
+          "Plus pregame measurements · 866 more": {"TRAIN": 0.2220192, "TRAIN with reports": 0.22194261, "DEV": 0.20975271, "DEV with reports": 0.20976374, "network_delta": {"n": 1789, "delta": 0.00557454, "day_ci95": [0.00271534, 0.00851583]}, "original_delta": {"n": 1789, "delta": -4.487e-05, "day_ci95": [-0.00012832, 3.804e-05]}, "market_delta": {"n": 1789, "delta": 0.00834746, "day_ci95": [0.00475591, 0.01207918]}},
+          "Attention and MLP adapters · original": {"TRAIN": 0.22171275, "TRAIN with reports": 0.22162876, "DEV": 0.21001393, "DEV with reports": 0.21003012, "network_delta": {"n": 1789, "delta": 0.00584093, "day_ci95": [0.00299939, 0.00879685]}, "original_delta": {"n": 1789, "delta": 0.00022152, "day_ci95": [-0.00014143, 0.00057813]}, "market_delta": {"n": 1789, "delta": 0.00861384, "day_ci95": [0.00500418, 0.01232319]}},
+          "Attention and MLP adapters · 866 more": {"TRAIN": 0.22214377, "TRAIN with reports": 0.22205393, "DEV": 0.21000992, "DEV with reports": 0.2100259, "network_delta": {"n": 1789, "delta": 0.00583671, "day_ci95": [0.00299958, 0.00879385]}, "original_delta": {"n": 1789, "delta": 0.0002173, "day_ci95": [-0.00012841, 0.0005601]}, "market_delta": {"n": 1789, "delta": 0.00860963, "day_ci95": [0.0049901, 0.0123195]}},
+          "Four-factor supervision · original": {"TRAIN": 0.22233294, "TRAIN with reports": 0.2222829, "DEV": 0.21081987, "DEV with reports": 0.21084773, "network_delta": {"n": 1789, "delta": 0.00665854, "day_ci95": [0.00373592, 0.00969397]}, "original_delta": {"n": 1789, "delta": 0.00103913, "day_ci95": [7.395e-05, 0.00199214]}, "market_delta": {"n": 1789, "delta": 0.00943146, "day_ci95": [0.00566215, 0.01326105]}},
+          "Four-factor supervision · 866 more": {"TRAIN": 0.22243358, "TRAIN with reports": 0.22236957, "DEV": 0.21032752, "DEV with reports": 0.2103557, "network_delta": {"n": 1789, "delta": 0.00616651, "day_ci95": [0.00326362, 0.00920734]}, "original_delta": {"n": 1789, "delta": 0.0005471, "day_ci95": [-0.00016881, 0.00125528]}, "market_delta": {"n": 1789, "delta": 0.00893943, "day_ci95": [0.00521388, 0.01274113]}}
         }
       },
       {
@@ -3263,7 +3353,7 @@
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     },
     "reasoning": {
-      "panels": ["Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Which input helps? · three Claude reports", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
+      "panels": ["Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Which input helps? · three Claude reports", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
       "findings": ["Across 12,207 player-game observations in 1,697 DEV games, weighting evidence by official status coverage gave participation Brier of 0.03678. The role network scored 0.03902. Whether that improves game forecasts remains uncertain.", "Training the text reader to predict four basketball factors with pregame support improved DEV Brier from 0.24164 to 0.23953. The earlier-season scores were nearly equal. One publisher provided 1,760 DEV articles.", "The small lineup adjustment reached 0.20391 on DEV and 0.20399 on quoted games. A simultaneous date interval across 44 factor comparisons includes zero for the gain against lineups. The moneyline still leads at 0.20142. Keep the lineup forecast as the benchmark.", "On all 1,794 DEV games, the compact Qwen adapter with pregame measurements scored 0.20980. Logistic regression on those measurements alone scored 0.20812. These readings precede the long-form agents."],
       "fit": 13208,
       "dev": 1794,
@@ -7576,6 +7666,131 @@
               "immediate-formats_blind_update_vs_pre": [0.0013310736855316314, -0.0010680976614040722, 0.003730245032467335],
               "immediate-formats_blind_combined_vs_base": [0.004015176440001186, -0.004122674755260816, 0.01215302763526319],
               "immediate-formats_blind_combined_vs_pre": [0.000598551337487779, -0.0022842228168994897, 0.003481325491875048]
+            }
+          }
+        },
+        "editing-small-guided": {
+          "train": 108,
+          "dev": 60,
+          "metrics": {
+            "edit": {
+              "blind_nll": 2.381256071505723,
+              "blind_end": 0.4349684450361464,
+              "blind_correct": 0.5231481481481481,
+              "blind_copy_mass": 0.20715691094045285,
+              "blind_copy_top": 0.2991288612513268,
+              "blind_divergence_nll": 3.0622288121117487,
+              "guided_nll": 2.382792318308795,
+              "guided_end": 0.42705192389311614,
+              "guided_correct": 0.5277054398148148,
+              "guided_copy_mass": 0.20418249615640552,
+              "guided_copy_top": 0.2939210754615711,
+              "guided_divergence_nll": 3.0889383808330253
+            },
+            "edit-deep": {
+              "blind_nll": 2.3596021985566176,
+              "blind_end": 0.7770826463346128,
+              "blind_correct": 0.5245225694444444,
+              "blind_copy_mass": 0.20878243342869812,
+              "blind_copy_top": 0.2936056820273109,
+              "blind_divergence_nll": 3.0302993103309914,
+              "guided_nll": 2.359900152241742,
+              "guided_end": 0.8584375734682437,
+              "guided_correct": 0.5283564814814815,
+              "guided_copy_mass": 0.20657520258316286,
+              "guided_copy_top": 0.29209201672686996,
+              "guided_divergence_nll": 3.068597072804416
+            },
+            "edit-strong": {
+              "blind_nll": 2.4123588921847166,
+              "blind_end": 0.5668160650465224,
+              "blind_correct": 0.5192418981481481,
+              "blind_copy_mass": 0.20385915682547623,
+              "blind_copy_top": 0.28003552103195806,
+              "blind_divergence_nll": 3.094045718510946,
+              "guided_nll": 2.411908178417771,
+              "guided_end": 0.5649579719260887,
+              "guided_correct": 0.5241608796296297,
+              "guided_copy_mass": 0.20549847730607898,
+              "guided_copy_top": 0.2860731294711224,
+              "guided_divergence_nll": 3.1247215270996094
+            },
+            "edit-compose": {
+              "blind_nll": 2.412095503674613,
+              "blind_end": 0.6229564348856608,
+              "blind_correct": 0.5146122685185185,
+              "blind_copy_mass": 0.1887848492435835,
+              "blind_copy_top": 0.28206501879966717,
+              "blind_divergence_nll": 3.0608888356773942,
+              "guided_nll": 2.4088139644375555,
+              "guided_end": 0.6513501184957998,
+              "guided_correct": 0.5224247685185185,
+              "guided_copy_mass": 0.18958127264071395,
+              "guided_copy_top": 0.2762646009360965,
+              "guided_divergence_nll": 3.081907190658428
+            }
+          },
+          "language": {
+            "contrasts": 30,
+            "max_t": 3.133231658340229,
+            "intervals": {
+              "edit-deep_edit_guided_nll": [-0.02289216606705277, -0.03241045320851235, -0.013373878925593195],
+              "edit-deep_edit_blind_nll": [-0.021653872949105722, -0.030743418836564135, -0.012564327061647309],
+              "edit-deep_edit_guided_copy_mass": [0.0023927064267573535, -0.00014871251406079573, 0.004934125367575502],
+              "edit-deep_edit_blind_copy_mass": [0.0016255224882452577, -0.0008745365781714432, 0.004125581554661958],
+              "edit-deep_edit_guided_copy_top": [-0.0018290587347011954, -0.011130520216595639, 0.007472402747193248],
+              "edit-deep_edit_blind_copy_top": [-0.005523179224015894, -0.016692445914711397, 0.005646087466679611],
+              "edit-deep_edit_guided_end": [0.4313856495751275, 0.21030964961933882, 0.6524616495309161],
+              "edit-deep_edit_blind_end": [0.3421142012984664, 0.15022704297601733, 0.5340013596209155],
+              "edit-deep_edit_guided_divergence_nll": [-0.020341308028609666, -0.04094718205498486, 0.0002645659977655278],
+              "edit-deep_edit_blind_divergence_nll": [-0.0319295017807572, -0.05008984208212622, -0.013769161479388187],
+              "edit-strong_edit-deep_guided_nll": [0.05200802617602878, 0.03524950538011437, 0.06876654697194319],
+              "edit-strong_edit-deep_blind_nll": [0.05275669362809923, 0.03551860154130597, 0.0699947857148925],
+              "edit-strong_edit-deep_guided_copy_mass": [-0.0010767252770838914, -0.006423629334063318, 0.004270178779895536],
+              "edit-strong_edit-deep_blind_copy_mass": [-0.004923276603221893, -0.009816578047500558, -2.9975158943227297e-05],
+              "edit-strong_edit-deep_guided_copy_top": [-0.006018887255747529, -0.018289206880650947, 0.0062514323691558885],
+              "edit-strong_edit-deep_blind_copy_top": [-0.013570160995352876, -0.02651572792947153, -0.0006245940612342217],
+              "edit-strong_edit-deep_guided_end": [-0.29347960154215497, -0.5350620784181443, -0.05189712466616564],
+              "edit-strong_edit-deep_blind_end": [-0.21026658128809045, -0.38113665458162316, -0.03939650799455777],
+              "edit-strong_edit-deep_guided_divergence_nll": [0.05612445429519371, 0.021301458148003077, 0.09094745044238434],
+              "edit-strong_edit-deep_blind_divergence_nll": [0.06374640817995425, 0.028366661835151595, 0.0991261545247569],
+              "edit-compose_edit-strong_guided_nll": [-0.0030942139802155673, -0.01382923201345582, 0.007640804053024686],
+              "edit-compose_edit-strong_blind_nll": [-0.00026338851010357893, -0.01117989615408802, 0.010653119133880862],
+              "edit-compose_edit-strong_guided_copy_mass": [-0.01591720466536504, -0.019249625805950684, -0.0125847835247794],
+              "edit-compose_edit-strong_blind_copy_mass": [-0.01507430758189272, -0.018208356706524792, -0.011940258457260646],
+              "edit-compose_edit-strong_guided_copy_top": [-0.00980852853502588, -0.020714202415792936, 0.0010971453457411778],
+              "edit-compose_edit-strong_blind_copy_top": [0.0020294977677091965, -0.010974147711789398, 0.015033143247207791],
+              "edit-compose_edit-strong_guided_end": [0.08639214656971118, -0.023283333655583008, 0.1960676267950054],
+              "edit-compose_edit-strong_blind_end": [0.056140369839138456, -0.01361734505697327, 0.1258980847352502],
+              "edit-compose_edit-strong_guided_divergence_nll": [-0.04281433644118132, -0.06843822994798399, -0.017190442934378665],
+              "edit-compose_edit-strong_blind_divergence_nll": [-0.033156882833551476, -0.058772640570475855, -0.007541125096627098]
+            }
+          },
+          "earlier": {
+            "contrasts": 3,
+            "max_t": 2.361890355426255,
+            "intervals": {
+              "edit-deep_edit": [-6.910953470524028e-05, -0.0010461785352470902, 0.0009079594658366096],
+              "edit-strong_edit-deep": [-0.0003363379044508181, -0.0016161442181091413, 0.0009434684092075053],
+              "edit-compose_edit-strong": [2.9475915381882434e-05, -0.001333440163242346, 0.001392391994006111]
+            }
+          },
+          "paired": {
+            "contrasts": 3,
+            "max_t": 2.293112798642873,
+            "intervals": {
+              "edit-deep_edit": [-0.0005567425202287257, -0.00111851824115957, 5.033200702118652e-06],
+              "edit-strong_edit-deep": [0.003940601691141165, -0.00015322205446568864, 0.00803442543674802],
+              "edit-compose_edit-strong": [0.0005323989653696848, -0.00046516942458451835, 0.001529967355323888]
+            }
+          },
+          "all_dev": {
+            "contrasts": 3,
+            "max_t": 2.26077714289722,
+            "intervals": {
+              "edit-deep_edit": [-1.862015117821825e-05, -3.807948648067737e-05, 8.391841242408682e-07],
+              "edit-strong_edit-deep": [0.00013179269870037342, -1.455785960557295e-05, 0.0002781432570063198],
+              "edit-compose_edit-strong": [1.7805985463869056e-05, -1.678239183233957e-05, 5.239436276007769e-05]
             }
           }
         },
@@ -15063,6 +15278,182 @@
             }
           }
         },
+        "remove-small": {
+          "saved": 5448191,
+          "median": 8514,
+          "max": 27060,
+          "recent": {
+            "n": 437,
+            "days": 274,
+            "scores": {
+              "full": 0.21669202307426888,
+              "removed": 0.21678816666385106,
+              "omitted": 0.21707235477774933,
+              "restored": 0.21657565641936533,
+              "lineup": 0.21044641989163573
+            },
+            "influence": {
+              "full": {
+                "absolute": 0.00661014390414585,
+                "mean": -0.002257919983269148,
+                "changed": 3
+              },
+              "restored": {
+                "absolute": 0.00815388386391393,
+                "mean": 0.0008053788808717881,
+                "changed": 6
+              }
+            },
+            "paired": {
+              "contrasts": 10,
+              "max_t": 2.599822402371305,
+              "intervals": {
+                "full_vs_removed": [-9.614358958220797e-05, -0.0011150406181126991, 0.0009227534389482831],
+                "restored_vs_omitted": [-0.0004966983583839713, -0.0017376579408759957, 0.0007442612241080529],
+                "full_vs_omitted": [-0.0003803317034804409, -0.0013567930158175376, 0.0005961296088566558],
+                "removed_vs_omitted": [-0.00028418811389823296, -0.0009922211489648972, 0.0004238449211684313],
+                "full_vs_restored": [0.00011636665490353043, -0.0006161957573373647, 0.0008489290671444255],
+                "full_vs_lineup": [0.006245603182633145, -0.005793029699917875, 0.018284236065184166],
+                "omitted_vs_lineup": [0.006625934886113588, -0.005472092125375351, 0.018723961897602528],
+                "restored_vs_lineup": [0.006129236527729616, -0.006002286535216146, 0.018260759590675378],
+                "removed_vs_lineup": [0.0063417467722153556, -0.005677348218311523, 0.018360841762742233],
+                "interaction": [0.00040055476880176337, -0.0006947362867161845, 0.0014958458243197112]
+              }
+            }
+          },
+          "dev": {
+            "n": 156,
+            "days": 115,
+            "scores": {
+              "full": 0.1942890675569295,
+              "removed": 0.19339030839774837,
+              "omitted": 0.19329768300418598,
+              "restored": 0.19402786139419653,
+              "lineup": 0.18547270921423958,
+              "price": 0.18594897956660467
+            },
+            "influence": {
+              "full": {
+                "absolute": 0.006598912848111911,
+                "mean": -0.004538439691830904,
+                "changed": 1
+              },
+              "restored": {
+                "absolute": 0.00573696239063373,
+                "mean": -0.0014435918762897833,
+                "changed": 2
+              }
+            },
+            "paired": {
+              "contrasts": 14,
+              "max_t": 2.6010970136359033,
+              "intervals": {
+                "full_vs_removed": [0.0008987591591811523, -0.0006621220132659912, 0.002459640331628296],
+                "restored_vs_omitted": [0.0007301783900105329, -0.0006713116032903239, 0.0021316683833113898],
+                "full_vs_omitted": [0.0009913845527435034, -0.0006486756733899447, 0.002631444778876952],
+                "removed_vs_omitted": [9.262539356235118e-05, -0.00017887338208882005, 0.0003641241692135224],
+                "full_vs_restored": [0.00026120616273297054, -0.0006868139440318309, 0.0012092262694977718],
+                "full_vs_lineup": [0.00881635834268996, -0.005190661234059537, 0.022823377919439454],
+                "omitted_vs_lineup": [0.007824973789946458, -0.005974974962850658, 0.021624922542743574],
+                "restored_vs_lineup": [0.008555152179956992, -0.00520576993972004, 0.022316074299634024],
+                "removed_vs_lineup": [0.007917599183508808, -0.005946280397369812, 0.02178147876438743],
+                "interaction": [0.00016858076917061938, -0.0006697596560353363, 0.0010069211943765752],
+                "full_vs_price": [0.008340087990324851, -0.007926889409981598, 0.024607065390631302],
+                "removed_vs_price": [0.007441328831143699, -0.008758950985873117, 0.023641608648160516],
+                "omitted_vs_price": [0.007348703437581348, -0.008795523280384365, 0.02349293015554706],
+                "restored_vs_price": [0.00807888182759188, -0.007981978633162957, 0.024139742288346717]
+              }
+            }
+          },
+          "single": {
+            "n": 117,
+            "days": 93,
+            "scores": {
+              "full": 0.20662795175520396,
+              "removed": 0.20611158501787777,
+              "omitted": 0.2060617938242335,
+              "restored": 0.20669255686627505,
+              "lineup": 0.19716816475702723,
+              "price": 0.19611176034338088
+            },
+            "influence": {
+              "full": {
+                "absolute": 0.006911440410165705,
+                "mean": -0.00472139688129099,
+                "changed": 1
+              },
+              "restored": {
+                "absolute": 0.005959003081179073,
+                "mean": -0.0023092033389287116,
+                "changed": 2
+              }
+            },
+            "paired": {
+              "contrasts": 14,
+              "max_t": 2.63329329760057,
+              "intervals": {
+                "full_vs_removed": [0.0005163667373261814, -0.00140626487052627, 0.002438998345178633],
+                "restored_vs_omitted": [0.0006307630420415251, -0.0010153094513332672, 0.0022768355354163177],
+                "full_vs_omitted": [0.0005661579309704368, -0.0014615917626425341, 0.002593907624583408],
+                "removed_vs_omitted": [4.979119364425531e-05, -0.0002999994881084692, 0.00039958187539697977],
+                "full_vs_restored": [-6.460511107108833e-05, -0.000993807017157428, 0.0008645967950152514],
+                "full_vs_lineup": [0.009459786998176747, -0.008396449765900336, 0.02731602376225383],
+                "omitted_vs_lineup": [0.00889362906720631, -0.008667634876974795, 0.026454893011387415],
+                "restored_vs_lineup": [0.009524392109247834, -0.007997613868888255, 0.027046398087383926],
+                "removed_vs_lineup": [0.008943420260850566, -0.008694457911074626, 0.026581298432775756],
+                "interaction": [-0.00011439630471534364, -0.0008850645390721742, 0.0006562719296414869],
+                "full_vs_price": [0.01051619141182311, -0.00965546516414935, 0.030687847987795572],
+                "removed_vs_price": [0.009999824674496928, -0.010076711181735164, 0.03007636053072902],
+                "omitted_vs_price": [0.009950033480852674, -0.010054150464635415, 0.029954217426340763],
+                "restored_vs_price": [0.010580796522894198, -0.00936198676900118, 0.030523579814789578]
+              }
+            }
+          },
+          "both": {
+            "n": 39,
+            "days": 30,
+            "scores": {
+              "full": 0.15727241496210612,
+              "removed": 0.15522647853736007,
+              "omitted": 0.15500535054404344,
+              "restored": 0.15603377497796098,
+              "lineup": 0.15038634258587655,
+              "price": 0.1554606372362761
+            },
+            "influence": {
+              "full": {
+                "absolute": 0.005661330161950527,
+                "mean": -0.003989568123450646,
+                "changed": 0
+              },
+              "restored": {
+                "absolute": 0.005070840318997701,
+                "mean": 0.0011532425116270017,
+                "changed": 0
+              }
+            },
+            "paired": {
+              "contrasts": 14,
+              "max_t": 2.7384251710432475,
+              "intervals": {
+                "full_vs_removed": [0.002045936424746065, -0.00031075349831259994, 0.00440262634780473],
+                "restored_vs_omitted": [0.0010284244339175564, -0.0017471910804245532, 0.003804039948259666],
+                "full_vs_omitted": [0.002267064418062704, -0.0001281235860086053, 0.004662252422134013],
+                "removed_vs_omitted": [0.0002211279933166388, -0.00015459440304919805, 0.0005968503896824756],
+                "full_vs_restored": [0.0012386399841451472, -0.001235838296614961, 0.0037131182649052553],
+                "full_vs_lineup": [0.0068860723762296195, -0.013523221140260916, 0.027295365892720157],
+                "omitted_vs_lineup": [0.004619007958166916, -0.016059212854556394, 0.025297228770890225],
+                "restored_vs_lineup": [0.005647432392084473, -0.014457096522478532, 0.02575196130664748],
+                "removed_vs_lineup": [0.004840135951483555, -0.01596386054197976, 0.025644132444946868],
+                "interaction": [0.0010175119908285085, -0.001273115967437396, 0.003308139949094413],
+                "full_vs_price": [0.0018117777258300743, -0.02543639766106771, 0.029059953112727858],
+                "removed_vs_price": [-0.00023415869891599058, -0.028146608506311087, 0.02767829110847911],
+                "omitted_vs_price": [-0.0004552866922326294, -0.028295323783572378, 0.02738475039910712],
+                "restored_vs_price": [0.0005731377416849271, -0.02597757996308656, 0.027123855446456412]
+              }
+            }
+          }
+        },
         "sourced-small": {
           "previous": {
             "eligible": {
@@ -15622,6 +16013,210 @@
                 "pdf_minus_no_pdf_gate_vs_lineups": [0.0028126333963352664, -0.006620605010332669, 0.012245871803003202],
                 "pdf_minus_no_pdf_gate_vs_price": [0.0009743794059809355, -0.0606654362966239, 0.06261419510858578]
               }
+            }
+          }
+        },
+        "experts-passages": {
+          "earlier": {
+            "n": 54,
+            "days": 45,
+            "bands": {
+              "contrasts": 31,
+              "max_t": 3.032004169199748,
+              "intervals": {
+                "keep_predicted_vs_all": [0.0029671413692509583, -0.0222448683476977, 0.02817915108619962],
+                "keep_predicted_vs_players": [0.007393743251825506, -0.015226956212525636, 0.030014442716176648],
+                "keep_predicted_vs_price": [0.0018791237871428378, -0.032463857193236766, 0.036222104767522446],
+                "keep_predicted_vs_keep_position": [0.005490907539824121, -0.01725772357507667, 0.028239538654724915],
+                "keep_predicted_vs_keep_content": [-0.0005050579412541743, -0.017980029712702832, 0.016969913830194482],
+                "keep_predicted_vs_keep_residual": [-0.00388206853814598, -0.022923608311867585, 0.015159471235575624],
+                "keep_predicted_vs_keep_length": [-0.0018471341197575626, -0.03797457877373718, 0.03428031053422205],
+                "keep_predicted_vs_keep_first": [0.011372227286636885, -0.01552671289227499, 0.03827116746554876],
+                "keep_predicted_vs_keep_random": [-0.0010154401211494367, -0.02670169295217067, 0.024670812709871797],
+                "remove_predicted_vs_all": [-0.0020763820555995665, -0.01432705083081865, 0.010174286719619516],
+                "remove_predicted_vs_players": [0.002350219826974984, -0.0173627747568727, 0.022063214410822672],
+                "remove_predicted_vs_price": [-0.0031643996377076857, -0.04042855728561343, 0.034099758010198065],
+                "remove_predicted_vs_remove_position": [-0.003511234046323061, -0.014803927677395703, 0.0077814595847495805],
+                "remove_predicted_vs_remove_content": [-0.0007226734947759169, -0.011656941745993946, 0.010211594756442113],
+                "remove_predicted_vs_remove_residual": [0.0006926626840941765, -0.009038418695821894, 0.010423744064010249],
+                "remove_predicted_vs_remove_length": [-0.0008696598788783127, -0.019865437097452365, 0.01812611733969574],
+                "remove_predicted_vs_remove_first": [-0.003688965636149751, -0.01709838282414044, 0.009720451551840937],
+                "remove_predicted_vs_remove_random": [0.00301415594327483, -0.011010061043687559, 0.01703837293023722],
+                "refit_predicted_vs_refit_all": [-0.0011280789221416187, -0.02344189424624825, 0.021185736401965014],
+                "refit_predicted_vs_players": [0.00023657038148264492, -0.011582752804931224, 0.012055893567896513],
+                "refit_predicted_vs_price": [-0.005278049083200022, -0.03500965519114005, 0.024453557024740002],
+                "refit_predicted_vs_refit_position": [-0.0021780276861978346, -0.017352393450261024, 0.012996338077865356],
+                "refit_predicted_vs_refit_length": [0.004270174505173861, -0.009101994564405514, 0.017642343574753236],
+                "refit_predicted_vs_refit_random": [0.005112682280181199, -0.012006222932952604, 0.022231587493315],
+                "keep_vs_remove": [0.005043523424850521, -0.029444556038163424, 0.03953160288786447],
+                "keep_movement_vs_position": [0.01167500641611343, -0.0031370338286966764, 0.02648704666092354],
+                "keep_movement_vs_random": [0.00874839600192691, -0.007582608018610477, 0.025079400022464296],
+                "keep_movement_vs_length": [0.0057937297159558025, -0.01541832297173723, 0.027005782403648836],
+                "remove_movement_vs_position": [0.008414725014282016, -6.639767801510169e-05, 0.016895847706579134],
+                "remove_movement_vs_random": [0.010421297948397388, -0.00030635708175276097, 0.021148952978547537],
+                "remove_movement_vs_length": [0.008647054160419596, -0.0019234208339556948, 0.019217529154794886]
+              }
+            },
+            "scores": {
+              "all": 0.23213757416314268,
+              "players": 0.22771097228056814,
+              "lineup": 0.22950359796744593,
+              "price": 0.2332255917452508,
+              "keep_predicted": 0.23510471553239362,
+              "remove_predicted": 0.23006119210754308,
+              "keep_position": 0.2296138079925695,
+              "remove_position": 0.23357242615386617,
+              "keep_content": 0.2356097734736478,
+              "remove_content": 0.2307838656023191,
+              "keep_residual": 0.2389867840705396,
+              "remove_residual": 0.22936852942344896,
+              "keep_length": 0.2369518496521512,
+              "remove_length": 0.23093085198642138,
+              "keep_first": 0.2237324882457567,
+              "remove_first": 0.23375015774369282,
+              "keep_random": 0.23612015565354308,
+              "remove_random": 0.22704703616426827,
+              "refit_all": 0.2290756215841924,
+              "refit_predicted": 0.22794754266205078,
+              "refit_length": 0.22367736815687692,
+              "refit_position": 0.2301255703482486,
+              "refit_random": 0.2228348603818695
+            },
+            "total": 116805,
+            "tokens": {
+              "predicted": 25281,
+              "position": 26208,
+              "content": 24788,
+              "residual": 22593,
+              "length": 23440,
+              "first": 15471,
+              "random": 20570
+            },
+            "same": {
+              "predicted": 1.0,
+              "position": 0.47530864197530864,
+              "content": 0.6666666666666666,
+              "residual": 0.6111111111111112,
+              "length": 0.0,
+              "first": 0.06790123456790123,
+              "random": 0.15432098765432098
+            },
+            "moves": {
+              "keep_predicted": 0.04638497104743639,
+              "remove_predicted": 0.024622972041313182,
+              "keep_position": 0.03470996463132297,
+              "remove_position": 0.016208247027031164,
+              "keep_content": 0.048039631992602035,
+              "remove_content": 0.025288016118497854,
+              "keep_residual": 0.0496662906499162,
+              "remove_residual": 0.020826296073686086,
+              "keep_length": 0.04059124133148061,
+              "remove_length": 0.01597591788089358,
+              "keep_first": 0.04533153571074025,
+              "remove_first": 0.008888655378203256,
+              "keep_random": 0.03763657504550949,
+              "remove_random": 0.01420167409291579
+            }
+          },
+          "dev": {
+            "n": 60,
+            "days": 50,
+            "bands": {
+              "contrasts": 31,
+              "max_t": 3.0876558693033145,
+              "intervals": {
+                "keep_predicted_vs_all": [0.007600902450927695, -0.013866737055599165, 0.029068541957454553],
+                "keep_predicted_vs_players": [0.0036274613445516327, -0.013478588947889454, 0.02073351163699272],
+                "keep_predicted_vs_price": [0.013656236388543323, -0.018592104534713258, 0.04590457731179991],
+                "keep_predicted_vs_keep_position": [0.0014671566706568055, -0.016928928077854385, 0.019863241419167996],
+                "keep_predicted_vs_keep_content": [0.0024220433169289996, -0.014528364619729343, 0.01937245125358734],
+                "keep_predicted_vs_keep_residual": [0.00738339635508354, -0.01049827641997133, 0.025265069130138408],
+                "keep_predicted_vs_keep_length": [0.005029672758328735, -0.02223666181652231, 0.03229600733317978],
+                "keep_predicted_vs_keep_first": [0.002973734451515656, -0.024953692360506093, 0.030901161263537407],
+                "keep_predicted_vs_keep_random": [-0.0011083696415876976, -0.021392498779274443, 0.019175759496099048],
+                "remove_predicted_vs_all": [-0.0021907029039721386, -0.011546323689057315, 0.007164917881113037],
+                "remove_predicted_vs_players": [-0.006164144010348205, -0.02389223304287027, 0.011563945022173859],
+                "remove_predicted_vs_price": [0.0038646310336434794, -0.02739683840649376, 0.035126100473780716],
+                "remove_predicted_vs_remove_position": [-0.0019026461577820065, -0.010361297847556477, 0.006556005531992463],
+                "remove_predicted_vs_remove_content": [-0.0019341221641125672, -0.008189769202678065, 0.00432152487445293],
+                "remove_predicted_vs_remove_residual": [-0.00443753989538583, -0.01224479893801983, 0.0033697191472481696],
+                "remove_predicted_vs_remove_length": [-0.004537384225326651, -0.017866967848675013, 0.008792199398021713],
+                "remove_predicted_vs_remove_first": [-0.0008199491891456569, -0.013596620735034823, 0.011956722356743511],
+                "remove_predicted_vs_remove_random": [-0.0025077930285255525, -0.013462998985493881, 0.008447412928442775],
+                "refit_predicted_vs_refit_all": [0.0006809193597662587, -0.015838061329415305, 0.01719990004894782],
+                "refit_predicted_vs_players": [0.0006415070119200347, -0.008926258944988774, 0.010209272968828842],
+                "refit_predicted_vs_price": [0.01067028205591172, -0.01508413740600989, 0.03642470151783333],
+                "refit_predicted_vs_refit_position": [-0.00016833329640822934, -0.009481917443101997, 0.009145250850285539],
+                "refit_predicted_vs_refit_length": [0.0008087065058809978, -0.012784233733420946, 0.014401646745182942],
+                "refit_predicted_vs_refit_random": [0.004157249484296936, -0.013263317481725703, 0.021577816450319573],
+                "keep_vs_remove": [0.009791605354899837, -0.01874795480837431, 0.03833116551817398],
+                "keep_movement_vs_position": [0.004243114257794903, -0.010281240464345167, 0.018767468979934972],
+                "keep_movement_vs_random": [-0.005522340322340457, -0.021927930540397537, 0.010883249895716623],
+                "keep_movement_vs_length": [-0.0013587417387006019, -0.019064952299348494, 0.016347468821947292],
+                "remove_movement_vs_position": [-0.002508225873143734, -0.00938832187854641, 0.004371870132258942],
+                "remove_movement_vs_random": [-0.0001576847811209948, -0.008086806334802476, 0.0077714367725604866],
+                "remove_movement_vs_length": [0.000708556756478286, -0.008156581782703901, 0.009573695295660472]
+              }
+            },
+            "scores": {
+              "all": 0.18809085754511526,
+              "players": 0.19206429865149136,
+              "lineup": 0.1927912800179187,
+              "price": 0.18203552360749964,
+              "keep_predicted": 0.19569175999604296,
+              "remove_predicted": 0.18590015464114315,
+              "keep_position": 0.19422460332538616,
+              "remove_position": 0.18780280079892514,
+              "keep_content": 0.193269716679114,
+              "remove_content": 0.18783427680525572,
+              "keep_residual": 0.18830836364095943,
+              "remove_residual": 0.19033769453652896,
+              "keep_length": 0.19066208723771425,
+              "remove_length": 0.1904375388664698,
+              "keep_first": 0.1927180255445273,
+              "remove_first": 0.18672010383028878,
+              "keep_random": 0.19680012963763066,
+              "remove_random": 0.18840794766966876,
+              "refit_all": 0.19202488630364514,
+              "refit_predicted": 0.19270580566341133,
+              "refit_length": 0.19189709915753042,
+              "refit_position": 0.1928741389598196,
+              "refit_random": 0.1885485561791144
+            },
+            "total": 130897,
+            "tokens": {
+              "predicted": 27576,
+              "position": 28603,
+              "content": 27160,
+              "residual": 24568,
+              "length": 25958,
+              "first": 17898,
+              "random": 22558
+            },
+            "same": {
+              "predicted": 1.0,
+              "position": 0.5,
+              "content": 0.5444444444444444,
+              "residual": 0.6166666666666667,
+              "length": 0.0,
+              "first": 0.06666666666666667,
+              "random": 0.19444444444444445
+            },
+            "moves": {
+              "keep_predicted": 0.04198679890112988,
+              "remove_predicted": 0.014590773551775037,
+              "keep_position": 0.03774368464333499,
+              "remove_position": 0.017098999424918767,
+              "keep_content": 0.03723900643020272,
+              "remove_content": 0.014330394234159572,
+              "keep_residual": 0.04500762112080389,
+              "remove_residual": 0.015436781672466704,
+              "keep_length": 0.043345540639830475,
+              "remove_length": 0.01388221679529675,
+              "keep_first": 0.037553680339875745,
+              "remove_first": 0.010058345039592902,
+              "keep_random": 0.047509139223470345,
+              "remove_random": 0.014748458332896031
             }
           }
         },
