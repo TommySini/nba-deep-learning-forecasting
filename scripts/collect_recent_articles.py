@@ -981,8 +981,10 @@ def reviewed_heading(game, team, title, selected, following, tagged, same_day):
     if (team == "NOP" and same_day and tagged and following in ("", "FanDuel Keys to the Game")
             and PELICANS_COLUMN.search(title) and "FanDuel Keys to the Game" not in detail):
         weekday = datetime.fromisoformat(game["game_date_et"]).strftime("%A")
-        if re.match(rf"Other notes (?:prior to|from (?:{weekday}['’]s )?shootaround|"
-                    r"from pregame|as the Pelicans)\b", heading, re.I):
+        shootaround = (rf"(?:from|after) (?:(?:{weekday}(?:['’]s)?|the|this|Pelicans) )?"
+                       r"(?:morning(?:['’]s)? )?shootaround")
+        if re.match(rf"Other notes(?: and injury updates)? (?:prior to|{shootaround}|"
+                    rf"entering {weekday}['’]s|from pregame|as the Pelicans)\b", heading, re.I):
             return "notes_section"
     if (team == "BKN" and re.fullmatch(r"[A-Za-z ]+ Notes:", heading, re.I)
             and mentions_opponent(game, team, heading) and following in ("", "Injury Report:")):
@@ -1065,11 +1067,27 @@ def reviewed_selection(game, team, kind, title, opening, body, lines, tags, befo
         lead = selected[:2100]
         prospect = re.search(rf"\b{weekday}\b", lead) or (same_day and (
             LOOKAHEAD.search(lead) or named and FIXTURE.search(lead[:350])))
-        if (EXCLUDE.search(headline) or len(selected.split()) < 230
+        # In the Dallas series, a regular-season game preview can discuss
+        # the All-Star selections or playoff race before the matchup bullets.
+        if (team == "DAL" and named and PREVIEW.search(title)
+                and re.match(r"Here['’]s what else to look for\b", selected)
+                and reviewed_records(game, team, parts[last - 1], before, same_day)):
+            headline = re.sub(r"\b(?:All-Star (?:snub|nod)|beating the odds)\b|\bPlayoffs\?", "",
+                              headline, flags=re.I)
+        # The Knicks' five-point previews have a fixture tag and either
+        # an exact Eastern tip or a same-day byline above all five items.
+        numbered = False
+        if team == "NYK" and tagged and named and first == 1 and last == len(parts) == 6:
+            tip = stamp(game["scheduled_start_utc"]).astimezone(ET).strftime("%I:%M %p ET").lstrip("0")
+            if re.match(r"\d+:\d+ [AP]M ET", parts[0]) and not parts[0].startswith(tip + " | "):
+                return
+            numbered = ((parts[0].startswith(tip + " | ") or same_day and parts[0].startswith("5 Things to Know, by "))
+                        and all(re.match(rf"{i}\.\s", line) for i, line in enumerate(parts[1:], 1)))
+        if (EXCLUDE.search(headline) or len(selected.split()) < (160 if numbered else 230)
                 or reviewed_signals(team, title, tagged, same_day, selected) < 4
                 or not mentions_opponent(game, team, lead) or not (
                     fixture_sentence(game, team, lead, same_day) or fixture_records(game, lead, before)
-                    or tonight or adjacent or paired or tagged and prospect)):
+                    or tonight or adjacent or paired or numbered or tagged and prospect)):
             return
     elif team == "NOP" and kind == "notes_section" and PELICANS_COLUMN.search(title):
         # A shootaround headline can describe the preceding win. Keep

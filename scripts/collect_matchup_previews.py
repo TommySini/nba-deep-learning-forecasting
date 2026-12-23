@@ -44,6 +44,7 @@ CHRON = "https://www.chron.com/sports/rockets/article/"
 SFGATE = "https://www.sfgate.com/warriors/article/"
 NBC = "https://www.nbcsports.com/nba/news/"
 DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
+THE_SCORE = "https://www.thescore.com/nba/news/"
 CBS_PREVIEW = re.compile(
     r"https?://www\.cbssports\.com(?::80)?/nba/gametracker/preview/"
     r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview)?")
@@ -2102,6 +2103,63 @@ def wire_screen_text(text):
                   "", text, flags=re.I)
 
 
+def score_wire_story(raw, meta, fixtures, before):
+    """Match theScore's free wire story to its visible copy, credit and revision metadata."""
+    url = meta["url"]
+    if not re.fullmatch(re.escape(THE_SCORE) + r"\d+/[a-z0-9-]+", url) or meta.get("resolved_url") != url:
+        return
+    page = raw.decode()
+    schemas = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+    stories = [item for node in map(json.loads, schemas) if isinstance(node, dict)
+               for item in node.get("@graph", []) if isinstance(item, dict) and item.get("@type") == "NewsArticle"]
+    blocks = page.split('id="article-content">')
+    if len(blocks) != 2:
+        return
+    header = blocks[0].partition("<h1")[2]
+    titles = re.findall(r"<h1\b[^>]*>([^<]*)</h1>", blocks[0])
+    credits = re.findall(r"<span>(Field Level Media|The Associated Press)</span>", header)
+    if len(stories) != 1 or len(titles) != 1 or len(credits) != 1:
+        return
+    story, title = stories[0], html.unescape(titles[0])
+    if (story.get("url") != url or story.get("@id") != url + "#article"
+            or story.get("mainEntityOfPage") != {"@id": url} or story.get("headline") != title
+            or story.get("publisher") != {"@id": "https://www.thescore.com/#org"}
+            or story.get("author") != {"@type": "Organization", "name": "Wire service"}
+            or story.get("articleSection") != "NBA Basketball" or story.get("isAccessibleForFree") is not True
+            or not all(str(story.get(k)).endswith("Z") for k in ("datePublished", "dateModified"))
+            or f'<link rel="canonical" href="{url}"' not in page
+            or re.findall(r'<time dateTime="([^"]+)"', header) != [story.get("datePublished")]):
+        return
+    # An empty ad slot can interrupt the paragraphs. No content outside
+    # the article or missing from the publisher's own copy is eligible.
+    body = blocks[1].replace('<div class="the-score-article-ad-unit"></div>', '').removeprefix("<div>")
+    body, end, _ = body.partition("</div>")
+    paragraphs = re.findall(r"<p>(.*?)</p>", body, re.S)
+    visible = [html.unescape(re.sub(r"<[^>]*>", "", p)).strip() for p in paragraphs]
+    lines = [line.strip() for line in story.get("description", "").splitlines() if line.strip()]
+    text = "\n".join(lines)
+    if (not end or not lines or lines != visible or story.get("wordCount") != len(text.split())
+            or re.sub(r"<p>.*?</p>", "", body, flags=re.S).strip()):
+        return
+    ap = credits[0] == "The Associated Press"
+    publisher = "Associated Press" if ap else "Field Level Media"
+    if ap:
+        text = capsule_text(" ".join(lines))
+    match = published_story(fixtures, stamp(meta["retrieved_at_utc"]), stamp(story["datePublished"]),
+                            stamp(story["dateModified"]), publisher, url, url, title, text)
+    if ap:
+        return ap_capsule(match, before)
+    if not match or lines[-1] != "--Field Level Media":
+        return
+    game, row = match
+    if (team_mentions(game, title) == team_mentions(game, text[:800]) == 2
+            and fixture_sentence(game, game["home_abbr"], text[:800], False)
+            and row["published_utc"].astimezone(ET).date().isoformat() == game["game_date_et"]
+            and all(record == before.get((game["game_id"], side))
+                    for side in SIDES for record in named_records(game, side, text))):
+        return match
+
+
 def reuters_story(raw, meta, fixtures, before):
     """Verify Reuters syndication, the article identity and both Indian Standard Time stamps."""
     url = meta["url"]
@@ -2883,6 +2941,8 @@ def preview_rows(games, config, syndicated=()):
             matches = [archived_fox_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(DEVDISCOURSE):
             matches = [reuters_story(raw, meta, fixtures, before)]
+        elif meta["url"].startswith(THE_SCORE):
+            matches = [score_wire_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(GAZETTE):
             matches = [gazette_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(NIGERIAN_VOICE):

@@ -842,6 +842,41 @@ class NotesV2Tests(unittest.TestCase):
         self.assertFalse(matches("BOSTON CELTICS (14-9) at DALLAS MAVERICKS (12-11)"))
         self.assertFalse(matches(listing + "\nAn unrelated game"))
 
+        title = "Mavs-Celtics preview: A guard's All-Star snub"
+        detail = "The Celtics are forcing turnovers and limiting points in the paint. " * 23
+        body = "Here’s what else to look for in Boston:\n" + detail + "\n" + listing
+
+        def select(text=body, headline=title):
+            return articles.reviewed_selection(fixture, "DAL", "matchup_preview", headline, text, text,
+                                               [1, 3], {}, before, True)
+
+        self.assertEqual(select()[0], "matchup_preview")
+        self.assertIsNone(select(body.replace("12-11", "11-12")))
+        self.assertIsNone(select(body.replace("Here’s what else", "What")))
+        self.assertIsNone(select(headline=title + " and betting odds"))
+
+    def test_knicks_numbered_preview_requires_the_tag_and_exact_tip_or_same_day_byline(self):
+        fixture = game("g", "2024-11-01T23:00Z", "NYK", "PHI")
+        tags = {"1": "20241101/PHINYK"}
+        lines = [f"{i}. " + "Philadelphia has forced turnovers and collected rebounds on the road. " * 3
+                 for i in range(1, 6)]
+        tip = "7:00 PM ET | Madison Square Garden"
+        byline = "5 Things to Know, by Author"
+
+        def select(header=tip, body=lines, games=tags, same_day=False):
+            text = "\n".join([header, *body])
+            return articles.reviewed_selection(fixture, "NYK", "matchup_preview", "Knicks Host Sixers",
+                                               text, text, [1, 6], games, {}, same_day)
+
+        self.assertEqual(select()[0], "matchup_preview")
+        self.assertEqual(select(byline, same_day=True)[0], "matchup_preview")
+        self.assertIsNone(select(byline))
+        self.assertIsNone(select(tip.replace("7:00", "7:30")))
+        self.assertIsNone(select(games={}))
+        self.assertIsNone(select(games={"1": "20241102/PHINYK"}))
+        self.assertIsNone(select(body=lines[:4] + [lines[0]]))
+        self.assertIsNone(select(body=[f"{i}. Philadelphia points." for i in range(1, 6)]))
+
     def test_reviewed_notes_end_at_the_confirmed_section_boundary(self):
         fixture = dict(game("g", "2024-11-01T23:00Z", "BOS", "PHI"), away_abbr="NOP",
                        away_team="New Orleans Pelicans")
@@ -852,6 +887,10 @@ class NotesV2Tests(unittest.TestCase):
         def section(selected=text, following=end, tagged=True):
             return articles.reviewed_heading(fixture, "NOP", title, selected, following, tagged, True)
         self.assertEqual(section(), "notes_section")
+        self.assertEqual(section(text.replace("from shootaround", "after shootaround:"), ""), "notes_section")
+        self.assertEqual(section(text.replace("from shootaround", "from Friday morning shootaround:")),
+                         "notes_section")
+        self.assertIsNone(section(text.replace("from shootaround", "after Saturday’s shootaround:")))
         self.assertIsNone(section(tagged=False))
         self.assertIsNone(section(following="Highlights"))
         self.assertIsNone(section(text + "\n" + end, ""))
@@ -3692,6 +3731,45 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(parse(listing.replace("7 p.m.", wrong)))
         self.assertIsNone(parse(listing.replace("(0-0,", "(1-0,", 1)))
         self.assertIsNone(parse(listing.replace("Tuesday", "Monday")))
+
+    def test_score_wire_requires_matching_visible_copy_credit_revision_and_fixture(self):
+        url = previews.THE_SCORE + "123/knicks-host-celtics"
+        meta = dict(url=url, resolved_url=url, retrieved_at_utc=self.received.isoformat())
+        lines = [self.lead, "Boston (0-0) and New York (0-0) open the season.", "--Field Level Media"]
+        before = notes.records_before([self.game])
+
+        def parse(body=lines, credit="Field Level Media", visible=None, **changes):
+            text = "\n".join(body)
+            item = {"@type": "NewsArticle", "@id": url + "#article", "url": url, "mainEntityOfPage": {"@id": url},
+                    "headline": "Knicks host Celtics", "author": {"@type": "Organization", "name": "Wire service"},
+                    "publisher": {"@id": "https://www.thescore.com/#org"}, "articleSection": "NBA Basketball",
+                    "datePublished": "2024-12-17T09:00Z", "dateModified": "2024-12-17T11:00Z",
+                    "description": text, "isAccessibleForFree": True, "wordCount": len(text.split())}
+            schema = json.dumps({"@graph": [item | changes]})
+            paragraphs = "".join(f"<p>{p}</p>" for p in (visible or body))
+            raw = (f'<link rel="canonical" href="{url}"/><script type="application/ld+json">{schema}</script>'
+                   f'<h1>Knicks host Celtics</h1><span>{credit}</span><time dateTime="2024-12-17T09:00Z"></time>'
+                   '<div id="article-content"><div class="the-score-article-ad-unit"></div>'
+                   f'{paragraphs}</div><time dateTime="2026-10-11T19:00Z"></time><p>Final score</p>')
+            return previews.score_wire_story(raw.encode(), meta, self.fixtures, before)
+
+        fixture, row = parse()
+        self.assertEqual(fixture, self.game)
+        self.assertEqual(row["text"], "\n".join(lines))
+        self.assertEqual(row["available_utc"], stamp("2024-12-17T11:00Z"))
+        for changes in (dict(visible=lines[:-1]), dict(credit="The Associated Press"), dict(url=url + "-copy"),
+                        dict(dateModified="2024-12-17T23:01Z"), dict(datePublished="2024-12-17T08:59Z"),
+                        dict(isAccessibleForFree=False), dict(wordCount=88), dict(body=lines[:-1]),
+                        dict(body=[self.lead, "Boston (1-0) defeated New York.", lines[-1]])):
+            self.assertIsNone(parse(**changes))
+        capsule = ["Boston Celtics (0-0) vs. New York Knicks (0-0)", "New York; Tuesday, 7 p.m. EST",
+                   "FANDUEL SPORTSBOOK NBA LINE : Celtics -2", "BOTTOM LINE: " + self.lead,
+                   "The Associated Press created this story using technology provided by Data Skrive."]
+        _, ap = parse(capsule, credit="The Associated Press")
+        self.assertEqual(ap["publisher"], "Associated Press")
+        self.assertNotIn("SPORTSBOOK", ap["text"])
+        self.assertIsNone(parse([capsule[0], "New York; Tuesday, 8 p.m. EST", *capsule[2:]],
+                                credit="The Associated Press"))
 
     def test_gazette_checks_identity_and_both_publisher_clocks(self):
         url = previews.GAZETTE + "187"
