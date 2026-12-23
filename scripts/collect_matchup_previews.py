@@ -45,6 +45,7 @@ SFGATE = "https://www.sfgate.com/warriors/article/"
 NBC = "https://www.nbcsports.com/nba/news/"
 DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
 THE_SCORE = "https://www.thescore.com/nba/news/"
+ESPN_PREVIEW = re.compile(r"https?://(?:scores\.)?espn\.go\.com(?::80)?/nba/preview\?gameId=(\d{9})")
 CBS_PREVIEW = re.compile(
     r"https?://www\.cbssports\.com(?::80)?/nba/gametracker/preview/"
     r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview|/)?")
@@ -99,7 +100,7 @@ MARKETS = {
     "atlallday": "ATL", "houseofhouston": "HOU", "tipofthetower": "TOR", "oldnorthbanter": "CHA",
     "empirewritesback": "NYK", "lasportshub": "LAL", "sportdfw": "DAL", "detroitjockcity": "DET",
     "goldengatesports": "GSW", "milehighmaniac": "DEN",
-    "heartland-sports": "OKC", "nowthatsthunderbasketball": "OKC", "fansided": "NBA",
+    "heartland-sports": "OKC", "nowthatsthunderbasketball": "OKC", "fansided": "NBA", "hoopshabit": "NBA",
 }
 LOCAL = re.compile(r"https://(" + "|".join(re.escape("www.dailythunder" if site == "dailythunder" else site)
                                            for site in MARKETS) + r")\.com/(?:(20\d{2}/\d{2}/\d{2})/|posts/)?[\w-]+/?")
@@ -691,6 +692,57 @@ def bulls_column(page, url):
     return html.unescape(title[0]).strip(), body, *times
 
 
+def slate_section(lines, meta, fixtures, published, modified, title, before):
+    """Keep one uninterrupted matchup section of a signed, multi-game preview."""
+    review = meta["review"]
+    day = published.astimezone(ET).date()
+    link = f"https://hoopshabit.com/articles-sitemap.xml?quarter_year=q{(day.month + 2) // 3}y{day.year}"
+    if (not meta.get("sitemap") or sitemap_revision(meta, re.escape(link)) != modified
+            or not published <= modified <= stamp(meta["retrieved_at_utc"]) or "Preview" not in title):
+        return
+    items = {int(n): " ".join(strip_html(p).split()) for _, n, p in lines}
+    if len(items) != len(lines) or list(items) != sorted(items) or 0 not in items or review.get("omit"):
+        return
+    for cutoff, game in fixtures.get(published.date(), ()):
+        if (game["game_id"] != review["game_id"] or "home_score" not in game
+                or modified > cutoff or cutoff - published > timedelta(hours=48)):
+            continue
+        tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+        (away, visitors), (home, hosts) = (game[side + "_team"].rsplit(" ", 1) for side in ("away", "home"))
+        if tip.date() == day and items[0].startswith("Tonight") and team_mentions(game, items[0]) == 2:
+            record = before.get((game["game_id"], "away"))
+            if (not record or not items.get(1, "").startswith(f"{away} vs. {home}: ")
+                    or not re.search(rf"\b{record[0]}-{record[1]} overall\b", items[1])):
+                return
+            # Keep the matchup and the five starting positions. Drop the forecast.
+            section = [items[1].removesuffix(
+                " Below is a breakdown of all the match-ups tonight, as well as my prediction.")]
+            for i, position in enumerate(("PG", "SG", "SF", "PF", "C"), 2):
+                if not items.get(i, "").startswith(position + ":"):
+                    return
+                section.append(items[i])
+            if not items.get(7, "").startswith("The Benches:"):
+                return
+        elif (tip.date() == day + timedelta(days=1) and (tip.month, tip.day) == (12, 25)
+              and "Christmas" in title and "Christmas" in items[0]):
+            clock = tip.strftime("%I:%M %p").lstrip("0")
+            heading = f"{away} at {home} – {clock}; ESPN"
+            starts = [int(n) for tag, n, _ in lines if tag == "h2" and items[int(n)] == heading]
+            if len(starts) != 1:
+                return
+            section = [items.get(i, "") for i in range(starts[0], starts[0] + 6)]
+            if (section[2] != f"Why the {visitors} will win:" or section[4] != f"Why the {hosts} will win:"
+                    or any(tag != "p" for tag, n, _ in lines if starts[0] < int(n) < starts[0] + 6)):
+                return
+        else:
+            return
+        if not all(section) or review.get("paragraphs") != len(section):
+            return
+        text = reviewed_paragraphs(section, review, title)
+        if text and team_mentions(game, text) == 2 and len(SCOUTING.findall(text)) >= 4:
+            return preview_entry(game, "Hoops Habit", meta["url"], title, text, published, modified)
+
+
 def local_story(raw, meta, fixtures, before=None):
     """Select dated editorial text. Keep site navigation and dynamically inserted headlines out."""
     url = meta["url"]
@@ -796,6 +848,10 @@ def local_story(raw, meta, fixtures, before=None):
             lines = [("p", "", p) for p in re.findall(r"<p>(.*?)</p>", body, re.S)]
     else:
         lines = re.findall(r'<(p|h2) id="inline-text-(\d+)"[^>]*>(.*?)</\1>', body, re.S)
+        if site == "hoopshabit":
+            if pinned and before:
+                return slate_section(lines, meta, fixtures, published, modified, title, before)
+            return
         if reviewed_excerpt:
             # Stop at the last reviewed paragraph about this game, before
             # predictions, future schedules or unrelated player history.
@@ -2621,7 +2677,7 @@ def archived_fox_story(raw, meta, fixtures, before=None):
         return game, dict(row, evidence=evidence)
 
 
-def cbs_paragraphs(story):
+def wire_paragraphs(story):
     """Exclude everything except complete story paragraphs and their inline links."""
     if not story.startswith("<p>") or not story.endswith("</p>"):
         return ""
@@ -2629,6 +2685,53 @@ def cbs_paragraphs(story):
     if any(re.search(r"<(?!/?a(?:\s|>))", p) for p in parts):
         return ""
     return "\n".join(" ".join(strip_html(p).split()) for p in parts)
+
+
+def espn_wire_preview(raw, meta, fixtures):
+    """Isolate the pre-tip STATS or AP article in a legacy ESPN preview page."""
+    url = meta["url"]
+    key = ESPN_PREVIEW.fullmatch(url)
+    if not key or not (meta.get("replay_url") or meta.get("warc_url")):
+        return
+    captured, evidence = preview_receipt(raw, meta)
+    games = [g for cutoff, g in fixtures.get(captured.date(), ())
+             if g["game_id"] == "espn:" + key[1] and captured <= cutoff <= captured + timedelta(hours=48)]
+    if len(games) != 1 or captured > stamp(meta["retrieved_at_utc"]):
+        return
+    game, = games
+    body = gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw
+    page = body.decode("cp1252", errors="replace")
+    day = date.fromisoformat(game["game_date_et"])
+    title = f'{game["away_team"]} vs. {game["home_team"]} - Preview - {day:%B %d, %Y} - ESPN'
+    canonical = re.findall(r'<link rel="canonical" href="([^"]+)"', page)
+    heading = "-".join(stats_names(game)) + "&nbsp;Preview"
+    if (len(canonical) != 1 or not (link := ESPN_PREVIEW.fullmatch(canonical[0])) or link[1] != key[1]
+            or re.findall(r"<title>([^<]+)</title>", page.replace("Los Angeles Clippers", "LA Clippers")) != [title]
+            or re.findall(r"<h2>([^<]+)</h2>", page) != [heading]):
+        return
+    # The sole double-wrapped paragraph block ends before the recommendations.
+    # Never take page summaries, score panels, video, or adjoining headlines.
+    if page.count("<p><p>") != 1 or page.count("</p></p>") != 1:
+        return
+    head, _, rest = page.partition("<p><p>")
+    story, _, tail = rest.partition("</p></p>")
+    if not tail.lstrip().startswith('</div><div class="bg-opaque mod-outbrain '):
+        return
+    # Name links often end immediately before a possessive or punctuation.
+    story = re.sub(r'</?a\b[^>]*>', '', story)
+    text = wire_paragraphs("<p>" + story + "</p>")
+    if head.endswith('<cite class="source">STATS LLC</cite></div></div>'):
+        publisher = "STATS"
+    elif re.match(r"^[A-Z .,'-]+ \(AP\) -- ", text):
+        publisher = "Associated Press"
+        text = text.partition("\n---\nFollow ")[0]
+    else:
+        return
+    if ("\ufffd" in text or team_mentions(game, text[:1500]) != 2 or PICKS.search(wire_screen_text(text))
+            or PROMO.search(text) or not FORWARD.search(text)):
+        return
+    return game, dict(publisher=publisher, evidence=evidence, available_utc=captured, published_utc=None,
+                      url=url, article_id=url, title=title, text=text)
 
 
 def cbs_wire_preview(page, url, game, captured, evidence):
@@ -2666,7 +2769,7 @@ def cbs_wire_preview(page, url, game, captured, evidence):
     # Ignore only empty ad slots. Require intact paragraphs through the wire footer.
     body = re.sub(r'<div [^>]*class="(?:ad-pos-div|ad-pos-inline|ad-gambling-partner )"[^>]*>\s*</div>', "", sections[0])
     body = re.sub(r'<div class="GamblingPartnerAd"[^>]*>\s*</div>', "", body)
-    text = cbs_paragraphs(body.strip())
+    text = wire_paragraphs(body.strip())
     # Omit hypothetical postgame records regardless of which team actually won.
     projected = r"\bA (?:win|loss) against [^.\n]+ would place [^.\n]+ at \d{1,2}-\d{1,2}\.$"
     text = "\n".join(p for p in text.splitlines() if not re.search(projected, p))
@@ -2709,19 +2812,23 @@ def cbs_preview(raw, meta, fixtures):
                          rf'<i>Copyright {local.year} by STATS LLC\.', page, re.S)
     if len(stories) != 1 or stories[0][0] != key[1]:
         return
-    text = cbs_paragraphs(stories[0][1].strip())
+    text = wire_paragraphs(stories[0][1].strip())
     if team_mentions(game, text[:1500]) != 2:
         return
     return game, dict(publisher="STATS", evidence=evidence, available_utc=captured, published_utc=None,
                       url=url, article_id=url, title=title, text=text)
 
 
-def stats_story(block, key):
+def stats_story(block, game):
     """Isolate a separately dated story when the archive also supplies a game status panel."""
     head, marker, story = block.partition('<p class="shsHeadline">')
     panel = head.strip()
     final = panel.startswith("<!--FINAL-->")
-    link = f"{key[1]}{key[2]}&home={key[3]}&vis={key[4]}" + ("&final=true" if final else "")
+    # Some preview URLs have only a game code. The panel's box score link
+    # must independently identify the scheduled visitors and hosts.
+    day = game["game_date_et"].replace("-", "")
+    home, away = STATS_TEAMS[game["home_abbr"]], STATS_TEAMS[game["away_abbr"]]
+    link = f"{day}{home:02d}&home={home}&vis={away}" + ("&final=true" if final else "")
     if (not marker or not panel.removeprefix("<!--FINAL-->").startswith('<div id="shsMastheadScoreboard">')
             or not panel.endswith("</ul></div></div>") or panel.count('class="shsLiveNav"') != 1
             or re.findall(r'<a href="/nba/boxscore\.asp\?gamecode=([^"]+)">', html.unescape(panel)) != [link]
@@ -2797,18 +2904,13 @@ def stats_preview(raw, meta, fixtures, before=None):
         # (UTC-12 is the last offset). This is an upper bound, never an issue time.
         available = datetime.strptime(key[1], "%Y%m%d").replace(hour=12, tzinfo=UTC)
         prior = available.date() - timedelta(days=1)
-        if (not key[3] or available > captured or prior.isoformat() != review["update_day"]
+        if (available > captured or prior.isoformat() != review["update_day"]
+                or not (key[3] or review.get("story_only"))
                 or updated != f"{prior:%B} {prior.day}, {prior.year}"):
             return
         evidence = "publisher_date_bound"
     elif url.endswith("&final=true"):
         return
-    if review.get("story_only"):
-        if evidence != "publisher_date_bound" or review["story_only"] is not True:
-            return
-        block = stats_story(block, key)
-        if not block:
-            return
     games = [g for cutoff, g in fixtures.get(available.date(), ())
              if available <= cutoff <= available + timedelta(hours=48)
              and g["game_date_et"].replace("-", "") == key[1]
@@ -2818,8 +2920,14 @@ def stats_preview(raw, meta, fixtures, before=None):
     game = games[0]
     if key[3] and (int(key[3]) != int(key[2]) or int(key[4]) != STATS_TEAMS[game["away_abbr"]]):
         return
-    # Editions without a scouting list omit its heading. Verify the ordered
-    # nicknames printed in the story metadata and both team IDs in the URL.
+    if review.get("story_only"):
+        if evidence != "publisher_date_bound" or review["story_only"] is not True:
+            return
+        block = stats_story(block, game)
+        if not block:
+            return
+    # Editions without a scouting list omit its heading. Verify ordered
+    # nicknames and the team IDs from the URL or the checked panel.
     labels = re.findall(r"<!--TITLE TEAMS: ([^<>]+)-->", page)
     if labels:
         if labels != [" v ".join(stats_names(game))]:
@@ -2828,7 +2936,7 @@ def stats_preview(raw, meta, fixtures, before=None):
         if (len(matchup) != 1 or matchup[0].replace("Los Angeles Clippers", "LA Clippers")
                 != f'{game["away_team"]} at {game["home_team"]}'):
             return
-    elif not key[3]:
+    elif not (key[3] or review.get("story_only")):
         return
     day = date.fromisoformat(game["game_date_et"])
     if updated not in {f"{d:%B} {d.day}, {d.year}" for d in (day, day - timedelta(days=1))}:
@@ -2998,6 +3106,8 @@ def preview_rows(games, config, syndicated=()):
             matches = [gazette_story(raw, meta, fixtures, before)]
         elif meta["url"].startswith(NIGERIAN_VOICE):
             matches = [nbf_story(raw, meta, fixtures)]
+        elif ESPN_PREVIEW.fullmatch(meta["url"]):
+            matches = [espn_wire_preview(raw, meta, fixtures)]
         elif CBS_PREVIEW.fullmatch(meta["url"]):
             matches = [cbs_preview(raw, meta, fixtures)]
         elif STATS_GAME.fullmatch(meta["url"]):

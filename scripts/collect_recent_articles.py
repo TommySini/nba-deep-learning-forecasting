@@ -283,6 +283,8 @@ def scouting_section(team, blocks):
         parts = []
         for line in lines:
             if re.match(r"About the [\w .’\-]{2,29}(?: \(\d{1,2}[-–]\d{1,2}\))?:", line, re.I):
+                # Drop a provisional standings sentence that the editor marked for a later score check.
+                line = re.sub(r"(?<=\.)[^.!?]*\bCHECK TONIGHT[’']S [A-Z -]+ RESULTS\b[^.!?]*\.", "", line)
                 snippets = re.split(r"\s+(?:\.\s*\.\s*\.|…)\s+", line)
                 parts.append(" . . . ".join(s for s in snippets if not re.search(
                     r"\b(?:bovada|odds(?:makers?)?|las vegas|vegasinsider\.com|sportsbook|over/under|favored by|"

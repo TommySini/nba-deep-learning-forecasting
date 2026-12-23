@@ -341,6 +341,8 @@ class NotesV2Tests(unittest.TestCase):
         blocks = [dict(type="paragraph", text=s) for s in
                   [mavs + " . . . The Mavericks are favored by two points.", cavs, "Twitter"]]
         self.assertEqual(articles.scouting_section("DAL", blocks), mavs + "\n" + cavs)
+        blocks[1]["text"] += " Standings pending CHECK TONIGHT’S BOS-NYK RESULTS here. Another observation."
+        self.assertEqual(articles.scouting_section("DAL", blocks), mavs + "\n" + cavs + " Another observation.")
         self.assertFalse(articles.scouting_section("DAL", blocks[1:]))
         self.assertFalse(articles.scouting_section("DAL", [blocks[1]] * 2))
 
@@ -2694,6 +2696,27 @@ class MatchupPreviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "review disagrees"):
                 previews.local_story(raw, dict(meta, review=bad), self.fixtures)
 
+    def test_doubleheader_keeps_only_the_verified_game_and_five_positions(self):
+        raw, meta = self.local_page(slug="hoopshabit", headline="NBA Doubleheader Preview")
+        lead = "Tonight the Boston Celtics face the New York Knicks before the late game."
+        section = ["Boston vs. New York: Boston is 17-9 overall and will need more scoring in the paint."]
+        section.extend(f"{p}: The Celtics have an advantage in rebounding and assists tonight."
+                       for p in ("PG", "SG", "SF", "PF", "C"))
+        lines = [lead, *section, "The Benches: Prediction for tonight.", "Coverage of the second matchup."]
+        body = "".join(f'<p id="inline-text-{i}">{s}</p>' for i, s in enumerate(lines))
+        raw = raw.partition(b'<h2 id=')[0] + body.encode() + b"</div></article>"
+        text = "\n".join(section)
+        review = dict(game_id="first", paragraphs=6, text_sha256=previews.digest(text.encode()))
+        before = {("first", "away"): (17, 9)}
+        with tempfile.TemporaryDirectory() as folder, patch.object(previews, "RAW", Path(folder)):
+            link = "https://hoopshabit.com/articles-sitemap.xml?quarter_year=q4y2024"
+            receipt = self.sitemap_receipt(meta["url"], link, "2024-12-17T18:10:00Z")
+            saved = dict(meta, review=review, sitemap=receipt)
+            self.assertEqual(previews.local_story(raw, saved, self.fixtures, before)[1]["text"], text)
+            self.assertIsNone(previews.local_story(raw, dict(meta, review=review), self.fixtures, before))
+            self.assertIsNone(previews.local_story(raw, saved, self.fixtures, {("first", "away"): (18, 9)}))
+            self.assertIsNone(previews.local_story(raw.replace(b"Benches:", b"Final:"), saved, self.fixtures, before))
+
     def test_reviewed_excerpt_requires_the_quarterly_revision_and_exact_last_paragraph(self):
         raw, meta = self.local_page(headline="Knicks vs. Celtics: The battle in the paint")
         url = meta["url"].replace("2024/12/17/", "")
@@ -3389,6 +3412,37 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertFalse(matches(self.lead + " The Knicks (1-0) are home."))
         self.assertTrue(matches(self.lead + " Boston opens its season against the Knicks (1-0)."))
 
+    def test_espn_wire_preview_isolates_the_signed_story_and_requires_a_pregame_capture(self):
+        url = "http://espn.go.com/nba/preview?gameId=400123456"
+        fixture = dict(self.game, game_id="espn:400123456")
+        games = {self.cutoff.date(): [(self.cutoff, fixture)]}
+        page = ('<title>Boston Celtics vs. New York Knicks - Preview - December 17, 2024 - ESPN</title>'
+                f'<link rel="canonical" href="{url}"/><p>Adjacent live scores</p>'
+                '<h2>Celtics-Knicks&nbsp;Preview</h2><cite class="source">STATS LLC</cite></div></div>'
+                f'<p><p>{self.lead}</p><p>Boston will rely on <a href="/players">its guards</a>.</p></p>'
+                '</div><div class="bg-opaque mod-outbrain mod-no-border"><p>Unrelated headlines</p></div>')
+
+        def parse(body=page, minute="00"):
+            raw = body.encode("cp1252")
+            meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
+                        replay_url=f"https://web.archive.org/web/2024121723{minute}00id_/" + url,
+                        memento_datetime=f"Tue, 17 Dec 2024 23:{minute}:00 GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.espn_wire_preview(raw, meta, games)
+
+        match, row = parse()
+        self.assertEqual(match, fixture)
+        self.assertEqual(row["text"], self.lead + "\nBoston will rely on its guards.")
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertIsNone(parse(minute="01"))
+        for old, new in (("400123456", "400123457"), ("December 17", "December 18"),
+                         ("Celtics-Knicks", "Knicks-Celtics"), ("STATS LLC", "Staff"),
+                         ("guards", "<script>score</script>"), ("</p></p>", "</p>")):
+            self.assertIsNone(parse(page.replace(old, new)), old)
+        ap = page.replace("STATS LLC", "").replace("<p><p>", "<p><p>NEW YORK (AP) -- ")
+        ap = ap.replace("</p></p>", "</p><p>---</p><p>Follow the reporter on Twitter</p></p>")
+        self.assertEqual(parse(ap)[1]["text"], "NEW YORK (AP) -- " + row["text"])
+
     def test_game_tracker_requires_a_timed_archive_and_complete_identified_wire_story(self):
         url = "http://www.cbssports.com/nba/gametracker/preview/NBA_20241217_BOS@NY"
         page = ('<title>NBA Preview - Boston Celtics at New York Knicks - Dec 17, 2024 - CBSSports.com </title>'
@@ -3549,6 +3603,12 @@ class MatchupPreviewTests(unittest.TestCase):
         self.assertEqual(parse(full, source=link, late=True, review=locked)[1], bounded)
         changed = full.replace("Knicks 118, Celtics 110", "Knicks 90, Celtics 91")
         self.assertEqual(parse(changed, source=link, late=True, review=locked)[1], bounded)
+        short = link.partition("&home=")[0]
+        short_row = dict(bounded, url=short, article_id=short)
+        self.assertEqual(parse(changed, source=short, late=True, review=locked)[1], short_row)
+        self.assertIsNone(parse(story, source=short, late=True, review=proof))
+        for term in ("home=18", "vis=2", "gamecode=2024121718", "Celtics v Knicks"):
+            self.assertIsNone(parse(full.replace(term, "Other"), source=short, late=True, review=locked), term)
         self.assertEqual(parse(full.encode() + b"\xa9", source=link, late=True, review=locked)[1], bounded)
         self.assertIsNone(parse(page.encode().replace(b"Boston", b"Bost\xa9n")))
         self.assertIsNone(parse(full, source=link, late=True, review=proof))
