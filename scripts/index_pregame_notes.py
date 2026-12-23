@@ -226,7 +226,9 @@ def article_passage(text):
         r'var (?:opponent|dateCode|page(?:Selector|Title)(?:Tag|Class))\s*=\s*"[^"]+"|'
         r"Follow along with @cavs|— [^\n]{1,43} \(@\w+\)\s+[A-Za-z]+ \d+, \d{4}|"
         r"View this post on Instagram|A post shared by |For more information, please contact |"
-        r"CLICK HERE (?:TO (?:PURCHASE TICKETS|WATCH$|VIEW GAME NOTES FOR THIS CONTEST\.)|FOR MORE (?:INFORMATION|GAMEDAY))|"
+        r"CLICK HERE (?:TO (?:PURCHASE TICKETS|WATCH$|VIEW GAME NOTES FOR THIS CONTEST\.)|FOR MORE (?:INFORMATION|GAMEDAY)|FOR NEXT PAGE\s*>*$)|"
+        r"(?:The first [\d,]+ fans|All fans) (?:in attendance|through the doors|through to doors)[^.!?]{0,110}will receive |"
+        r"(?:Promotional |Game Day )?Giveaway(?:\s*:|\s{2,})|FAN ACTIVATIONS:|(?:\S+ ){1,4}Giveaway!?$|"
         r"BUY TICKETS$|TICKETS:(?:\s|&nbsp;)*Mavs\.com|"
         r"(?:For )?Ball Arena entry requirements|&lt;(?:img src|a href)=|\[swf file=|https?://|"
         r"To break down [^\n]+Roundtable discussion:|The next time Thunder fans[^\n]+nbathundershop\.com)", re.I)

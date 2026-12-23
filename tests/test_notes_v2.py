@@ -886,6 +886,10 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual((row["match_basis"], row["lines"]), ("reviewed_selection", [2, 3]))
         self.assertEqual(row["text"], lead + "\n" + analysis.strip())
         self.assertIsNone(record(tail="After losing to the Celtics, 110-100, on Friday, they fly home."))
+        self.assertIsNone(record(tail="More Coverage: Game Action Gallery | Postgame Cleanup: The win"))
+        self.assertIsNone(record(tail="“Defense helped,” he said after the win against the Celtics."))
+        self.assertEqual(record(tail="“Defense helped,” he said after the win against the Knicks.")["text"],
+                         row["text"])
         for span in ((0, 3), (2, 2), (3, 3), (2, 4), (2, 5)):
             self.assertIsNone(record(span))
         self.assertIsNone(record(opening=lead.replace("Friday", "Saturday")))
@@ -958,6 +962,36 @@ class NotesV2Tests(unittest.TestCase):
         self.assertTrue(articles.reviewed_tip(fixture, "OKC", preview, False))
         self.assertFalse(articles.reviewed_tip(fixture, "OKC", preview.replace("Nov. 1", "Nov. 2"), False))
         self.assertFalse(articles.reviewed_tip(fixture, "OKC", preview.replace("7 p.m.", "7:30 p.m."), False))
+
+    def test_jazz_table_below_a_player_feature_matches_the_fixture_and_clock(self):
+        fixture = dict(game("g", "2024-11-02T00:00Z", "BOS", "PHI", date="2024-11-01"),
+                       away_abbr="UTA", away_team="Utah Jazz")
+        url = "https://www.nba.com/jazz/news/starting-five"
+        before = {("g", "away"): (3, 2), ("g", "home"): (2, 4)}
+        text = "Utah will use its starters to put pressure on the ball and force turnovers. " * 26
+
+        def record(opponent="Boston", record="2-4", side="home", clock="6 p.m.", heading="KEY MATCHUP",
+                   edited="2024-11-01T14:00Z", tag="20241101/UTABOS"):
+            blocks = [dict(type="paragraph", text=s) for s in [
+                text, "STATSUtah (3-2, 2-1 away / No. 5)", f"{opponent} ({record}, 1-2 {side} / No. 10)",
+                heading + " *The Celtics defend the perimeter.", "BROADCAST INFORMATION Time: " + clock + " MT"]]
+            blocks[0]["html"] = "<p>Different words</p>"
+            blocks[1]["html"] = "<strong>STATS<br>Utah (3-2, 2-1 away / No. 5)</strong>"
+            item = dict(title="A new look for the starting five", permalink=url, status="publish", type="article",
+                        taxonomy={"games": {"1": tag}}, contentExpanded=blocks,
+                        date="2024-11-01T16:00Z", modified=edited)
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("UTA", url, b"html", [fixture], before, 60)
+
+        row = record()
+        self.assertEqual(row["match_basis"], "matchup_table")
+        self.assertIn("STATS Utah", row["text"])
+        self.assertTrue(row["text"].startswith(text.rstrip()))
+        self.assertNotIn("BROADCAST", row["text"])
+        for mismatch in (dict(opponent="Cleveland"), dict(side="away"), dict(record="3-4"), dict(clock="7 p.m."),
+                         dict(heading="HIGHLIGHTS"), dict(edited="2024-11-01T23:01Z"), dict(tag="20241101/UTACLE")):
+            with self.subTest(mismatch=mismatch):
+                self.assertIsNone(record(**mismatch))
 
     def test_reviewed_magic_key_notes_require_a_dated_shootaround_and_both_boundaries(self):
         fixture = dict(game("g", "2016-01-08T23:00Z", "BOS", "PHI"),
@@ -1095,8 +1129,11 @@ class NotesV2Tests(unittest.TestCase):
     def test_index_omits_promotions_and_empty_embeds_without_losing_scouting(self):
         text = ("Your browser does not support iframes.\nThe starters practiced.\n"
                 "CLICK HERE TO WATCH\nA post shared by the team\nThe center is available. https://t.co/abc\n"
+                "Player Pin Giveaway!\nThe first 2,001 fans in attendance will receive a pin.\n"
+                "CLICK HERE FOR NEXT PAGE>>\nThe offense has a low giveaway percentage.\n"
                 "The contents of this page have not been reviewed by the team.\nTwitter: @Reporter")
-        self.assertEqual(pregame.article_passage(text), "The starters practiced.\nThe center is available.")
+        self.assertEqual(pregame.article_passage(text), "The starters practiced.\nThe center is available.\n"
+                         "The offense has a low giveaway percentage.")
         with self.assertRaises(ValueError):
             pregame.article_passage("View this post on Instagram\nBUY TICKETS")
 
@@ -1797,6 +1834,44 @@ class NotesV2Tests(unittest.TestCase):
         fixture["game_date_et"] = "2020-01-21"
         self.assertFalse(articles.bulls_year_misprint(fixture, title, path, lead, before))
 
+    def test_sixers_archived_gameday_report_checks_clock_and_record_for_numbering_error(self):
+        fixture = game("g", "2024-11-01T23:00Z", "PHI", "BOS")
+        url = "https://www.nba.com/sixers/news/76ers-vs-boston-celtics-nov-01-2024"
+        data = b"__NEXT_DATA__"
+        before = {("g", "home"): (3, 1), ("g", "away"): (2, 2)}
+        receipt = dict(cdx_digest=base64.b32encode(hashlib.sha1(data).digest()).decode(),
+                       replay_url=f"https://web.archive.org/web/20241101220000id_/{url}",
+                       memento_datetime="Fri, 01 Nov 2024 22:00:00 GMT")
+
+        def record(title="Sixers host Celtics | Gameday Report 5/83", opponent="2-2", clock="7 p.m.",
+                   day="Friday", archive=receipt, link=url):
+            sentences = [f"The 76ers (3-1) host the Boston Celtics ({opponent}) on {day}.",
+                         "Boston will rely on its starters to defend the perimeter and control rebounds. " * 12,
+                         f"The matchup tips at {clock} ET.", "@Sixers Social:", "Follow Along: Watch tonight"]
+            item = dict(title=title, permalink=link, status="publish", type="article", date="2024-11-01T15:00Z",
+                        modified="2024-11-01T16:00Z", contentExpanded=[dict(type="paragraph", text=s) for s in sentences])
+            with patch.object(articles, "article_state", return_value=item):
+                return articles.article_record("PHI", link, data, [fixture], before, 60, archive=archive)
+
+        row = record()
+        self.assertEqual(row["match_basis"], "gameday_report")
+        self.assertEqual(row["captured_utc"], row["cutoff_utc"])
+        self.assertNotIn("@Sixers", row["text"])
+        self.assertIsNone(record(archive=None))
+        self.assertIsNone(record(clock="8 p.m."))
+        self.assertIsNone(record(opponent="3-2"))
+        self.assertIsNone(record(day="Saturday"))
+        self.assertIsNone(record(title="Sixers host Celtics | Gameday Report 6/83"))
+        self.assertIsNone(record(title="Game recap vs Celtics | Gameday Report 5/83"))
+        link = url.replace("nov-01", "nov-02")
+        self.assertIsNone(record(link=link, archive=dict(receipt, replay_url=receipt["replay_url"].replace(url, link))))
+
+    def test_sixers_opponent_outlook_can_share_a_line_with_the_first_paragraph(self):
+        lines = ["Intro", "Opponent Outlook:The Bulls defend the perimeter.", "Their bench helps.",
+                 "@Sixers Social:", "Follow Along: Watch tonight"]
+        section = articles.scouting_section("PHI", [dict(type="paragraph", text=s) for s in lines])
+        self.assertEqual(section, "Opponent Outlook:\nThe Bulls defend the perimeter.\nTheir bench helps.")
+
     def test_archived_story_verifies_bytes_time_and_only_extracts_the_body(self):
         games = [game("g", "2024-11-01T23:00Z", "BOS", "CLE")]
         url = "http://www.nba.com/celtics/preview-241101"
@@ -1950,6 +2025,38 @@ class NotesV2Tests(unittest.TestCase):
         self.assertEqual([r["game_id"] for r in select(first + later + later)], ["one"])
         self.assertEqual(select(first + later, modified="2012-11-05T00:00Z"), [])
         self.assertEqual(select(first + later, permalink=url + "-other"), [])
+
+    def test_hawks_weekly_features_check_the_arena_and_stop_at_the_next_heading(self):
+        games = [dict(game("one", "2014-11-11T00:30Z", "NYK", "BOS", 2014, date="2014-11-10"),
+                      away_abbr="ATL", away_team="Atlanta Hawks"),
+                 dict(game("two", "2014-11-13T00:30Z", "NYK", "CLE", 2014, date="2014-11-12"),
+                      home_abbr="ATL", home_team="Atlanta Hawks")]
+        url = "https://www.nba.com/hawks/features/hawks-see-lebron-first-time-week"
+        item = dict(title="Hawks See Wade, LeBron For First Time This Week", status="publish",
+                    type="article", permalink=url, date="2014-11-10T16:00Z", modified="2014-11-10T16:00Z")
+        paragraphs = ["OPPONENTS", "Monday: New York Knicks",
+                      "Details: 7:30 p.m. (ET) | Madison Square Garden | Radio",
+                      "The Knicks will try to win rebounds and limit turnovers. " * 12,
+                      "Wednesday: Cleveland Cavaliers", "Details: 7:30 p.m. (ET) | Philips Arena | Get Tickets",
+                      "Cleveland relies on outside shooting to get more points from its bench. " * 10,
+                      "MATCHUP TO WATCH", "Next week's games"]
+
+        def select(lines):
+            entry = dict(item, contentExpanded=[dict(type="paragraph", text=s) for s in lines])
+            with patch.object(articles, "article_state", return_value=entry):
+                return list(articles.article_records("ATL", url, b"html", articles.game_index(games),
+                                                     notes.records_before(games), 60, retrieved="2026-01-01T00:00Z"))
+
+        one, two = select(paragraphs)
+        self.assertEqual([one["lines"], two["lines"]], [[2, 4], [5, 7]])
+        self.assertNotIn("Radio", one["text"])
+        self.assertNotIn("Get Tickets", two["text"])
+        self.assertNotIn("MATCHUP TO WATCH", two["text"])
+        for old, new in (("Monday", "Tuesday"), ("Madison Square Garden", "Philips Arena"),
+                         ("7:30", "8:30"), ("The Knicks", "The Celtics")):
+            rows = select([s.replace(old, new) for s in paragraphs[:4]] + paragraphs[4:])
+            self.assertEqual([r["game_id"] for r in rows], ["two"])
+        self.assertEqual(select(paragraphs[:-2]), [])
 
     def test_charlotte_columns_match_both_lists_in_fixture_order(self):
         games = [dict(game("one", "2013-01-03T23:00Z", "NYK", "BOS", 2012),

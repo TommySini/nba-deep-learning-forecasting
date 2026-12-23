@@ -23,12 +23,12 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 | Sources included | 2012–13 to 2025–26 (16,901 games) | 2026–27 through Dec 22 (438 games) |
 |---|---:|---:|
 | Full team PDFs | 3,118 / 328 | 219 / 143 |
-| Add team game notes and labeled notes sections | 5,919 / 941 | 281 / 153 |
-| Add team scouting reports and scouting sections | 7,542 / 1,362 | 281 / 153 |
-| Add reviewed reprints and excerpts | 7,625 / 1,448 | 281 / 153 |
-| Add team-site previews and pregame features | 11,717 / 3,587 | 310 / 169 |
+| Add team game notes and labeled notes sections | 5,926 / 945 | 281 / 153 |
+| Add team scouting reports and scouting sections | 7,557 / 1,372 | 281 / 153 |
+| Add reviewed reprints and excerpts | 7,640 / 1,458 | 281 / 153 |
+| Add team-site previews and pregame features | 11,762 / 3,654 | 310 / 169 |
 
-League and wire previews cover 14,298 historical games and 431 current games through Dec 22. Counting each game once across team, league and wire sources gives 16,283 historical games and all 438 current games. Independent previews cover 393 more historical games, bringing editorial coverage to 16,676. Separately labeled statistical comparisons add 5 games for a total of 16,681. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 14,326 historical games and 431 current games through Dec 22. Counting each game once across team, league and wire sources gives 16,287 historical games and all 438 current games. Independent previews cover 389 more historical games, bringing editorial coverage to 16,676. Separately labeled statistical comparisons add 5 games for a total of 16,681. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
 
 The cutoff audit excluded 614 previously selected FOX editions whose page metadata showed a later update. For 611 of them, the update fell on March 4 or 5, 2020. The counts above include independently verified earlier copies where available. Denver’s 2015–16 league and wire reprints count only as shared coverage.
 
