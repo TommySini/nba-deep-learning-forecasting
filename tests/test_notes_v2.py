@@ -256,6 +256,31 @@ class NotesV2Tests(unittest.TestCase):
                        text.replace("•", "Result:", 1), text.replace("•", "• Tickets ", 1)]:
             self.assertIsNone(articles.preview_notes(fixture, dict(row, text=broken)))
 
+    def test_nets_capsule_requires_an_unambiguous_entering_record(self):
+        fixture = dict(game("g", "2020-02-01T23:00Z", "PHI", "BOS"),
+                       home_abbr="BKN", home_team="Brooklyn Nets")
+        detail = "Boston has averaged seven more rebounds per game over the last three meetings. " * 5
+        notes = "ABOUT THE CELTICS\nThe Celtics are 32-15.\n" + detail.strip()
+        row = dict(publisher="BKN", kind="matchup_preview", title="Nets vs. Celtics", text="Game day\n" + notes)
+        before = {("g", "away"): (32, 15), ("g", "home"): (21, 26)}
+        self.assertEqual(articles.preview_notes(fixture, row, before), ("scouting_section", notes))
+        self.assertIsNone(articles.preview_notes(fixture, row))
+        for text in (notes.replace("32-15", "21-26"), notes.replace("CELTICS", "KNICKS"), notes + "\n" + notes,
+                     notes + "\nARENA BAG POLICY\nLeave bags at home.", notes + "\nThey are 6-4 at home."):
+            self.assertIsNone(articles.preview_notes(fixture, dict(row, text=text), before))
+
+    def test_thunder_opponent_scouting_requires_both_headings(self):
+        fixture = dict(game("g", "2020-02-01T23:00Z", "PHI", "BOS"),
+                       home_abbr="OKC", home_team="Oklahoma City Thunder")
+        detail = "Boston has averaged seven more rebounds per game over the last three meetings. " * 5
+        notes = "Opponent Breakdown\n" + detail.strip()
+        text = f"Thunder Status\n{notes}\nMatchup Focus\nOther content"
+        row = dict(publisher="OKC", kind="matchup_preview", title="Thunder host Celtics", text=text)
+        self.assertEqual(articles.preview_notes(fixture, row), ("scouting_section", notes))
+        for broken in (text.replace("Matchup Focus", "Video"), text.replace("Boston", "Atlanta"),
+                       text.replace("Matchup Focus", "Video\nMatchup Focus"), text + "\nOpponent Breakdown"):
+            self.assertIsNone(articles.preview_notes(fixture, dict(row, text=broken)))
+
     def test_raptors_game_day_requires_the_opposing_heading(self):
         fixture = dict(game("g", "2015-01-01T23:00Z", "PHI", "BOS"),
                        home_abbr="TOR", home_team="Toronto Raptors")
@@ -854,6 +879,60 @@ class NotesV2Tests(unittest.TestCase):
         self.assertIsNone(select(body.replace("12-11", "11-12")))
         self.assertIsNone(select(body.replace("Here’s what else", "What")))
         self.assertIsNone(select(headline=title + " and betting odds"))
+
+    def test_short_named_previews_require_a_confirmed_fixture(self):
+        fixture = dict(game("g", "2024-11-02T00:00Z", "BOS", "PHI", date="2024-11-01"),
+                       away_abbr="UTA", away_team="Utah Jazz")
+        detail = "Boston has made more shots and taken more rebounds per game over the last six road trips. " * 9
+        text = "The Utah Jazz will play the Celtics tonight.\nTipoff is set for 6 p.m. MT.\n" + detail
+
+        def select(body=text, today=True):
+            return articles.reviewed_selection(fixture, "UTA", "matchup_preview", "Jazz head to Boston",
+                                               body, body, [1, 3], {}, {}, today)
+
+        self.assertEqual(select()[0], "matchup_preview")
+        self.assertIsNone(select(text.replace("6 p.m.", "7 p.m.")))
+        self.assertIsNone(select(text.replace("tonight", "tomorrow")))
+        self.assertIsNone(select(today=False))
+        preview = "GAME PREVIEW\nDate: Nov. 1, 2024Tip-Off Time: 7 p.m. CT\nOpponent Breakdown\nBoston\nMatchup Focus\n"
+        self.assertTrue(articles.reviewed_tip(fixture, "OKC", preview, False))
+        self.assertFalse(articles.reviewed_tip(fixture, "OKC", preview.replace("Nov. 1", "Nov. 2"), False))
+        self.assertFalse(articles.reviewed_tip(fixture, "OKC", preview.replace("7 p.m.", "7:30 p.m."), False))
+
+    def test_reviewed_magic_key_notes_require_a_dated_shootaround_and_both_boundaries(self):
+        fixture = dict(game("g", "2016-01-08T23:00Z", "BOS", "PHI"),
+                       away_abbr="ORL", away_team="Orlando Magic")
+        detail = "Boston has averaged seven more rebounds per game over the last six meetings. " * 2
+        body = "\n".join(["By StaffJan. 8, 2016", "Injury Report", "Availability", "Key Notes",
+                          detail, detail, detail, "Quick Game Analysis", "Quote of the Shootaround"])
+
+        def select(text=body):
+            return articles.reviewed_selection(fixture, "ORL", "matchup_preview", "On the Fast Break: Magic vs. Celtics",
+                                               text, text, [4, 7], {}, {}, True)
+
+        kind, passage = select()
+        self.assertEqual(kind, "notes_section")
+        self.assertTrue(passage.startswith("Key Notes\n"))
+        self.assertNotIn("Injury Report", passage)
+        for part in ("Jan. 8", "Quick Game Analysis", "Key Notes", "Quote of the Shootaround"):
+            self.assertIsNone(select(body.replace(part, "Missing")))
+
+    def test_suns_preview_requires_the_named_matchup_and_all_three_sections(self):
+        fixture = dict(game("g", "2013-11-11T01:00Z", "PHI", "BOS", date="2013-11-10"),
+                       home_abbr="PHX", home_team="Phoenix Suns")
+        detail = "Boston has averaged seven more rebounds per game over the last six meetings. " * 6
+        body = "\n".join(["The Celtics have a deep bench.", "KEY MATCHUP", detail,
+                          "OPPONENT X-FACTOR", detail, "FINAL THOUGHT", "The center is available tonight. " + detail])
+
+        def select(text=body, headline="Suns seek a repeat against the Celtics", today=True):
+            return articles.reviewed_selection(fixture, "PHX", "matchup_preview", headline,
+                                               text, text, [1, 7], {}, {}, today)
+
+        self.assertEqual(select()[0], "matchup_preview")
+        self.assertIsNone(select(body.replace("OPPONENT X-FACTOR", "Other coverage")))
+        self.assertIsNone(select(body.replace("tonight", "tomorrow")))
+        self.assertIsNone(select(headline="Suns prepare for the Knicks"))
+        self.assertIsNone(select(today=False))
 
     def test_knicks_numbered_preview_requires_the_tag_and_exact_tip_or_same_day_byline(self):
         fixture = game("g", "2024-11-01T23:00Z", "NYK", "PHI")
@@ -3335,6 +3414,52 @@ class MatchupPreviewTests(unittest.TestCase):
             self.assertIsNone(parse(page.replace(term, "Wrong")))
         with self.assertRaises(ValueError):
             parse(cdx_digest="unrelated capture")
+
+    def test_archived_field_level_preview_requires_the_capture_and_excludes_the_scoreboard(self):
+        url = "https://www.cbssports.com/nba/gametracker/preview/NBA_20241217_BOS@NY/"
+        tip = int(self.cutoff.timestamp()) + 3600
+        page = (f'<link rel="canonical" href="{url}">'
+                '<title>Boston Celtics vs. New York Knicks Live Score and Stats - '
+                'December 17, 2024 Gametracker - CBSSports.com</title>'
+                f"""<div class="gametime" data-format-datetime='{{"value": "{tip}", "format": "h:mmA"}}'></div>"""
+                '<p>Scoreboard</p><div id="preview-container">'
+                '<h1 class="article-headline">Knicks prepare for Boston</h1>'
+                '<ul><li class="author-name"><span>FLM</span></li>'
+                f'<li class="date-published" data-timestamp="{tip - 7200}">Dec 17, 2024</li></ul>'
+                f'<div class="Article-bodyContent"><p>{self.lead}</p>'
+                '<div class="ad-pos-div"></div><p>Boston plans a change.</p>'
+                '<p>--Field Level Media</p><div class="shortcode marker"><p class="StatsincCopyright">'
+                'Copyright 2024 STATS LLC and Associated Press.</p></div></div></div>'
+                '<div id="recap-container"><p>Final score</p></div>')
+
+        def parse(body=page, minute="00"):
+            raw = body.encode()
+            meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
+                        replay_url=f"https://web.archive.org/web/2024121723{minute}00id_/" + url,
+                        memento_datetime=f"Tue, 17 Dec 2024 23:{minute}:00 GMT",
+                        cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            return previews.cbs_preview(raw, meta, self.fixtures)
+
+        match, row = parse()
+        self.assertEqual(match, self.game)
+        self.assertEqual(row["available_utc"], self.cutoff)
+        self.assertEqual(row["publisher"], "Field Level Media")
+        self.assertEqual(row["text"], self.lead + "\nBoston plans a change.")
+        self.assertEqual(parse(page.replace("Scoreboard", "110-100").replace("Final score", "120-98"))[1], row)
+        self.assertEqual(parse(page.replace("--Field Level", "-Field Level"))[1], row)
+        tsx = page.partition("<p>--Field")[0].replace("FLM", "STATS TSX") + "<p><i>Copyright 2024 by STATS.</i></p>"
+        self.assertEqual(parse(tsx)[1], dict(row, publisher="STATS TSX"))
+        self.assertIsNone(parse(tsx.replace("STATS TSX", "FLM")))
+        for case in ("win", "loss"):
+            projected = f"<p>A {case} against the Celtics would place the Knicks at 30-8.</p>"
+            self.assertEqual(parse(page.replace("<p>--Field", projected + "<p>--Field"))[1], row)
+        self.assertIn("30-8", parse(page.replace("a change.", "a change at 30-8."))[1]["text"])
+        self.assertIsNone(parse(minute="01"))
+        self.assertIsNone(parse(page.replace(str(tip - 7200), str(tip - 2400))))
+        self.assertIsNone(parse(page.replace('ad-pos-div">', 'ad-pos-div">Sponsored content')))
+        for term in (str(tip), "BOS@NY", "Dec 17", "FLM", "--Field Level Media",
+                     "Copyright 2024", "Boston Celtics vs.", "preview-container", "</p><div class=\"ad-pos-div"):
+            self.assertIsNone(parse(page.replace(term, "Wrong")), term)
 
     def test_archived_stats_preview_checks_fixture_revision_and_excludes_the_news_rail(self):
         url = "http://scores.ottawasun.com/nba/preview.asp?g=2024121718&home=18&vis=2"

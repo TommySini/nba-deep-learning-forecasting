@@ -47,7 +47,7 @@ DEVDISCOURSE = "https://www.devdiscourse.com/article/sports-games/"
 THE_SCORE = "https://www.thescore.com/nba/news/"
 CBS_PREVIEW = re.compile(
     r"https?://www\.cbssports\.com(?::80)?/nba/gametracker/preview/"
-    r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview)?")
+    r"(NBA_(20\d{6})_([A-Z]{2,3})@([A-Z]{2,3}))(?:/[a-z0-9-]+-preview|/)?")
 CBS_TEAMS = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "PHO": "PHX", "SA": "SAS"}
 STATS_GAME = re.compile(
     r"https?://(?:scores\.(?:calgarysun|edmontonsun|ottawasun|torontosun|winnipegsun|nbcsports)"
@@ -2621,8 +2621,63 @@ def archived_fox_story(raw, meta, fixtures, before=None):
         return game, dict(row, evidence=evidence)
 
 
+def cbs_paragraphs(story):
+    """Exclude everything except complete story paragraphs and their inline links."""
+    if not story.startswith("<p>") or not story.endswith("</p>"):
+        return ""
+    parts = re.split(r"</p>\s*<p>", story[3:-4])
+    if any(re.search(r"<(?!/?a(?:\s|>))", p) for p in parts):
+        return ""
+    return "\n".join(" ".join(strip_html(p).split()) for p in parts)
+
+
+def cbs_wire_preview(page, url, game, captured, evidence):
+    """Replay a signed pregame wire story from a GameTracker page that also hosts live scores."""
+    tip = stamp(game["scheduled_start_utc"]).astimezone(ET)
+    title = (f'{game["away_team"]} vs. {game["home_team"]} Live Score and Stats - '
+             f'{tip:%B} {tip.day}, {tip.year} Gametracker - CBSSports.com')
+    times = re.findall(r"""<div class="gametime" data-format-datetime='{"value": "(\d+)", "format": "h:mmA"}'>""", page)
+    if (times != [str(int(tip.timestamp()))] or re.findall(r'<link rel="canonical" href="([^"]+)">', page) != [url]
+            or re.findall(r"<title>([^<]+)</title>", page.replace("Los Angeles Clippers", "LA Clippers")) != [title]
+            or page.count('id="preview-container"') != 1):
+        return
+    container = page.partition('id="preview-container"')[2].partition('id="recap-container"')[0]
+    header, sep, story = container.partition("<p>")
+    headlines = re.findall(r'<h1 class="article-headline">([^<]+)</h1>', header)
+    dates = re.findall(r'<li class="date-published" data-timestamp="(\d{10})">([^<]+)</li>', header)
+    credits = re.findall(r'<li class="author-name">\s*<span>\s*([^<]+?)\s*</span>', header)
+    if (not sep or len(headlines) != 1 or len(dates) != 1 or "\ufffd" in container
+            or credits not in (["FLM"], ["STATS TSX"])
+            or not re.search(r'<div class="(?:article article-main-body|Article-bodyContent)">\s*$', header)):
+        return
+    published = datetime.fromtimestamp(int(dates[0][0]), UTC)
+    if (not captured - timedelta(hours=48) <= published <= captured
+            or published.astimezone(ET).strftime("%b %d, %Y") != dates[0][1]):
+        return
+    publisher = "Field Level Media" if credits == ["FLM"] else "STATS TSX"
+    if publisher == "Field Level Media":
+        ending = (r'<p>-{1,2}Field Level Media</p>\s*(?:<p><i>|<div class="shortcode marker">\s*'
+                  r'<p class="StatsincCopyright">)' rf'\s*Copyright {tip.year} (?:by )?STATS LLC and Associated Press\.')
+    else:
+        ending = rf'<p><i>Copyright {tip.year} by STATS\.'
+    sections = re.split(ending, "<p>" + story)
+    if len(sections) != 2:
+        return
+    # Ignore only empty ad slots. Require intact paragraphs through the wire footer.
+    body = re.sub(r'<div [^>]*class="(?:ad-pos-div|ad-pos-inline|ad-gambling-partner )"[^>]*>\s*</div>', "", sections[0])
+    body = re.sub(r'<div class="GamblingPartnerAd"[^>]*>\s*</div>', "", body)
+    text = cbs_paragraphs(body.strip())
+    # Omit hypothetical postgame records regardless of which team actually won.
+    projected = r"\bA (?:win|loss) against [^.\n]+ would place [^.\n]+ at \d{1,2}-\d{1,2}\.$"
+    text = "\n".join(p for p in text.splitlines() if not re.search(projected, p))
+    if team_mentions(game, text[:1500]) != 2 or not FORWARD.search(text):
+        return
+    return game, dict(publisher=publisher, evidence=evidence, available_utc=captured, published_utc=published,
+                      url=url, article_id=url, title=html.unescape(headlines[0]), text=text)
+
+
 def cbs_preview(raw, meta, fixtures):
-    """Keep the STATS story from a pre-cutoff GameTracker capture, excluding the rest of the page."""
+    """Keep the signed story from a pre-cutoff GameTracker capture, excluding the rest of the page."""
     url = meta["url"]
     key = CBS_PREVIEW.fullmatch(url)
     if not key or meta.get("review") or not (meta.get("replay_url") or meta.get("warc_url")):
@@ -2641,6 +2696,8 @@ def cbs_preview(raw, meta, fixtures):
     local = stamp(game["scheduled_start_utc"]).astimezone(ET)
     # The older site declares ISO-8859-1 and uses Windows punctuation.
     body = gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw
+    if url.endswith("/"):
+        return cbs_wire_preview(body.decode("utf-8", errors="replace"), url, game, captured, evidence)
     page = body.decode("cp1252")
     title = f'NBA Preview - {game["away_team"]} at {game["home_team"]} - {local:%b %d, %Y} - CBSSports.com'
     clock = local.strftime("%I:%M %p %Z").replace("PM", "P.M.").replace("AM", "A.M.")
@@ -2652,13 +2709,7 @@ def cbs_preview(raw, meta, fixtures):
                          rf'<i>Copyright {local.year} by STATS LLC\.', page, re.S)
     if len(stories) != 1 or stories[0][0] != key[1]:
         return
-    story = stories[0][1].strip()
-    if not story.startswith("<p>") or not story.endswith("</p>"):
-        return
-    paragraphs = re.split(r"</p>\s*<p>", story[3:-4])
-    if any(re.search(r"<(?!/?a(?:\s|>))", p) for p in paragraphs):
-        return
-    text = "\n".join(" ".join(strip_html(p).split()) for p in paragraphs)
+    text = cbs_paragraphs(stories[0][1].strip())
     if team_mentions(game, text[:1500]) != 2:
         return
     return game, dict(publisher="STATS", evidence=evidence, available_utc=captured, published_utc=None,
