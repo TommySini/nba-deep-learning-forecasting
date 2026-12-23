@@ -112,7 +112,9 @@ Count how often each listed player appeared by name outside injury lists over th
 
 ### Can the article predict what matters?
 
-A separate snapshot adds 345 shared TRAIN previews. They replace 303 readings and fill 42 gaps. It has 13,013 TRAIN games with text and 1,794 on DEV. Keep every game in the fit, including 195 without text. At a fixed penalty the directional article score moves from 0.24210 to 0.24202. For the next comparisons keep this expanded snapshot fixed.
+Hold all 1,794 DEV readings fixed while expanding TRAIN. The first 345 extra shared previews replace 303 readings and fill 42 gaps. They move the directional article score from 0.24210 to 0.24202. Keep that 13,013-reading TRAIN snapshot fixed for the four-factor and player studies below.
+
+The next source delivery has another 476 usable previews and 51 excluded ESPN records. Across both deliveries, 821 shared previews replace 755 team readings and fill 66 gaps. That gives 13,037 TRAIN games with text. The remaining 171 still contribute outcomes. With all 821 additions, directional MPNet scores 0.24225 and the pooled article correction to lineups moves from 0.20416 to 0.20412. Its paired date interval for the change is −0.00022 to +0.00013.
 
 Use the same directional MPNet inputs to predict a win directly or to predict shooting efficiency, turnovers, offensive rebounding and free throw rate. For the latter, 13,197 TRAIN boxes supply four signed gaps. Assign neutral factor targets where a box is incomplete. Normalize against errors from earlier seasons. Give each game the same total weight across factors. One version emphasizes large realized gaps. Another emphasizes a gap when a pregame estimate, fitted on previous seasons, pointed the same way. These are training targets. Evaluation sees only pregame text. Use 9,519 earlier-season predictions to fit the conversion to a win probability or an adjustment to the lineup forecast.
 
@@ -147,6 +149,26 @@ The directional phrase reader scored 0.24265 on DEV with the original masking, 0
 
 Inspired by [group robustness](https://arxiv.org/abs/1911.08731), train a separate five-unit network to penalize seasons where blending the compact model made the lineup prediction worse. Use 9,519 rolling TRAIN forecasts and average five seeds. On DEV, the mean text weight fell from 28.1% under equal game weighting to 20.2% under the seasonal penalty. The scores were 0.20492 and 0.20477. Using 30% market smoothing on the gate’s TRAIN labels gave 0.20468. Using just the Qwen change from the numeric control gave 0.20437. Keep the lineup benchmark at 0.20411.
 
+### Do the reports help predict who plays?
+
+Use only players known from earlier team appearances. Link full names in the screened previews to that projected roster and mask names before reading the nearby words. Of 12,229 available previews, 12,186 have at least one match. That yields 82,111 player-game records. An individual mentioned several times counts once per game. A completed box score can supply a label after the game. It never decides whether a game receives a forecast.
+
+The intermediate tasks are predicting whether someone plays and their regulation-equivalent minutes. The comparison below uses the 12,207 matched players in 1,697 DEV games with complete boxes. The role network already knows someone was mentioned, their usual workload, their status where available and recent changes in minutes. DeBERTa compares the text against two claims about playing and sitting out.
+
+| Player estimate | Play Brier | Minutes MAE |
+| --- | ---: | ---: |
+| Original projection | 0.04204 | 4.85 |
+| Role network | 0.03902 | 4.64 |
+| Role network with availability cues and claims | 0.03794 | 4.60 |
+| Five estimates with shared weights | 0.03725 | 4.70 |
+| Separate weights by official report coverage | 0.03678 | 4.65 |
+
+Fit the weights on 49,082 earlier player forecasts for DEV. With no usable status match, the last model improves participation Brier over the role network from 0.09809 to 0.08260 across 1,592 references. With a status match it moves from 0.03016 to 0.02991 across 10,615. The overall improvement of 0.00223 has a simultaneous 95% date interval of 0.00023 to 0.00423. The earlier-season comparison on 32,518 player forecasts also favors the blend, 0.06452 versus 0.06932. The gain specifically from using separate weights over shared weights is less certain on DEV, with a change of −0.00047 and interval −0.00095 to +0.00002.
+
+**Effect on the game.** Refit the five lineup networks previously selected on earlier seasons. Change projected minutes and team profiles while preserving the identities of the anonymous roster slots. Adjusting play probabilities with phrases and status-conditioned claims moves DEV Brier from 0.20411 to 0.20394. Reassigning the updates to teammates gives 0.20410 and exchanging them with opponents of similar workload gives 0.20413. Withholding all updates at inference gives 0.20401. The intervals for all three comparisons include zero. On the same 1,789 quoted games, the updated model scores 0.20403 and the cutoff moneyline scores 0.20142.
+
+The best participation recipe gives 0.20398 for game winners after refitting the lineup networks. On quoted DEV games it scores 0.20406 against 0.20142. The estimated effect of conditioning the blend on status coverage instead of using one set of weights is −0.00006 with a simultaneous 95% date interval of −0.00023 to +0.00010 across 39 comparisons. Improving the intermediate task has yet to establish a gain on the final task.
+
 ### What does the writing teach Qwen?
 
 **What reaches the scouts.** The 892 packets contain 702 shared articles, 1,017 team documents and prose from 720 team PDFs. All 2,676 planned prompts include their assigned screened material to the end. Each team agent gets the shared article and its own side's notes. The matchup agent gets all three. The original manifest accounts for 98 team texts whose current extraction or source differs. Keep the original packets fixed. Among the 246 DEV packets, 156 actually contain PDF prose and 39 have prose from both PDFs. The older source-tier breakdown counted files available before filtering.
@@ -178,6 +200,8 @@ The second combiner borrows the idea of [partially pooling weights](https://arxi
 On 108 later TRAIN games with forecasts from earlier seasons, the teacher had marked 42.6% of Qwen’s top three passages per game, versus 21.3% with shuffled supervision. Position alone gave 47.5%. Combining MPNet, position and language features gave 48.5%. The teacher tended to mark factors that surprised a pregame estimator. Predicting selections is a separate objective from improving a forecast.
 
 In a capped training run, the median ratio of writing to forecast gradient norms on the shared matrices was 59.7 over 110 updates with both labels. The gradients opposed each other 40% of the time. Following [gradient surgery](https://papers.neurips.cc/paper_files/paper/2020/file/3fe78a8acf5fda99de95303940a2420c-Paper.pdf), cap the writing update at the forecast norm and remove the opposing component from the writing update only. The matched DEV difference versus ordinary joint training was −0.00605 (simultaneous interval −0.01328 to +0.00119 over 12 comparisons). The same change increased held-out guided writing loss by 0.0373 nats per token. The evidence favors keeping a separate forecast-only control.
+
+**Adding a player-news channel.** Compare a learned gate with a fixed blend and a [local pooling](https://onlinelibrary.wiley.com/doi/full/10.1002/for.3030) variant. Use the lineup forecast, the lineup refit with player news and the compact Qwen forecast trained to write the guided column. The gate sees only pregame features, including report coverage and the size of the change to the rotation. Learn weights on 9,519 earlier forecasts. The local version combines the error covariance of the 512 closest earlier games with the full TRAIN estimate. At the first three-scout checkpoint, the network scores 0.20529 on DEV versus 0.20471 with fixed weights and 0.20394 without Qwen. Its mean Qwen weight is 39.2% on DEV and 13.8% where three scouts reported. Keep the stronger lineup benchmark.
 
 ## Reading the local pilot
 
