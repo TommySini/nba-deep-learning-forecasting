@@ -23,18 +23,20 @@ The [local pregame index](../docs/data_reconstruction.md#working-with-the-expand
 | Sources included | 2012–13 to 2025–26 (16,901 games) | 2026–27 through Dec 22 (438 games) |
 |---|---:|---:|
 | Full team PDFs | 3,118 / 328 | 219 / 143 |
-| Add team game notes and labeled notes sections | 5,940 / 949 | 281 / 153 |
-| Add team scouting reports and scouting sections | 7,587 / 1,400 | 281 / 153 |
-| Add reviewed reprints and excerpts | 7,669 / 1,487 | 281 / 153 |
-| Add team-site previews and pregame features | 11,797 / 3,688 | 310 / 169 |
+| Add team game notes and labeled notes sections | 5,946 / 951 | 281 / 153 |
+| Add team scouting reports and scouting sections | 7,593 / 1,402 | 281 / 153 |
+| Add reviewed reprints and excerpts | 7,675 / 1,489 | 281 / 153 |
+| Add team-site previews and pregame features | 11,808 / 3,704 | 310 / 169 |
 
-League and wire previews cover 14,352 historical games and 431 current games through Dec 22. Counting each game once across team, league and wire sources gives 16,296 historical games and all 438 current games. Independent previews cover 384 more historical games, bringing editorial coverage to 16,680. Separately labeled statistical comparisons add 5 games for a total of 16,685. Attributed wire copy and near-identical previews shared across sites count as shared sources. No shared or independent story contributes to a team pair.
+League and wire previews cover 14,410 historical games and 431 current games through Dec 22. Counting each game once across team, league and wire sources gives 16,306 historical games and all 438 current games. Independent previews add 403 historical games, bringing editorial coverage to **16,709 of 16,901 games (98.86%)**. A shared or independent preview cannot supply either side of a team pair.
+
+The final search revisited all 219 historical games without editorial coverage. It recovered 27 editorial reports, including 25 for previously empty games and two that replaced fallback sources. All four seasons from 2022–23 through 2025–26 have editorial coverage for every scheduled game. Of the 192 remaining editorial gaps, 178 fall in the first five seasons.
+
+Four games have only statistical comparisons and 50 have only basketball passages from betting publications. Those additions bring the total to 16,713 and 16,763 respectively, leaving 138 games without a qualifying source in these categories. Exclude `commercial_excerpt` for market-independent analysis.
 
 The cutoff audit excluded 614 previously selected FOX editions whose page metadata showed a later update. For 611 of them, the update fell on March 4 or 5, 2020. The counts above include independently verified earlier copies where available. Denver’s 2015–16 league and wire reprints count only as shared coverage.
 
-An optional `commercial_excerpt` category supplies basketball passages for 52 additional games, bringing coverage across all sources to 16,737. These excerpts come from betting publications. They are excluded from the editorial counts and should be filtered out for market-independent analysis.
-
-Excluding these excerpts, the historical total includes 16,605 of the 16,821 games on the published schedule and all 80 additional April games in 2024–26. All 80 additional games have an editorial source. The NBA and ESPN schedules agree on both teams and tip times for all 80. Twenty of those games have a full team packet, including four with both teams’ packets. All 80 have a separate league injury report. The `schedule_scope` field distinguishes `release`, `season_end` and `current` games.
+Excluding commercial excerpts, the historical total includes 16,633 of the 16,821 games on the published schedule and all 80 additional April games in 2024–26. All 80 additional games have an editorial source. The NBA and ESPN schedules agree on both teams and tip times for all 80. Twenty of those games have a full team packet, including four with both teams’ packets. All 80 have a separate league injury report. The `schedule_scope` field distinguishes `release`, `season_end` and `current` games.
 
 The working calendar uses earlier NBA scheduled starts for 32 historical games and one current game. Four February 2020 fixtures move back from the following morning to the correct Eastern date. This recovers four injury reports. Thirteen games require earlier injury editions. The published calendar and model results are unchanged.
 

@@ -20,6 +20,7 @@ from notes_snapshot import availability_time, digest, source_bytes
 
 OPPONENT = DEST.parent / "opponent_notes"
 INDEX = DEST.parent / "pregame_notes.parquet"
+PREVIEWS = INDEX.with_name("matchup_previews.parquet")
 
 
 def schedule(config):
@@ -200,7 +201,7 @@ def journal_articles(directory, *, syndicated=False):
     for row in read_rows(journal):
         games[row["game_id"]].append(row)
     # Building the neutral table must never depend on its previous contents.
-    previews = directory.parent / "matchup_previews.parquet"
+    previews = directory.parent / PREVIEWS.name
     neutral = {}
     if not syndicated and previews.exists():
         for batch in pq.ParquetFile(previews).iter_batches(columns=["game_id", "text"], batch_size=512):
@@ -229,6 +230,10 @@ def article_passage(text):
         r"CLICK HERE (?:TO (?:PURCHASE TICKETS|WATCH$|VIEW GAME NOTES FOR THIS CONTEST\.)|FOR MORE (?:INFORMATION|GAMEDAY)|FOR NEXT PAGE\s*>*$)|"
         r"(?:The first [\d,]+ fans|All fans) (?:in attendance|through the doors|through to doors)[^.!?]{0,110}will receive |"
         r"(?:Promotional |Game Day )?Giveaway(?:\s*:|\s{2,})|FAN ACTIVATIONS:|(?:\S+ ){1,4}Giveaway!?$|"
+        r"All Portland Trail Blazers regular season games will be broadcast on |"
+        r"(?:\w+day(?: night)?[’']s game (?:can be seen|will be broadcast)|"
+        r"(?:Travis Demers|Brian Wheeler|Kevin Calabro)[^.!?]*will have the call on )"
+        r"[^\n]{0,390}(?:Rip City Radio|Trail Blazers Radio Network|blackouts based on location apply)|"
         r"BUY TICKETS$|TICKETS:(?:\s|&nbsp;)*Mavs\.com|"
         r"(?:For )?Ball Arena entry requirements|&lt;(?:img src|a href)=|\[swf file=|https?://|"
         r"To break down [^\n]+Roundtable discussion:|The next time Thunder fans[^\n]+nbathundershop\.com)", re.I)
@@ -323,13 +328,51 @@ def indexed_rows(games, candidates, config):
     return [side | found.get(key, {}) for key, side in sides.items()]
 
 
+def game_coverage(rows, previews):
+    """Join the two validated indexes, counting each scheduled game exactly once."""
+    sides = defaultdict(dict)
+    for row in rows:
+        gid, side = row["game_id"], row["side"]
+        if side in sides[gid]:
+            raise ValueError(f"Duplicate {side} row for {gid}")
+        sides[gid][side] = row
+    shared = {}
+    for row in previews:
+        gid = row["game_id"]
+        if gid in shared or gid not in sides:
+            raise ValueError(f"Duplicate or unscheduled preview for {gid}")
+        if row["preview_kind"] not in {"league", "wire", "independent", "statistical", "commercial_excerpt"}:
+            raise ValueError(f"Unknown preview kind for {gid}")
+        if not row.get("available_utc") or row["available_utc"] > row["cutoff_utc"]:
+            raise ValueError(f"Missing or late preview timestamp for {gid}")
+        shared[gid] = row
+    for gid, teams in sides.items():
+        if set(teams) != {"home", "away"}:
+            raise ValueError(f"Incomplete schedule for {gid}")
+        away, home = teams["away"], teams["home"]
+        preview = shared.get(gid)
+        if (away["opponent"] != home["publisher"] or home["opponent"] != away["publisher"]
+                or preview and (preview["away_abbr"], preview["home_abbr"]) != (away["publisher"], home["publisher"])):
+            raise ValueError(f"Different teams for {gid}")
+        for field in ("season", "schedule_scope", "game_date_et", "cutoff_utc"):
+            if away[field] != home[field] or preview and preview[field] != home[field]:
+                raise ValueError(f"Different {field} for {gid}")
+        count = sum(bool(r.get("kind")) for r in teams.values())
+        if count:
+            category = "pair" if count == 2 else "one_team"
+        else:
+            category = preview["preview_kind"] if preview else "missing"
+        yield gid, home["schedule_scope"], category
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--validate", action="store_true", help="Rebuild in memory and compare all rows")
     args = parser.parse_args()
     config = json.loads(CONFIG_PATH.read_text())
     with slate_lock(INDEX.parent):
-        rows = indexed_rows(schedule(config), chain(historical_sources(), current_pdfs(), articles()), config)
+        fixtures = schedule(config)
+        rows = indexed_rows(fixtures, chain(historical_sources(), current_pdfs(), articles()), config)
         if args.validate:
             table = pq.ParquetFile(INDEX)
             if table.metadata.num_rows != len(rows) or set(table.schema_arrow.names) != set().union(*rows):
@@ -340,6 +383,17 @@ def main():
                     if any(stored[k] != rows[pos].get(k) for k in stored):
                         raise ValueError(f"Pregame index disagrees with inputs at row {pos}")
                     pos += 1
+            if PREVIEWS.exists():
+                columns = ["game_id", "season", "schedule_scope", "game_date_et", "away_abbr", "home_abbr",
+                           "preview_kind", "available_utc", "cutoff_utc"]
+                previews = pq.read_table(PREVIEWS, columns=columns).to_pylist()
+                coverage = defaultdict(Counter)
+                upcoming = {g["game_id"] for g in fixtures if "home_score" not in g}
+                for gid, scope, category in game_coverage(rows, previews):
+                    coverage["upcoming" if gid in upcoming else scope][category] += 1
+                for scope, counts in coverage.items():
+                    gaps = sum(counts[k] for k in ("statistical", "commercial_excerpt", "missing"))
+                    print(f"{scope}: {counts.total()} games, {gaps} without editorial coverage", dict(counts))
         else:
             write_table(INDEX, rows)
     counts = Counter(row["kind"] for row in rows if row.get("kind"))

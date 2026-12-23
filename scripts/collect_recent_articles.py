@@ -96,7 +96,7 @@ def wire_credit(row):
         return "Data Skrive"
     if re.search(r"(?:^(?:By )?|Copyright \d{4} by )STATS LLC and Associated Press", text, re.I):
         return "STATS / Associated Press"
-    if re.search(r"(?:^STATS/TSX\s*[-–—]|Copyright \d{4} by STATS/TSX\b)", text, re.I):
+    if re.search(r"(?:^STATS?/TSX\s*[-–—]|Copyright \d{4} by STATS/TSX\b)", text, re.I):
         return "STATS / The Sports Xchange"
     if author == "STATS LLC" or text.startswith("STATS LLC"):
         return "STATS"

@@ -70,7 +70,12 @@ def slate_header_flags(front, game, team, before, config):
                 r" \d{1,2}:\d{2} .{0,80}\bGAME #\s*\d+", cover[masthead.end():], re.I):
             continue
         month, day, year = masthead.groups()
-        printed = datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
+        try:
+            printed = datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
+        except ValueError:
+            # Preserve the packet for visual review without inferring a date.
+            reasons.append("invalid_masthead_date")
+            break
         if printed.isoformat() != game["game_date_et"]:
             reasons.append("masthead_date_mismatch")
         break
