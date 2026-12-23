@@ -971,7 +971,7 @@ class NotesV2Tests(unittest.TestCase):
         text = "Utah will use its starters to put pressure on the ball and force turnovers. " * 26
 
         def record(opponent="Boston", record="2-4", side="home", clock="6 p.m.", heading="KEY MATCHUP",
-                   edited="2024-11-01T14:00Z", tag="20241101/UTABOS"):
+                   edited="2024-11-01T14:00Z", tag="20241101/UTABOS", archive=None):
             blocks = [dict(type="paragraph", text=s) for s in [
                 text, "STATSUtah (3-2, 2-1 away / No. 5)", f"{opponent} ({record}, 1-2 {side} / No. 10)",
                 heading + " *The Celtics defend the perimeter.", "BROADCAST INFORMATION Time: " + clock + " MT"]]
@@ -981,13 +981,16 @@ class NotesV2Tests(unittest.TestCase):
                         taxonomy={"games": {"1": tag}}, contentExpanded=blocks,
                         date="2024-11-01T16:00Z", modified=edited)
             with patch.object(articles, "article_state", return_value=item):
-                return articles.article_record("UTA", url, b"html", [fixture], before, 60)
+                return articles.article_record("UTA", url, b"__NEXT_DATA__", [fixture], before, 60, archive=archive)
 
         row = record()
         self.assertEqual(row["match_basis"], "matchup_table")
         self.assertIn("STATS Utah", row["text"])
         self.assertTrue(row["text"].startswith(text.rstrip()))
         self.assertNotIn("BROADCAST", row["text"])
+        with patch.object(articles, "archive_time", return_value=stamp("2024-11-01T20:00Z")):
+            self.assertEqual(record(archive={"captured": True})["text"], row["text"])
+            self.assertIsNone(record(archive={"captured": True}, side="away"))
         for mismatch in (dict(opponent="Cleveland"), dict(side="away"), dict(record="3-4"), dict(clock="7 p.m."),
                          dict(heading="HIGHLIGHTS"), dict(edited="2024-11-01T23:01Z"), dict(tag="20241101/UTACLE")):
             with self.subTest(mismatch=mismatch):
@@ -1310,6 +1313,60 @@ class NotesV2Tests(unittest.TestCase):
                         markup.replace("noted.", "noted. POST-GAME OBSERVATIONS")):
             with self.assertRaises(ValueError):
                 articles.legacy_article(changed, url, captured)
+
+    def test_cavaliers_comparison_requires_the_dated_fixture_and_both_records(self):
+        fixture = game("g", "2024-12-17T23:00:00Z", "CLE", "BOS")
+        before = {("g", "home"): (6, 4), ("g", "away"): (7, 3)}
+        path = "/cavaliers/preview/boscle-241217"
+        lines = ["Broadcast information", "GAME PREVIEW", "Cleveland hosts Boston tonight.", "LAST TIME OUT",
+                 "Cleveland held its last opponent to 91 points.", "Read Friday's game recap here.",
+                 "HOW THE TEAMS STACK UP", "CLE", "BOS", "6-4", "Record", "7-3"]
+        for label in ("Standing", "PPG", "RPG", "APG", "BPG", "SPG"):
+            lines.extend(["4", label, "3"])
+        lines.extend(["PLAYERS TO WATCH", "Cavs: Mitchell", "Celtics: Brown", "INJURY REPORT*", "Cavs:",
+                      "None", "Celtics:", "TBD", "Subject to change*", "WHAT’S NEXT?"])
+        body = "\n".join(lines)
+
+        def parse(text, url=path, title="Cavs vs Celtics | Rocket Mortgage Game Preview"):
+            return articles.cavaliers_matchup(fixture, url, title, text, before)
+
+        self.assertEqual(parse(body).splitlines(), lines[1:5] + lines[6:-1])
+        for old, new in (("6-4", "7-4"), ("7-3", "8-3"), ("BOS", "NYK"), ("PPG", "APG"),
+                         ("Celtics: Brown", "Knicks: Brunson"), ("Subject to change*", "")):
+            self.assertIsNone(parse(body.replace(old, new)))
+        self.assertIsNone(parse(body, path.replace("boscle", "clebos")))
+        self.assertIsNone(parse(body, path.replace("241217", "241216")))
+        self.assertIsNone(parse(body, title="Cavs at Celtics | Rocket Mortgage Game Preview"))
+
+    def test_bucks_shots_require_a_same_day_capture_and_the_correct_pregame_panel(self):
+        fixture = dict(game("g", "2015-02-01T01:30:00Z", "NYK", "BOS", date="2015-01-31"),
+                       home_abbr="MIL", home_team="Milwaukee Bucks")
+        before = {("g", "home"): (21, 20), ("g", "away"): (19, 22)}
+        url = "http://www.nba.com/bucks/gameday/20150131"
+        bullet = "The Bucks will face a Celtics team that protects the paint and forces turnovers."
+        bullets = f"<li>{bullet}</li>" * 8
+        page = (f'<title>Gameday: 01/31/15 | Milwaukee Bucks</title><link rel="canonical" href="{url}">'
+                '<div id="detailStatus">7:30PM</div><div id="detailLocation"><p>Milwaukee, WI: Arena</p></div>'
+                '<div id="pregameStory"><div class="story col-sm-8"><h3>Bucks Shots</h3>'
+                f'<p>ALL-TIME SERIES:</p><ul>{bullets}</ul></div></div><div>Other scores</div>'
+                '<script>initGameday({gamedayGameCode: "20150131", tags: "MILvBOS - 01/31/15"})</script>')
+
+        def extract(markup, time="2015-01-31T15:30:00Z"):
+            with patch.object(articles, "archive_time", return_value=stamp(time)):
+                return articles.article_record("MIL", url, markup.encode(), [fixture], before, 60,
+                                               archive={"captured": True})
+
+        row = extract(page)
+        self.assertEqual(row["kind"], "notes_section")
+        self.assertEqual(row["text"].splitlines(), ["Bucks Shots"] + [bullet] * 8)
+        for old, new in (("7:30PM", "8:30PM"), ("MILvBOS", "MILvATL"), ("Milwaukee, WI", "Boston, MA"),
+                         ("Celtics", "Hawks")):
+            self.assertIsNone(extract(page.replace(old, new)))
+        for bad in (page.replace("pregameStory", "postgameStory"), page.replace("</li>", "", 1)):
+            with self.assertRaises(ValueError):
+                extract(bad)
+        with self.assertRaises(ValueError):
+            extract(page, "2015-01-30T23:00:00Z")
 
     def test_archived_wolves_report_excludes_the_broadcast_header(self):
         captured = stamp("2013-01-19T22:48:02Z")
@@ -1710,6 +1767,19 @@ class NotesV2Tests(unittest.TestCase):
             return articles.preview_notes(fixture, row, before)
 
         self.assertEqual(parse(text), ("scouting_section", "\n".join(p.strip() for p in passage.splitlines())))
+        early = text.replace("BOSTON SCOUTING REPORT", "Boston (21-15) scouting report")
+        early = early.replace("PREVIOUS GAME STARTING LINEUPS", "Previous game starting lineups")
+        early = early.replace("NEW ORLEANS (", "New Orleans (").replace("Pace: 15\n", "")
+        for edition in (early, early.replace("Net rating: 6\n", "")):
+            kind, body = parse(edition)
+            self.assertEqual(kind, "scouting_section")
+            self.assertTrue(body.startswith("Boston (21-15) scouting report\n"))
+            self.assertNotIn("starting lineups", body)
+            self.assertIsNone(parse(edition.replace("21-15", "21-16", 1)))
+            self.assertIsNone(parse(edition.replace("New Orleans (14-22)", "New Orleans (14-21)")))
+            self.assertIsNone(parse(edition.replace("Streak: Won 2\n", "")))
+            self.assertIsNone(parse(edition.split("\nPrevious game")[0]))
+            self.assertIsNone(parse(edition + "\nMiami scouting report\n"))
         for src, bad in (("21-15", "22-14"), ("14-22", "15-22"), ("BOSTON SCOUTING", "UTAH SCOUTING"),
                          ("On the rise", "Highlights"), ("PREVIOUS GAME", "CURRENT GAME")):
             self.assertIsNone(parse(text.replace(src, bad)))
@@ -1731,6 +1801,23 @@ class NotesV2Tests(unittest.TestCase):
         for src, bad in (("Thursday", "Wednesday"), ("7 p.m.", "10 p.m."), ("8-3", "8-4"),
                          ("Celtics", "Pistons")):
             self.assertIsNone(parse(text.replace(src, bad)))
+
+    def test_portland_series_notes_check_the_first_matchup_in_a_two_game_set(self):
+        fixture = dict(game("g", "2021-03-14T01:00Z", "BOS", "NYK", date="2021-03-13"),
+                       away_abbr="POR", away_team="Portland Trail Blazers")
+        intro = "The Trail Blazers are spending the weekend in Boston."
+        lead = "• Portland's March 13 game against the Celtics will be the first of two games this weekend."
+        notes = "• Boston has averaged ten more points per game and five more rebounds per game. " * 5
+        section = f"SERIES NOTES\n{lead}\n{notes.strip()}"
+
+        def parse(text):
+            return articles.reviewed_selection(fixture, "POR", "matchup_preview", "Weekend with the Celtics",
+                                               intro, f"{intro}\n{text}\nLAST THREE GAMES", (2, 4), {}, {}, False)
+
+        self.assertEqual(parse(section), ("notes_section", section))
+        for old, new in (("March 13", "March 14"), ("against the Celtics", "against the Knicks"),
+                         ("SERIES NOTES", "LAST MEETING")):
+            self.assertIsNone(parse(section.replace(old, new)))
 
     def test_older_wolves_columns_need_the_away_fixture_and_local_tip(self):
         fixture = dict(game("g", "2018-03-03T03:30Z", "BOS", "NYK", date="2018-03-02"),
@@ -3977,6 +4064,28 @@ class MatchupPreviewTests(unittest.TestCase):
         for old, new in (("7-3", "8-3"), ("7:00", "8:00"), ("PG:", "C:"), ("PPG", "APG"), ("Boston", "Chicago")):
             self.assertIsNone(read([s.replace(old, new) for s in lines]))
 
+    def test_cavaliers_nation_requires_the_dated_matchup_and_stops_before_social_posts(self):
+        fixture = dict(self.game, home_abbr="CLE", home_team="Cleveland Cavaliers")
+        url = previews.CAVS_NATION + "2024/12/17/cavaliers-vs-celtics-game-preview/"
+        before = {("first", "home"): (6, 4), ("first", "away"): (7, 3)}
+        lead = ("Cavaliers (6-4) host the Celtics (7-3) on Tuesday night. "
+                "The game is scheduled to tip off shortly after 7:00 pm ET.")
+
+        def read(line, count=1):
+            title = "Cavaliers vs. Celtics Game Preview"
+            html = f'<p>{line}</p><blockquote class="twitter-tweet"><p>Unrelated</p></blockquote>'
+            item = dict(link=url, title={"rendered": title}, content={"rendered": html})
+            text = line + ("\nUnrelated" if count > 1 else "")
+            review = dict(game_id="first", paragraphs=count, text_sha256=previews.digest(text.encode()))
+            with patch.object(previews, "sitemap_revision", return_value=self.cutoff):
+                return previews.reviewed_feed_text(fixture, item, {"reviews": {url: review}}, before,
+                                                   self.cutoff, previews.CAVS_NATION)
+
+        self.assertEqual(read(lead), lead)
+        self.assertIsNone(read(lead, 2))
+        for old, new in (("6-4", "7-4"), ("7-3", "7-4"), ("Tuesday", "Monday"), ("7:00", "8:00")):
+            self.assertIsNone(read(lead.replace(old, new)))
+
     def test_memphis_column_requires_signed_game_day_post_and_central_tip(self):
         fixture = dict(self.game, home_abbr="MEM", home_team="Memphis Grizzlies")
         posted = stamp("2024-12-17T19:30:00Z")
@@ -4316,10 +4425,11 @@ class MatchupPreviewTests(unittest.TestCase):
         for sentence in ("The Celtics have lost two in a row and are 7-17.",
                          "The Celtics are riding a two-game win streak and currently hold a 7-17 record.",
                          "Despite a poor overall record (7-17), the Celtics are improving.",
-                         "The Celtics (7-17) face the Knicks."):
+                         "The Celtics (7-17) face the Knicks.", "Boston (7-17) will face the Knicks."):
             self.assertFalse(articles.article_has_result(sentence, scored, check_attribution=True))
             self.assertTrue(articles.article_has_result(sentence, scored))
-            for text in (sentence.replace("Celtics", "Knicks"), sentence + " New York fell to 7–17.",
+            for text in (sentence.replace("Celtics", "Knicks").replace("Boston", "New York"),
+                         sentence + " New York fell to 7–17.",
                          sentence + " Tonight's victory over the Knicks was surprising."):
                 self.assertTrue(articles.article_has_result(text, scored, check_attribution=True))
             self.assertTrue(articles.article_has_result(sentence, dict(scored, away_record_before=(9, 15)),
@@ -4426,15 +4536,28 @@ class MatchupPreviewTests(unittest.TestCase):
                 f'<p>{self.lead}</p><p>Boston’s <a href="/player">guards</a> return.</p></div>'
                 '<footer class="article-footer"><p>Extra scores</p></footer></article>')
 
-        def parse(body, hour="22", minute="00"):
+        def parse(body, hour="22", minute="00", before=None):
             raw = body.encode()
             meta = dict(url=url, retrieved_at_utc=self.received.isoformat(),
                         replay_url=f"https://web.archive.org/web/20241217{hour}{minute}00id_/" + url,
                         memento_datetime=f"Tue, 17 Dec 2024 {hour}:{minute}:00 GMT",
                         cdx_digest=base64.b32encode(hashlib.sha1(raw).digest()).decode())
-            return previews.espn_wire_preview(raw, meta, games)
+            return previews.espn_wire_preview(raw, meta, games, before)
 
         self.assertEqual(parse(page)[1]["text"], self.lead + "\nBoston’s guards return.")
+        dated = page.replace('class="dateWrapper" ', 'class="dateWrapper"  ').replace(
+            '<span class="time"', '<span class="date" data-dateFormat="date8">12/17</span> - <span class="time"')
+        self.assertEqual(parse(dated), parse(page))
+        self.assertIsNone(parse(dated.replace("12/17", "12/18")))
+        before = {(fixture["game_id"], "away"): (7, 3), (fixture["game_id"], "home"): (6, 4)}
+        pacific = dated.replace("7:00 PM ET", "4:00 PM null")
+        self.assertIsNone(parse(pacific, before=before))
+        pacific = pacific.replace("Knicks will", "Knicks (6-4) will").replace("Celtics on", "Celtics (7-3) on")
+        self.assertIn("Celtics (7-3)", parse(pacific, before=before)[1]["text"])
+        self.assertIsNone(parse(pacific))
+        for old, new in (("4:00 PM", "4:15 PM"), ("null", "ET"), ("6-4", "7-4"), ("7-3", "7-4"),
+                         ("00:00:00Z", "00:15:00Z"), ("STATS LLC", "Staff")):
+            self.assertIsNone(parse(pacific.replace(old, new), before=before))
         for old, new in (("7:00 PM", "7:30 PM"), ("00:00:00Z", "00:01:00Z"), ("STATS LLC", "Staff"),
                          ("nbaid400123456", "nbaid400123450"), ("Celtics-Knicks", "Knicks-Celtics"),
                          ("/nba/preview?", "/nba/recap?"), ("article-footer", "other-footer"),
