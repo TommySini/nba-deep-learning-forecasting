@@ -778,6 +778,18 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
     _require(set(boxes) == train, "Postgame data must match TRAIN exactly")
     for packet in packets.values():
         research.validate_specialist_packet(packet)
+    # A schedule correction can move tipoff earlier. The receipt then has
+    # a tighter deadline than the one embedded in an older scouting packet.
+    supplement = ROOT / "data/supplements/injury_reports.parquet"
+    if packets and supplement.is_file():
+        import pyarrow.parquet as pq
+
+        clocks = pq.read_table(supplement, columns=["game_id", "cutoff_utc"],
+                               filters=[("game_id", "in", list(packets))])
+        for row in clocks.to_pylist():
+            game = row["game_id"]
+            _require(research.timestamp(packets[game]["cutoff"]) <= row["cutoff_utc"],
+                     f"Scouting packet exceeds the injury report cutoff for {game}")
     model = "claude-sonnet-4-6"
     receipts = run / "responses.jsonl"
     cache = {}

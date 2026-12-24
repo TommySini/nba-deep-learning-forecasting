@@ -199,6 +199,14 @@ class AvailabilityTest(unittest.TestCase):
         self.assertIn('for="panel-search" aria-live="polite"', html)
         self.assertIn("Claude &amp; Qwen", html)
         self.assertNotIn("0.12345", html)
+        self.assertNotIn('id="show-archive"', html)
+        html = render_study({"highlights": {}, "notes": [], "panels": [dict(other, archived=True), panel],
+                             "summary": "", "method": ""})
+        self.assertEqual(html.count('id="show-archive"'), 1)
+        self.assertIn('<details class="pilot" open><summary>Both PDFs', html)
+        self.assertIn('data-archived hidden><summary>Earlier run · Claude &amp; Qwen', html)
+        self.assertLess(html.index("Both PDFs"), html.index("Earlier run"))
+        self.assertNotIn("0.12345", html)
 
     def test_preview_comparison_uses_token_totals_and_matched_reference(self):
         coverage = {"total": 5, "shared": 4, "clipped_selections": 3,

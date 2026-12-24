@@ -45,7 +45,7 @@ def scorecard(row):
     return f'<div class="wide"><table class="stack"><thead>{head}</thead><tbody>{body}</tbody></table></div>'
 
 
-def pilot_panel(panel, expanded=False):
+def pilot_panel(panel, expanded=False, *, archived=False):
     """Keep each report cohort separate and show uncertainty on the same DEV games."""
     counts = panel["games"]
     labels = panel.get("labels", {})
@@ -83,8 +83,10 @@ def pilot_panel(panel, expanded=False):
         body.append(f'<tr><td>{escape(name)}</td>{values}<td>{"".join(intervals)}</td></tr>')
     dates = panel.get("dates", {}).get("DEV with reports")
     period = f'<span>{escape(" to ".join(dates))}</span>' if dates else ""
-    return (f'<details class="pilot"{" open" if expanded else ""}>'
-            f'<summary>{escape(panel["title"])}{period}</summary><p class="lede">{escape(panel["note"])}</p>'
+    state = " data-archived hidden" if archived else (" open" if expanded else "")
+    prefix = "Earlier run · " if archived else ""
+    return (f'<details class="pilot"{state}>'
+            f'<summary>{prefix}{escape(panel["title"])}{period}</summary><p class="lede">{escape(panel["note"])}</p>'
             f'{selector}<div class="wide"><table class="stack"><thead><tr><th>Model</th>{columns}'
             '<th>Paired DEV change (95% interval)</th></tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div></details>')
@@ -195,9 +197,9 @@ h2 {{ font-size: 21px; margin: 44px 0 6px; }}
 .pilot .lede {{ margin: 8px 0 16px; }}
 .pilot label {{ font-size: 14px; display: block; margin-bottom: 10px; }}
 .study-search {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 18px 0; }}
-.study-search input {{ flex: 1; min-width: min(215px, 100%); box-sizing: border-box; }}
+.study-search input[type="search"] {{ flex: 1; min-width: min(215px, 100%); box-sizing: border-box; }}
 .study-search output {{ color: var(--sp-muted); font-variant-numeric: tabular-nums; }}
-.study-search input, .pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
+.study-search input[type="search"], .pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
   border: 1px solid var(--sp-border); border-radius: var(--sp-radius); max-width: 100%; }}
 .pilot tbody tr:hover {{ background: var(--sp-surface); }}
 .pilot td:nth-child(5) {{ background: var(--sp-surface); font-weight: 600; }}
@@ -244,20 +246,24 @@ TABLE_CONTROLS = """
   const search = document.querySelector("#panel-search");
   if (search) {{
     const count = document.querySelector("#panel-count");
+    const history = document.querySelector("#show-archive");
     const panels = [...document.querySelectorAll("details.pilot")].map(panel => {{
       const labels = panel.querySelectorAll("summary, p, td:first-child");
       return [panel, [...labels].map(el => el.textContent).join(" ").toLowerCase()];
     }});
     const filter = () => {{
       const terms = search.value.toLowerCase().trim().split(/\\s+/);
-      let n = 0;
+      let n = 0, total = 0;
       for (const [panel, text] of panels) {{
-        panel.hidden = !terms.every(term => text.includes(term));
+        const visible = !panel.hasAttribute("data-archived") || history?.checked;
+        if (visible) total++;
+        panel.hidden = !visible || !terms.every(term => text.includes(term));
         if (!panel.hidden) n++;
       }}
-      count.textContent = n ? n + " of " + panels.length : "No matches";
+      count.textContent = n ? n + " of " + total : "No matches";
     }};
     search.addEventListener("input", filter);
+    history?.addEventListener("change", filter);
     filter();
   }}
   for (const select of document.querySelectorAll(".pilot select")) {{
@@ -413,16 +419,23 @@ def render_study(study):
                     f'<span class="value">{number(value)}</span><span class="note">Quoted DEV · Brier</span></div>'
                     for label, value in study["highlights"].items())
     notes = "".join(f"<li>{escape(note)}</li>" for note in study["notes"])
-    panels = "".join(pilot_panel(panel, expanded=i == 0) for i, panel in enumerate(study["panels"]))
+    current = [panel for panel in study["panels"] if not panel.get("archived")]
+    earlier = [panel for panel in study["panels"] if panel.get("archived")]
+    archive = ('<label><input type="checkbox" id="show-archive"> Include earlier runs</label>'
+               if current and earlier else "")
+    panels = "".join(pilot_panel(panel, expanded=i == 0) for i, panel in enumerate(current or earlier))
+    if archive:
+        panels += "".join(pilot_panel(panel, archived=True) for panel in earlier)
+    coverage = None if archive else study.get("preview_validation", {}).get("coverage")
     search = ('<div class="study-search"><label for="panel-search">Filter comparisons</label>'
               '<input id="panel-search" type="search" placeholder="Model, source or experiment" />'
-              '<output id="panel-count" for="panel-search" aria-live="polite"></output></div>'
+              f'<output id="panel-count" for="panel-search" aria-live="polite"></output>{archive}</div>'
               if len(study["panels"]) > 1 else "")
     return (PAGE_START.format() + '<p class="meta">NBA FORECASTING &nbsp; / &nbsp; LOCAL EXPERIMENTS</p>'
             '<h1>What improves the forecast?</h1>'
             f'<p class="lede">{escape(study["summary"])}</p><div class="tiles">{tiles}</div>'
             f'<h2>Findings</h2><ul class="lede">{notes}</ul>'
-            f'{preview_coverage(study.get("preview_validation", {}).get("coverage"))}<h2>Matched games</h2>'
+            f'{preview_coverage(coverage)}<h2>Matched games</h2>'
             '<p class="lede">Lower Brier scores are better. The last column shows the difference on the '
             'paired DEV games and a 95% interval from resampling game dates. Negative values favor the row. '
             'Use the selector in each table to change the comparison.</p>'

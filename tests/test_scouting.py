@@ -446,6 +446,26 @@ class SpecialistTest(unittest.TestCase):
             research.specialist_reports(self.packet, self.ask)
         self.assertFalse(self.calls)
 
+    def test_earlier_supplement_cutoff_blocks_generation_before_any_calls(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"alpha": self.packet})
+            pilot.write_json(run / "postgame.json", {"alpha": {"home": 99}})
+            schedule = run / "data/supplements/injury_reports.parquet"
+            schedule.parent.mkdir(parents=True)
+            pq.write_table(pa.table({
+                "game_id": ["alpha"],
+                "cutoff_utc": [research.timestamp("2022-12-10T20:59:55Z")],
+            }), schedule)
+            with patch.object(pilot, "ROOT", run), patch.object(pilot, "stanford_completion") as api:
+                with self.assertRaisesRegex(ValueError, "injury report cutoff for alpha"):
+                    pilot.specialist_run(run, stanford=True)
+                api.assert_not_called()
+            self.assertFalse((run / "responses.jsonl").exists())
+
     def test_concurrent_games_keep_separate_prompts_and_receipts(self):
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)
