@@ -35,7 +35,9 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 ## Full training split on the Mac
 
-**Current recommendation.** Keep the lineup network as the price-free baseline. On the 163 DEV games with completed and scored scouting reports, the three-scout adjustment scores 0.17265 against 0.17442 for lineups and 0.17475 for the market. On the 68 games added after the original 95, it scores 0.17225 against 0.16747 and 0.17808. The simultaneous 95% date interval for the change against the market is -0.01660, +0.01239, and against lineups it is -0.01021, +0.00666. Both intervals include zero. This comparison uses the three Claude reports directly. The Qwen writer is evaluated separately.
+**Current recommendation.** Keep the lineup network as the price-free baseline. Across 1,789 quoted DEV games the market scores 0.20142, lineups 0.20422 and the frozen compact blend 0.20487. The first 183 scored DEV triples favor the compact writer with a pregame-only teacher and document ages (0.17703 versus 0.17875 for lineups). The interval includes zero. The next 63 report sets will check the comparison at fixed weights.
+
+**Reading Claude directly.** On the 163 DEV games with completed and scored scouting reports, the three-scout adjustment scores 0.17265 against 0.17442 for lineups and 0.17475 for the market. On the 68 games added after the original 95, it scores 0.17225 against 0.16747 and 0.17808. The simultaneous 95% date interval for the change against the market is -0.01660, +0.01239, and against lineups it is -0.01021, +0.00666. Both intervals include zero. This comparison uses the three Claude reports directly. The Qwen writer is evaluated separately.
 
 **What changed with the next reports.** On the 23 DEV games added after we froze the numerical control, the original scout adjustment scored 0.17705 and the numerical control scored 0.16724. On the 68 games after the first 95, removing any one team leaves the change against lineups between +0.00229 and +0.00767. Treat these checks as exploratory. The delivery groups share historical seasons.
 
@@ -197,8 +199,37 @@ On 1,789 DEV games with a pregame moneyline, lineups score 0.20422 and the marke
 | Text model | Fixed weight | Confidence | Confidence with seasonal loss | Source details | Sources with seasonal loss | Reassigned years |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Phrases near teams | 0.20504 | 0.20510 | 0.20457 | 0.20658 | 0.20546 | 0.20653 |
+| Compact Qwen | 0.20491 | 0.20483 | 0.20449 | 0.20495 | 0.20467 | 0.20489 |
 
 For phrases, the seasonal loss reduced average text weight from 22.5% to 17.3% when source details were available. The paired change was -0.00112 (simultaneous 95% date interval -0.00217, -0.00007). The resulting forecast still trailed lineups. This interval covers comparisons in this model family only.
+
+### Will the compact model hold up as more reports arrive?
+
+Freeze the Qwen2.5-0.5B adapters, output heads and combination rule trained on 13,208 games, including 482 with all three Claude reports. The combination learns from 9,519 predictions made using earlier seasons. It uses the two forecasts, their disagreement, rotation and team-text controls, document coverage and source ages known one hour before tipoff. It cannot read the market. The blind writer learns from a final column made with pregame information alone. The guided writer learns from a column written with passages highlighted by a postmortem teacher. Neither sees teacher highlights at prediction time.
+
+| Input or change | Brier on the first 183 DEV games with reports |
+| --- | ---: |
+| Cutoff moneyline | 0.17979 |
+| Lineups | 0.17875 |
+| Numerical forecast and source details, no text | 0.17934 |
+| Network with article reader | 0.17833 |
+| Network with three reports, forecast training alone | 0.17888 |
+| Blind writer, independent | 0.18424 |
+| Guided writer, independent | 0.18403 |
+| Blind writer, fixed blend | 0.17939 |
+| Blind writer, learn the blend without source ages | 0.17761 |
+| Shuffle TRAIN ages within season and input type | 0.17855 |
+| Keep the weight, replace three reports with the article | 0.17785 |
+| Blind writer, learn the blend with source ages | 0.17703 |
+| Guided writer, learn the blend with source ages | 0.17722 |
+
+Across the first 125 DEV dates with reports the blind blend puts 41.4% on Qwen on average. The change against lineups ranges from -0.00251 to -0.00089 when omitting each of the 29 represented teams from scoring. At fixed weights, the three reports change Brier by -0.00082 compared with the original article (simultaneous 95% date interval -0.00304, +0.00140). The interval for adding ages is -0.00258, +0.00141. Neither effect is established.
+
+**Locked comparison for the next 63 DEV report sets.** Use the frozen blind writer and the network with document ages. Measure its mean Brier change against lineups with a paired 95% interval grouped by date. Keep the guided writer, same-weight article substitution, other controls and market secondary. The fit archive has SHA-256 `02414947c73fe94601d707589e0623cbb35fbd3c5212761eb29ba1fe1d08d8ec`. Leave the original 482 training sets fixed. The later reports are new, but the games have already appeared in DEV scores. This checks whether the gain survives additional reports. It cannot establish prospective performance.
+
+### What do Qwen’s passage rankings learn?
+
+**Qwen2.5-0.5B.** On 321 earlier-season TRAIN games over 208 dates, rank a teacher highlight above an unselected passage from the same scout. Give each game equal weight. Hidden states succeed 73.7% of the time and position plus length succeeds 76.2% of the time. After removing a linear prediction of the hidden states from layout, the rate is 62.3%, compared with 56.5% with reassigned marks. The simultaneous interval for the difference is +0.03066, +0.08548. For forecasting on 183 DEV triples, adjusting lineups with teacher-weighted paragraphs scores 0.18289, averaging paragraphs scores 0.18146 and keeping lineups scores 0.17875.
 
 ### Earlier archive and baseline results
 
