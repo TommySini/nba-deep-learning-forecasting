@@ -803,7 +803,7 @@ def check_scout_calendar(packets, frozen_calendar=None):
 
 
 def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False,
-                   audit_order=False, frozen_calendar=None):
+                   audit_order=False, frozen_calendar=None, reports_first=False):
     """Resume one isolated first-party request per game and role, then validate the reports."""
     from concurrent.futures import ThreadPoolExecutor
     from functools import partial
@@ -857,7 +857,8 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
     keys = [k for k in packets if k in train or include_dev][:limit]
 
     if audit_order:
-        _require(not include_dev and not blind_control, "Order audit uses existing TRAIN reports only")
+        _require(not include_dev and not blind_control and not reports_first,
+                 "Order audit uses existing TRAIN reports only")
         original = read_json(run / "reports.json")
         _require(set(keys) <= original.keys(), "Finish the requested TRAIN reports before auditing")
         # Prove that both the exact pregame reports and the original selector
@@ -880,52 +881,70 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
                     print(f"Checked {start + len(group)} of {len(keys)} TRAIN paragraph orders", flush=True)
         return {"checked": len(keys)}
 
+    old = {}
+    for name in ("reports", "targets", "controls"):
+        path = run / (name + ".json")
+        old[name] = read_json(path) if path.exists() else {}
+        _require(old[name].keys() <= set(keys), "Cannot shorten an existing run")
+    _require(blind_control or not (run / "controls.json").exists(), "Resume with --blind-control")
+    _require(all(isinstance(text, str) for report in old["reports"].values() for text in report.values()),
+             "Use a fresh run directory for long-form reports")
+
     def checkpoint():
-        files = {"targets": targets, "screen": dict(rejected=rejected), "reports": reports}
+        files = {"targets": targets, "reports": reports}
         if blind_control:
             files["controls"] = controls
+        # Replaying cached requests after a pause must never shrink a published file.
+        if any(old[name].keys() - data.keys() for name, data in files.items()):
+            return
+        screen = dict(rejected=rejected)
+        if reports_first:
+            screen["pending_teachers"] = sorted((reports.keys() & train) - targets.keys())
+        files["screen"] = screen
         for name, data in files.items():
             path = run / (name + ".json")
             write_json(path.with_suffix(".tmp"), data)
             path.with_suffix(".tmp").replace(path)
 
-    old = read_json(run / "reports.json") if (run / "reports.json").exists() else {}
-    _require(blind_control or not (run / "controls.json").exists(), "Resume with --blind-control")
-    _require(set(old) <= set(keys), "Cannot shorten an existing run")
-    _require(all(isinstance(text, str) for report in old.values() for text in report.values()),
-             "Use a fresh run directory for long-form reports")
-
-    def scout(game):
+    def scout(game, *, stage):
         packet = packets[game]
         request = partial(ask, game)
         try:
-            scouts = research.specialist_reports(packet, request)
-            target = research.hindsight_target(packet, scouts, boxes[game], request) if game in train else None
-            control = research.final_column(scouts, request) if blind_control and game in train else None
+            scouts = reports[game] if stage == "teachers" else research.specialist_reports(packet, request)
+            if stage == "pregame" or game not in train:
+                return scouts, None, None, None
+            target = research.hindsight_target(packet, scouts, boxes[game], request)
+            control = research.final_column(scouts, request) if blind_control else None
             return scouts, target, control, None
         except ValueError as exc:
             return None, None, None, str(exc)
 
-    # Keep only the active games in flight. Each game has an isolated pregame and teacher context.
+    # A second pass can use the same pregame reports for TRAIN supervision.
+    # Only the selector sees the box, in its own isolated request.
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for start in range(0, len(keys), workers):
-            group = keys[start:start + workers]
-            for game, (scouts, target, control, error) in zip(group, pool.map(scout, group)):
-                if error is not None:
-                    rejected[game] = error
-                else:
-                    reports[game] = scouts
-                    if target is not None:
-                        targets[game] = target
-                    if control is not None:
-                        controls[game] = control
-                _require(game not in old or reports.get(game) == old[game], "Changed existing reports")
-            i = start + len(group)
-            if len(rejected) > max(3, i // 5):
-                raise RuntimeError("Too many incomplete or flagged reports")
-            if (i // workers % 2 == 0 or i == len(keys)) and set(old) <= reports.keys():
-                checkpoint()
-                print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
+        for stage in (("pregame", "teachers") if reports_first else ("both",)):
+            todo = [g for g in keys if g in train and g in reports] if stage == "teachers" else keys
+            for start in range(0, len(todo), workers):
+                group = todo[start:start + workers]
+                results = pool.map(partial(scout, stage=stage), group)
+                for game, (scouts, target, control, error) in zip(group, results):
+                    if error is not None:
+                        rejected[game] = error
+                    else:
+                        reports[game] = scouts
+                        if target is not None:
+                            targets[game] = target
+                        if control is not None:
+                            controls[game] = control
+                    for name, data in (("reports", reports), ("targets", targets), ("controls", controls)):
+                        if game in old[name] and (name == "reports" or stage != "pregame"):
+                            _require(data.get(game) == old[name][game], f"Changed existing {name}")
+                i = start + len(group)
+                if len(rejected) > max(3, i // 5):
+                    raise RuntimeError("Too many incomplete or flagged reports")
+                if i // workers % 2 == 0 or i == len(todo):
+                    checkpoint()
+                    print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
     return dict(reports=len(reports), targets=len(targets), rejected=len(rejected))
 
 
@@ -1417,6 +1436,8 @@ def main():
     parser.add_argument("--include-dev", action="store_true", help="specialists: also generate DEV reports without a teacher")
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="specialists: concurrent games")
     parser.add_argument("--blind-control", action="store_true", help="specialists: also write TRAIN columns without highlights")
+    parser.add_argument("--reports-first", action="store_true",
+                        help="specialists: finish all pregame reports before generating TRAIN targets")
     parser.add_argument("--audit-order", action="store_true", help="specialists: recheck TRAIN picks with reordered paragraphs")
     parser.add_argument("--frozen-calendar", type=Path,
                         help="specialists: use the exact Parquet calendar from the validated study snapshot")
@@ -1427,7 +1448,8 @@ def main():
             parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
         print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev,
                                        workers=args.workers, blind_control=args.blind_control,
-                                       audit_order=args.audit_order, frozen_calendar=args.frozen_calendar)))
+                                       audit_order=args.audit_order, frozen_calendar=args.frozen_calendar,
+                                       reports_first=args.reports_first)))
         return
     if args.stage == "forecast-examples" and args.out is None:
         parser.error("forecast-examples requires --out")

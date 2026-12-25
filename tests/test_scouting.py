@@ -641,6 +641,46 @@ class SpecialistTest(unittest.TestCase):
                     pilot.specialist_run(run, stanford=True, audit_order=True)
                 self.assertEqual(api.call_count, 6)
 
+    def test_reports_first_resumes_each_pass_without_losing_prior_targets(self):
+        dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
+                   tipoff="2024-01-20T22:00:00Z")
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"a": self.packet, "b": self.packet, "c": dev})
+            pilot.write_json(run / "postgame.json", {g: {"home": 99} for g in ("a", "b")})
+            options = dict(stanford=True, include_dev=True, blind_control=True, reports_first=True)
+            roles = iter(["home", "away", "matchup"] * 3 + ["pause"] +
+                         ["postmortem", "teacher", "control"] * 2)
+
+            def generate(model, system, prompt, effort):
+                role = next(roles)
+                if role == "pause":
+                    raise RuntimeError("subscription paused")
+                return dict(result=self.ask(role, system, prompt), usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                with self.assertRaisesRegex(ValueError, "TRAIN reports only"):
+                    pilot.specialist_run(run, stanford=True, reports_first=True, audit_order=True)
+                with self.assertRaisesRegex(RuntimeError, "subscription paused"):
+                    pilot.specialist_run(run, **options)
+                self.assertEqual(set(pilot.read_json(run / "reports.json")), {"a", "b", "c"})
+                self.assertEqual(pilot.read_json(run / "screen.json")["pending_teachers"], ["a", "b"])
+                self.assertEqual(pilot.read_json(run / "targets.json"), {})
+                self.assertEqual(pilot.read_json(run / "controls.json"), {})
+                for _ in range(2):
+                    self.assertEqual(pilot.specialist_run(run, **options),
+                                     {"reports": 3, "targets": 2, "rejected": 0})
+                    self.assertEqual(pilot.read_json(run / "screen.json")["pending_teachers"], [])
+                    for key in ("targets", "controls"):
+                        self.assertEqual(set(pilot.read_json(run / (key + ".json"))), {"a", "b"})
+                self.assertEqual(api.call_count, 16)
+                frozen = {p: p.read_bytes() for p in run.iterdir()}
+                with patch.object(research, "hindsight_target", side_effect=RuntimeError("replay paused")):
+                    with self.assertRaisesRegex(RuntimeError, "replay paused"):
+                        pilot.specialist_run(run, **options)
+                self.assertEqual({p: p.read_bytes() for p in run.iterdir()}, frozen)
+                self.assertEqual(api.call_count, 16)
+
     def test_cached_run_separates_dev_and_train(self):
         dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
                    tipoff="2024-01-20T22:00:00Z")
