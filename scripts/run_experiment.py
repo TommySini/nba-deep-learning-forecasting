@@ -193,6 +193,40 @@ def brier(p, y):
     return round(float(np.mean((p - y) ** 2)), 5) if len(y) else None
 
 
+def brier_components(y, probabilities, *, bins=10, balanced=False):
+    """Murphy terms for fixed probability bins, plus the exact within-bin correction.
+
+    Score = uncertainty + calibration - resolution + within_bin. Balancing
+    gives home wins and losses half the total weight each. This describes
+    existing forecasts and never fits a calibration map for later games.
+    """
+    y = np.asarray(y)
+    p = np.asarray(probabilities, dtype=float)
+    if (y.ndim != 1 or not y.size or y.shape != p.shape or not np.isin(y, [0, 1]).all()
+            or not np.all((0 <= p) & (p <= 1))):
+        raise ValueError("Expected one probability per binary outcome")
+    if not isinstance(bins, (int, np.integer)) or bins < 1:
+        raise ValueError("Expected a positive integer bin count")
+    weights = np.full(len(y), 1 / len(y))
+    if balanced:
+        counts = np.bincount(y.astype(int), minlength=2)
+        if not counts.all():
+            raise ValueError("Balancing requires both classes")
+        weights = 0.5 / counts[y.astype(int)]
+
+    # [0, 0.1), [0.1, 0.2), ... with 1.0 included in the last bin.
+    bucket = np.searchsorted(np.arange(1, bins) / bins, p, side="right")
+    mass = np.bincount(bucket, weights)[bucket]
+    mean_p = np.bincount(bucket, weights * p)[bucket] / mass
+    rate = np.bincount(bucket, weights * y)[bucket] / mass
+    base = float(weights @ y)
+    # Grouping continuous probabilities changes squared error even if all
+    # bin averages are correct. Keep the variance and covariance terms.
+    within = (p - mean_p) ** 2 - 2 * (p - mean_p) * (y - rate)
+    return dict(uncertainty=base * (1 - base), calibration=float(weights @ (mean_p - rate) ** 2),
+                resolution=float(weights @ (rate - base) ** 2), within_bin=float(weights @ within))
+
+
 def brier_by_threshold(y, probabilities, edges):
     """Exact portions of squared error from adjacent decision-threshold intervals."""
     y = np.asarray(y)

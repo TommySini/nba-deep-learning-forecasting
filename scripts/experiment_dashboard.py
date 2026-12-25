@@ -259,7 +259,7 @@ TABLE_CONTROLS = """
     const [model, reference, group] = cuts.querySelectorAll("select");
     const signed = n => (n >= 0 ? "+" : "") + n.toFixed(5);
     const draw = () => {{
-      for (const row of cuts.querySelectorAll("tbody tr")) {{
+      for (const row of cuts.querySelectorAll("tbody tr:not([data-term])")) {{
         const scores = data[row.cells[0].textContent].results;
         const a = scores[model.value].score, b = scores[reference.value].score;
         row.cells[2].textContent = a.toFixed(5);
@@ -268,6 +268,20 @@ TABLE_CONTROLS = """
       }}
       const scores = data[group.value].results;
       const a = scores[model.value], b = scores[reference.value];
+      const breakdown = cuts.querySelector(".components");
+      if (breakdown) {{
+        const weight = breakdown.querySelector("input").checked ? "balanced" : "ordinary";
+        const bins = breakdown.querySelector("select").value;
+        const first = a.components[weight], second = b.components[weight];
+        for (const row of breakdown.querySelectorAll("[data-term]")) {{
+          const key = row.dataset.term;
+          const term = result => key === "score" ? result.score : result.bins[bins][key];
+          const x = term(first), y = term(second);
+          row.cells[1].textContent = x.toFixed(5);
+          row.cells[2].textContent = y.toFixed(5);
+          row.cells[3].textContent = signed(x - y);
+        }}
+      }}
       const shifts = a.costs.map((x, i) => x - b.costs[i]);
       const unit = 50 / Math.max(.00001, ...shifts.map(Math.abs));
       cuts.querySelectorAll(".cut-row").forEach((row, i) => {{
@@ -468,6 +482,26 @@ def threshold_panel(study):
     rows = "".join(f'<tr><td>{g}</td><td>{data[g]["n"]:,}</td><td></td><td></td><td></td></tr>' for g in GROUPS)
     bars = "".join(f'<div class="cut-row"><span>{i}–{i+20}%</span><div><i></i></div><output></output></div>'
                    for i in range(0, 100, 20))
+    breakdown = ""
+    if any("components" in row for v in data.values() for row in v["results"].values()):
+        if any("components" not in row for v in data.values() for row in v["results"].values()):
+            raise ValueError("Missing Brier components")
+        terms = {"uncertainty": "Base uncertainty", "calibration": "+ Calibration error",
+                 "resolution": "− Resolution", "within_bin": "+ Within bins", "score": "= Brier"}
+        body = "".join(f'<tr data-term="{key}"><td>{text}</td><td></td><td></td><td></td></tr>'
+                       for key, text in terms.items())
+        breakdown = (
+            '<section class="components"><h3>Calibration and resolution</h3>'
+            '<p class="lede">Calibration error measures how far forecast probabilities are from actual home win '
+            'rates in each bin. Higher resolution means the bins separate games with different win rates. '
+            'Subtract the resolution row. The within-bin term keeps the total exact for unrounded forecasts.</p>'
+            '<div class="study-search"><label>Probability bins <select><option>5</option>'
+            '<option selected>10</option><option>20</option></select></label>'
+            '<label><input type="checkbox"> Give home wins and losses equal total weight in this table</label></div>'
+            '<div class="wide"><table class="stack"><thead><tr><th>Term</th><th>Forecast</th>'
+            f'<th>Reference</th><th>Difference</th></tr></thead><tbody>{body}</tbody></table></div>'
+            '<p class="note">Small bins can exaggerate calibration error and resolution. Change the number '
+            'of bins to check stability. All calculations use the same fixed forecasts.</p></section>')
     return (f'<details class="cuts" data-costs="{escape(json.dumps(data))}">'
             '<summary>Where does the Brier gap come from?</summary>'
             '<p class="lede">Compare two forecasts on identical priced games. TRAIN shows 2022–23 forecasts from '
@@ -476,12 +510,12 @@ def threshold_panel(study):
             '<label>Compare with <select><option>Moneyline</option><option>Lineups</option></select></label></div>'
             '<div class="wide"><table class="stack"><thead><tr><th>Group</th><th>Games</th><th>Forecast</th>'
             f'<th>Reference</th><th>Difference</th></tr></thead><tbody>{rows}</tbody></table></div>'
-            f'<label>Show thresholds for <select>{groups}</select></label>'
+            f'<label>Explore decisions and calibration on <select>{groups}</select></label>'
             '<p class="lede">Each bar shows how much a range of decision thresholds contributes to the difference '
             'in Brier. Each threshold uses all the same games. For example, at 60% a forecast calls a home win '
             'only above 60%. A false home pick costs more than a missed home win at that threshold.</p>'
             f'<div class="cut-chart"><p class="note">← Forecast better · Reference better →</p>{bars}'
-            '<p class="note" aria-live="polite"></p></div></details>')
+            f'<p class="note" aria-live="polite"></p></div>{breakdown}</details>')
 
 
 def render_study(study):

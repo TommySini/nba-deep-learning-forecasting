@@ -12,7 +12,7 @@ from scipy.special import ndtr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from experiment_dashboard import GROUPS, pilot_panel, render_study, scorecard, threshold_panel
-from run_experiment import (brier_by_threshold, injury_difference, injury_features, net_rating_prior,
+from run_experiment import (brier_by_threshold, brier_components, injury_difference, injury_features, net_rating_prior,
                             previous_season_adjustment, score, simultaneous_brier)
 from run_gradient_boosting import FEATURE_NAMES
 from train_report_conditioned_network import (Forecaster, combine_forecasts, fine_tune_reports,
@@ -30,6 +30,37 @@ class SearchIntervalsTest(unittest.TestCase):
     def estimate(self, forecasts=None, groups=None):
         return simultaneous_brier(self.y, self.days, forecasts or self.models,
                                   groups or self.groups, ["stats"], repeats=1000)
+
+    def test_murphy_terms_preserve_continuous_brier_with_and_without_balancing(self):
+        y = np.array([0, 0, 1, 1, 1, 1])
+        p = np.array([0, .21, .29, .45, .88, 1])
+        for bins in (1, 5, 10, 20):
+            for balanced in (False, True):
+                terms = brier_components(y, p, bins=bins, balanced=balanced)
+                weights = np.where(y, 1, 2) if balanced else None
+                score = np.average((p - y) ** 2, weights=weights)
+                self.assertAlmostEqual(terms["uncertainty"] + terms["calibration"]
+                                       - terms["resolution"] + terms["within_bin"], score)
+                if balanced:
+                    self.assertAlmostEqual(terms["uncertainty"], .25)
+        self.assertLess(brier_components(y, p)["within_bin"], 0)
+        # Duplicating every minority outcome implements equal class weighting.
+        for k, value in brier_components(y, p, balanced=True).items():
+            self.assertAlmostEqual(value, brier_components(np.r_[y, y[:2]], np.r_[p, p[:2]])[k])
+
+    def test_murphy_terms_cover_bin_edges_constant_forecasts_and_bad_inputs(self):
+        perfect = brier_components([0, 1], [0, 1])
+        self.assertEqual(perfect, dict(uncertainty=.25, calibration=0, resolution=.25, within_bin=0))
+        self.assertAlmostEqual(brier_components([0, 1], [.29, .3])["resolution"], .25)
+        flat = brier_components([1, 1], [.5, .5])
+        self.assertEqual(flat, dict(uncertainty=0, calibration=.25, resolution=0, within_bin=0))
+        for y, p in [([], []), ([0], []), ([0], [np.nan]), ([2], [0]), ([1], [-.1])]:
+            with self.assertRaises(ValueError):
+                brier_components(y, p)
+        with self.assertRaises(ValueError):
+            brier_components([1], [.1], balanced=True)
+        with self.assertRaises(ValueError):
+            brier_components([1], [.1], bins=0)
 
     def test_threshold_contributions_sum_to_every_loss(self):
         probabilities = np.linspace(0, 1, len(self.y))
@@ -380,6 +411,14 @@ class AvailabilityTest(unittest.TestCase):
         self.assertNotIn("<Text>", html)
         self.assertIn("&lt;Text&gt;", html)
         self.assertEqual(html.count('class="cut-row"'), 5)
+        self.assertNotIn('class="components"', html)
+        data["DEV"]["results"]["Lineups"]["components"] = {}
+        with self.assertRaisesRegex(ValueError, "Missing Brier components"):
+            threshold_panel(study)
+        for item in data.values():
+            for row in item["results"].values():
+                row["components"] = {}
+        self.assertEqual(threshold_panel(study).count('data-term="'), 5)
         del data["TRAIN"]["results"]["Lineups"]
         with self.assertRaisesRegex(ValueError, "Missing models"):
             threshold_panel(study)
