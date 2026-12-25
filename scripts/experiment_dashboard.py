@@ -200,7 +200,16 @@ h2 {{ font-size: 21px; margin: 44px 0 6px; }}
 .study-search {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 18px 0; }}
 .study-search input[type="search"] {{ flex: 1; min-width: min(215px, 100%); box-sizing: border-box; }}
 .study-search output {{ color: var(--sp-muted); font-variant-numeric: tabular-nums; }}
-.study-search input[type="search"], .pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
+.cuts {{ margin: 24px 0; border: 1px solid var(--sp-border); border-radius: var(--sp-radius); padding: 14px; }}
+.cuts summary {{ cursor: pointer; font-weight: 650; }}
+.cuts label {{ display: block; min-width: 0; font-size: 14px; }}
+.cuts > label {{ margin-top: 1em; }}
+.cut-chart {{ max-width: 720px; font-variant-numeric: tabular-nums; }}
+.cut-row {{ display: grid; grid-template-columns: 6em 1fr 6em; align-items: center; padding: .35em 0; font-size: 14px; }}
+.cut-row div {{ background: linear-gradient(to right, transparent calc(50% - 1px), var(--sp-muted) 50%, transparent calc(50% + 1px)), var(--sp-surface); }}
+.cut-row i {{ display: block; height: .9em; }}
+.cut-row output {{ text-align: right; }}
+.study-search input[type="search"], .cuts select, .pilot select {{ color: inherit; background: var(--sp-surface); font: inherit; padding: 5px 8px;
   border: 1px solid var(--sp-border); border-radius: var(--sp-radius); max-width: 100%; }}
 .pilot tbody tr:hover {{ background: var(--sp-surface); }}
 .pilot td:nth-child(5) {{ background: var(--sp-surface); font-weight: 600; }}
@@ -244,6 +253,37 @@ ul {{ padding-left: 20px; }}
 """
 
 TABLE_CONTROLS = """
+  const cuts = document.querySelector("details.cuts");
+  if (cuts) {{
+    const data = JSON.parse(cuts.dataset.costs);
+    const [model, reference, group] = cuts.querySelectorAll("select");
+    const signed = n => (n >= 0 ? "+" : "") + n.toFixed(5);
+    const draw = () => {{
+      for (const row of cuts.querySelectorAll("tbody tr")) {{
+        const scores = data[row.cells[0].textContent].results;
+        const a = scores[model.value].score, b = scores[reference.value].score;
+        row.cells[2].textContent = a.toFixed(5);
+        row.cells[3].textContent = b.toFixed(5);
+        row.cells[4].textContent = signed(a - b);
+      }}
+      const scores = data[group.value].results;
+      const a = scores[model.value], b = scores[reference.value];
+      const shifts = a.costs.map((x, i) => x - b.costs[i]);
+      const unit = 50 / Math.max(.00001, ...shifts.map(Math.abs));
+      cuts.querySelectorAll(".cut-row").forEach((row, i) => {{
+        const bar = row.querySelector("i"), amount = shifts[i];
+        bar.style.backgroundColor = amount < 0 ? "var(--s1)" : "var(--s2)";
+        bar.style.marginLeft = (50 + Math.min(0, amount * unit)) + "%";
+        bar.style.width = (Math.abs(amount) * unit) + "%";
+        row.querySelector("output").textContent = signed(amount);
+      }});
+      cuts.querySelector(".cut-chart p:last-child").textContent =
+        "Total " + signed(a.score - b.score) + " · AUC " + a.auc.toFixed(3) + " vs " + b.auc.toFixed(3) +
+        ". Higher AUC means the model ranks home wins above losses more often.";
+    }};
+    cuts.addEventListener("change", draw);
+    draw();
+  }}
   const search = document.querySelector("#panel-search");
   if (search) {{
     const count = document.querySelector("#panel-count");
@@ -414,6 +454,36 @@ def preview_coverage(coverage):
             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
+def threshold_panel(study):
+    """Show exact Brier contributions on the same quoted games at every threshold."""
+    costs = study.get("reasoning", {}).get("thresholds")
+    if not costs:
+        return ""
+    data = {group: costs[group] for group in GROUPS}
+    names = list(data["DEV"]["results"])
+    if any(set(v["results"]) != set(names) for v in data.values()):
+        raise ValueError("Missing models in threshold data")
+    models = "".join(f'<option>{escape(name)}</option>' for name in names)
+    groups = "".join(f'<option{" selected" if g == "DEV" else ""}>{g}</option>' for g in GROUPS)
+    rows = "".join(f'<tr><td>{g}</td><td>{data[g]["n"]:,}</td><td></td><td></td><td></td></tr>' for g in GROUPS)
+    bars = "".join(f'<div class="cut-row"><span>{i}–{i+20}%</span><div><i></i></div><output></output></div>'
+                   for i in range(0, 100, 20))
+    return (f'<details class="cuts" data-costs="{escape(json.dumps(data))}">'
+            '<summary>Where does the Brier gap come from?</summary>'
+            '<p class="lede">Compare two forecasts on identical priced games. TRAIN shows 2022–23 forecasts from '
+            'earlier seasons. Report groups require all three scouts for every reader shown.</p>'
+            f'<div class="study-search"><label>Forecast <select>{models}</select></label>'
+            '<label>Compare with <select><option>Moneyline</option><option>Lineups</option></select></label></div>'
+            '<div class="wide"><table class="stack"><thead><tr><th>Group</th><th>Games</th><th>Forecast</th>'
+            f'<th>Reference</th><th>Difference</th></tr></thead><tbody>{rows}</tbody></table></div>'
+            f'<label>Show thresholds for <select>{groups}</select></label>'
+            '<p class="lede">Each bar shows how much a range of decision thresholds contributes to the difference '
+            'in Brier. Each threshold uses all the same games. For example, at 60% a forecast calls a home win '
+            'only above 60%. A false home pick costs more than a missed home win at that threshold.</p>'
+            f'<div class="cut-chart"><p class="note">← Forecast better · Reference better →</p>{bars}'
+            '<p class="note" aria-live="polite"></p></div></details>')
+
+
 def render_study(study):
     """A standalone TRAIN/DEV scorecard using the dashboard's matched-cohort tables."""
     tiles = "".join(f'<div class="tile"><span class="label">{escape(label)}</span>'
@@ -436,7 +506,7 @@ def render_study(study):
             '<h1>What improves the forecast?</h1>'
             f'<p class="lede">{escape(study["summary"])}</p><div class="tiles">{tiles}</div>'
             f'<h2>Findings</h2><ul class="lede">{notes}</ul>'
-            f'{preview_coverage(coverage)}<h2>Matched games</h2>'
+            f'{preview_coverage(coverage)}{threshold_panel(study)}<h2>Matched games</h2>'
             '<p class="lede">Lower Brier scores are better. The last column shows the difference on the '
             'paired DEV games and a 95% interval from resampling game dates. Negative values favor the row. '
             'Use the selector in each table to change the comparison.</p>'

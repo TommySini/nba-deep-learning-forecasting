@@ -193,6 +193,22 @@ def brier(p, y):
     return round(float(np.mean((p - y) ** 2)), 5) if len(y) else None
 
 
+def brier_by_threshold(y, probabilities, edges):
+    """Exact portions of squared error from adjacent decision-threshold intervals."""
+    y = np.asarray(y)
+    p = np.asarray(probabilities, dtype=float)
+    cuts = np.asarray(edges, dtype=float)
+    if y.ndim != 1 or y.shape != p.shape or not np.isin(y, [0, 1]).all() or not np.all((0 <= p) & (p <= 1)):
+        raise ValueError("Expected one probability per binary outcome")
+    if cuts.ndim != 1 or len(cuts) < 2 or cuts[0] != 0 or cuts[-1] != 1 or not np.all(np.diff(cuts) > 0):
+        raise ValueError("Thresholds must increase from zero to one")
+    # A false positive costs 2t, a false negative 2(1-t). Integrate up to
+    # the forecast for a loss and from the forecast onward for a win.
+    left, right = cuts[:-1], cuts[1:]
+    boundary = np.clip(p[:, None], left, right)
+    return np.where(y[:, None] == 0, boundary**2 - left**2, (1 - boundary)**2 - (1 - right)**2)
+
+
 def simultaneous_brier(y, dates, forecasts, groups, references, *, repeats=10_000, seed=230):
     """Compare a fixed collection of forecasts on overlapping groups of the same games.
 

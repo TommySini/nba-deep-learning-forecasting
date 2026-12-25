@@ -11,8 +11,8 @@ import torch
 from scipy.special import ndtr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from experiment_dashboard import GROUPS, pilot_panel, render_study, scorecard
-from run_experiment import (injury_difference, injury_features, net_rating_prior,
+from experiment_dashboard import GROUPS, pilot_panel, render_study, scorecard, threshold_panel
+from run_experiment import (brier_by_threshold, injury_difference, injury_features, net_rating_prior,
                             previous_season_adjustment, score, simultaneous_brier)
 from run_gradient_boosting import FEATURE_NAMES
 from train_report_conditioned_network import (Forecaster, combine_forecasts, fine_tune_reports,
@@ -30,6 +30,20 @@ class SearchIntervalsTest(unittest.TestCase):
     def estimate(self, forecasts=None, groups=None):
         return simultaneous_brier(self.y, self.days, forecasts or self.models,
                                   groups or self.groups, ["stats"], repeats=1000)
+
+    def test_threshold_contributions_sum_to_every_loss(self):
+        probabilities = np.linspace(0, 1, len(self.y))
+        steps = np.linspace(0, 1, 6)
+        portions = brier_by_threshold(self.y, probabilities, steps)
+        self.assertTrue((portions >= 0).all())
+        np.testing.assert_allclose(portions.sum(axis=1), (self.y - probabilities)**2)
+        reverse = brier_by_threshold(1 - self.y, 1 - probabilities, steps)
+        np.testing.assert_allclose(portions, reverse[:, ::-1], atol=1e-14)
+        tied = brier_by_threshold([0, 1], [.5, .5], [0, .5, 1])
+        np.testing.assert_allclose(tied, [[.25, 0], [0, .25]])
+        for cuts in ([.2, 1], [0, .9], [0, .5, .5, 1]):
+            with self.assertRaises(ValueError):
+                brier_by_threshold(self.y, probabilities, cuts)
 
     def test_overlapping_groups_share_draws_and_cover_each_mean(self):
         result = self.estimate()
@@ -346,6 +360,19 @@ class AvailabilityTest(unittest.TestCase):
         comparison["n"] = 1
         with self.assertRaises(ValueError):
             pilot_panel(panel)
+
+    def test_threshold_panel_matches_models_and_hides_other_partitions(self):
+        self.assertEqual(threshold_panel({}), "")
+        data = {g: {"n": 8, "results": {"Lineups": {}, "Moneyline": {}, "<Text>": {}}} for g in GROUPS}
+        study = {"reasoning": {"thresholds": {**data, "TEST": "hidden"}}}
+        html = threshold_panel(study)
+        self.assertNotIn("TEST", html)
+        self.assertNotIn("<Text>", html)
+        self.assertIn("&lt;Text&gt;", html)
+        self.assertEqual(html.count('class="cut-row"'), 5)
+        del data["TRAIN"]["results"]["Lineups"]
+        with self.assertRaisesRegex(ValueError, "Missing models"):
+            threshold_panel(study)
 
     def test_pilot_reference_requires_the_same_set_of_games(self):
         change = {"n": 2, "delta": .01, "day_ci95": [-.02, .03]}
