@@ -339,6 +339,10 @@ class BedrockTransportTests(unittest.TestCase):
 
 class SpecialistTest(unittest.TestCase):
     def setUp(self):
+        # These fixtures describe invented games. Never join them to local
+        # injury reports that happen to be installed on the developer's Mac.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(pilot, "ROOT", root))
         stamp = "2022-12-10T21:00:00Z"
         self.packet = dict(split="train", game_date="2022-12-10", cutoff=stamp, tipoff="2022-12-10T22:00:00Z",
                            source={s: [stamp] for s in ("home", "away", "injury")},
@@ -465,6 +469,58 @@ class SpecialistTest(unittest.TestCase):
                     pilot.specialist_run(run, stanford=True)
                 api.assert_not_called()
             self.assertFalse((run / "responses.jsonl").exists())
+
+    def test_frozen_calendar_requires_exact_coverage_before_generating(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        run = pilot.ROOT
+        packets = {"alpha": self.packet, "beta": self.packet}
+        pilot.write_json(run / "pregame.json", packets)
+        pilot.write_json(run / "postgame.json", {k: {"home": 99} for k in packets})
+        path = run / "calendar.parquet"
+        a, b = [dict(game_id=g, game_date_et=p["game_date"], split=p["split"],
+                     cutoff_utc=research.timestamp(p["cutoff"])) for g, p in packets.items()]
+        pq.write_table(pa.Table.from_pylist([a, b]), path)
+        pilot.check_scout_calendar(packets, path)
+        early = research.timestamp("2022-12-10T20:59:55Z")
+        for rows in ([a], [a, a], [a, b, b], [a, dict(b, split="dev")],
+                     [a, dict(b, game_date_et="2022-12-11")], [a, dict(b, cutoff_utc=early)]):
+            with self.subTest(rows=rows), patch.object(pilot, "stanford_completion") as api:
+                pq.write_table(pa.Table.from_pylist(rows), path)
+                with self.assertRaisesRegex(ValueError, "(?i)frozen calendar"):
+                    pilot.specialist_run(run, stanford=True, limit=1, frozen_calendar=path)
+                api.assert_not_called()
+
+    def test_frozen_calendar_keeps_stricter_cutoffs_and_requires_explicit_replay(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        same = research.timestamp(self.packet["cutoff"])
+        early = research.timestamp("2022-12-10T20:59:55Z")
+        packets = {"alpha": self.packet}
+        frozen = pilot.ROOT / "snapshot.parquet"
+        current = pilot.ROOT / "data/supplements/injury_reports.parquet"
+        current.parent.mkdir(parents=True)
+        pq.write_table(pa.table({"game_id": ["alpha"], "cutoff_utc": [early]}), current)
+        pq.write_table(pa.table({"game_id": ["alpha"], "cutoff_utc": [same], "split": ["train"],
+                                 "game_date_et": [self.packet["game_date"]]}), frozen)
+        with self.assertRaisesRegex(ValueError, "injury report cutoff"):
+            pilot.check_scout_calendar(packets, frozen)
+
+        read = pq.read_table
+
+        def local(path, **kwargs):
+            if path == current:
+                raise PermissionError("Injury supplement inaccessible")
+            return read(path, **kwargs)
+
+        with patch.object(pq, "read_table", side_effect=local):
+            with self.assertRaises(PermissionError):
+                pilot.check_scout_calendar(packets)
+            with patch("sys.stderr") as warning:
+                pilot.check_scout_calendar(packets, frozen)
+                self.assertTrue(warning.write.called)
 
     def test_concurrent_games_keep_separate_prompts_and_receipts(self):
         with tempfile.TemporaryDirectory() as temp:

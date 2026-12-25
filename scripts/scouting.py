@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 import random
 import re
+import sys
 import tarfile
 from urllib.parse import quote
 
@@ -764,8 +765,45 @@ def stanford_completion(model, system, prompt, *, effort=None):
     return response
 
 
+def check_scout_calendar(packets, frozen_calendar=None):
+    """Check the entire cohort, even if only a few requests will be made."""
+    supplement = ROOT / "data/supplements/injury_reports.parquet"
+    if not packets or (frozen_calendar is None and not supplement.is_file()):
+        return
+    import pyarrow.parquet as pq
+
+    filters = [("game_id", "in", list(packets))]
+    if frozen_calendar is not None:
+        rows = pq.read_table(frozen_calendar, filters=filters,
+                             columns=["game_id", "cutoff_utc", "split", "game_date_et"]).to_pylist()
+        _require(len(rows) == len(packets) and {r["game_id"] for r in rows} == packets.keys(),
+                 "Frozen calendar must cover every scouting game exactly once")
+        for row in rows:
+            game = row["game_id"]
+            packet = packets[game]
+            _require(research.timestamp(packet["cutoff"]) == row["cutoff_utc"]
+                     and packet["split"] == row["split"] and packet["game_date"] == str(row["game_date_et"]),
+                     f"Scouting packet differs from the frozen calendar for {game}")
+
+    # A later correction can move tipoff earlier. Honor the tighter deadline
+    # whenever the supplement is available, including during a frozen replay.
+    if not supplement.is_file():
+        return
+    try:
+        clocks = pq.read_table(supplement, columns=["game_id", "cutoff_utc"], filters=filters)
+    except PermissionError:
+        if frozen_calendar is None:
+            raise
+        print("Injury supplement inaccessible. Checked every packet against the frozen calendar.", file=sys.stderr)
+        return
+    for row in clocks.to_pylist():
+        game = row["game_id"]
+        _require(research.timestamp(packets[game]["cutoff"]) <= row["cutoff_utc"],
+                 f"Scouting packet exceeds the injury report cutoff for {game}")
+
+
 def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False,
-                   audit_order=False):
+                   audit_order=False, frozen_calendar=None):
     """Resume one isolated first-party request per game and role, then validate the reports."""
     from concurrent.futures import ThreadPoolExecutor
     from functools import partial
@@ -779,18 +817,7 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
     _require(set(boxes) == train, "Postgame data must match TRAIN exactly")
     for packet in packets.values():
         research.validate_specialist_packet(packet)
-    # A schedule correction can move tipoff earlier. The receipt then has
-    # a tighter deadline than the one embedded in an older scouting packet.
-    supplement = ROOT / "data/supplements/injury_reports.parquet"
-    if packets and supplement.is_file():
-        import pyarrow.parquet as pq
-
-        clocks = pq.read_table(supplement, columns=["game_id", "cutoff_utc"],
-                               filters=[("game_id", "in", list(packets))])
-        for row in clocks.to_pylist():
-            game = row["game_id"]
-            _require(research.timestamp(packets[game]["cutoff"]) <= row["cutoff_utc"],
-                     f"Scouting packet exceeds the injury report cutoff for {game}")
+    check_scout_calendar(packets, frozen_calendar)
     model = "claude-sonnet-4-6"
     primary = run / "responses.jsonl"
     receipts = run / "order_audit.jsonl" if audit_order else primary
@@ -1391,6 +1418,8 @@ def main():
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="specialists: concurrent games")
     parser.add_argument("--blind-control", action="store_true", help="specialists: also write TRAIN columns without highlights")
     parser.add_argument("--audit-order", action="store_true", help="specialists: recheck TRAIN picks with reordered paragraphs")
+    parser.add_argument("--frozen-calendar", type=Path,
+                        help="specialists: use the exact Parquet calendar from the validated study snapshot")
     parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
     if args.stage == "specialists":
@@ -1398,7 +1427,7 @@ def main():
             parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
         print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev,
                                        workers=args.workers, blind_control=args.blind_control,
-                                       audit_order=args.audit_order)))
+                                       audit_order=args.audit_order, frozen_calendar=args.frozen_calendar)))
         return
     if args.stage == "forecast-examples" and args.out is None:
         parser.error("forecast-examples requires --out")

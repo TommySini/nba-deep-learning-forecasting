@@ -1330,86 +1330,86 @@
       "Fixed text blend": 0.20502965,
       "Source-aware network": 0.20729349
     },
-    "notes": ["Across 288 distinct forecasts and five groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20384. On 246 games with scout inputs the lowest is 0.18782. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 163 DEV games with three reports, the frozen adjustment scored 0.17265 versus 0.17442 for lineups and 0.17475 for the market. The change from lineups has a simultaneous 95% interval from -0.00950 to +0.00595.", "On 68 DEV games added since the first 95, the frozen adjustment scored 0.17225 versus 0.16747 for lineups and 0.17808 for the market. The change from lineups has a simultaneous 95% interval from -0.00658 to +0.01613.", "On the same 163 DEV games, Compact Qwen scored 0.17966 for forecasting alone, 0.18043 with blind writing and 0.18045 with guided writing. The network combining guided forecasts with lineups scored 0.17339, compared to 0.17442 for lineups and 0.17475 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
+    "notes": ["Across 304 distinct forecasts and five groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20384. On 246 games with scout inputs the lowest is 0.18782. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 163 DEV games with three reports, the frozen adjustment scored 0.17265 versus 0.17442 for lineups and 0.17475 for the market. The change from lineups has a simultaneous 95% interval from -0.00950 to +0.00595.", "On 68 DEV games added since the first 95, the frozen adjustment scored 0.17225 versus 0.16747 for lineups and 0.17808 for the market. The change from lineups has a simultaneous 95% interval from -0.00658 to +0.01613.", "On the same 163 DEV games, Compact Qwen scored 0.17966 for forecasting alone, 0.18043 with blind writing and 0.18045 with guided writing. The network combining guided forecasts with lineups scored 0.17339, compared to 0.17442 for lineups and 0.17475 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
     "method": "All final base fits use the 13,208 games from 2012–13 to 2022–23. DEV covers 2023–24 through January 15, 2025. TRAIN OOF shows predictions from earlier seasons. The shared-preview tables start in 2015–16 with 9,519 games. The second-stage checks start in 2018–19 with 5,829 after allowing three seasons to fit the combinations. A dash means a complete series is unavailable. The second and fourth columns apply the same mask to every model. The market is blank where prices are incomplete. Comparisons use 10,000 date bootstrap samples and remain exploratory after trying many settings. The snapshots contain historical publisher timestamps. Name masking cannot establish a clean language-model cutoff.",
     "panels": [
       {
         "title": "After comparing forecasts · all priced games",
-        "note": "Screen 288 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 304 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 1228, "DEV": 1794, "DEV with reports": 1789},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · quoted", "DEV": "DEV", "DEV with reports": "DEV · quoted"},
         "controls": {},
         "dates": {"DEV with reports": ["2023-10-24", "2025-01-15"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.2211965, "DEV": 0.20413474, "DEV with reports": 0.20421831, "market_delta": {"n": 1789, "delta": 0.00280204, "day_ci95": [-0.00247721, 0.00808129]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.21736614, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00280204, "day_ci95": [-0.00808129, 0.00247721]}},
-          "TRAIN minimum · Compact Qwen · can the gate learn to rank similar games? / No text · middle thresholds": {"TRAIN": 0.21921085, "TRAIN with reports": 0.2193041, "DEV": 0.20653703, "DEV with reports": 0.20662448, "network_delta": {"n": 1789, "delta": 0.00240617, "day_ci95": [-0.00069149, 0.00550382]}, "market_delta": {"n": 1789, "delta": 0.00520821, "day_ci95": [-0.00015985, 0.01057626]}},
-          "DEV minimum · One team PDF · initial 163 games / PDF reader first": {"TRAIN": 0.22101024, "TRAIN with reports": 0.22120256, "DEV": 0.20375824, "DEV with reports": 0.20384076, "network_delta": {"n": 1789, "delta": -0.00037756, "day_ci95": [-0.00133418, 0.00057907]}, "market_delta": {"n": 1789, "delta": 0.00242448, "day_ci95": [-0.00285848, 0.00770745]}}
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.2211965, "DEV": 0.20413474, "DEV with reports": 0.20421831, "market_delta": {"n": 1789, "delta": 0.00280204, "day_ci95": [-0.00247878, 0.00808286]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.21736614, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00280204, "day_ci95": [-0.00808286, 0.00247878]}},
+          "TRAIN minimum · Compact Qwen · can the gate learn to rank similar games? / No text · middle thresholds": {"TRAIN": 0.21921085, "TRAIN with reports": 0.2193041, "DEV": 0.20653703, "DEV with reports": 0.20662448, "network_delta": {"n": 1789, "delta": 0.00240617, "day_ci95": [-0.00069241, 0.00550474]}, "market_delta": {"n": 1789, "delta": 0.00520821, "day_ci95": [-0.00016144, 0.01057785]}},
+          "DEV minimum · One team PDF · initial 163 games / PDF reader first": {"TRAIN": 0.22101024, "TRAIN with reports": 0.22120256, "DEV": 0.20375824, "DEV with reports": 0.20384076, "network_delta": {"n": 1789, "delta": -0.00037756, "day_ci95": [-0.00133447, 0.00057935]}, "market_delta": {"n": 1789, "delta": 0.00242448, "day_ci95": [-0.00286005, 0.00770901]}}
         },
         "simultaneous": true
       },
       {
         "title": "After comparing forecasts · all scout inputs",
-        "note": "Screen 288 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 304 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 246},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · all scout inputs", "DEV": "DEV", "DEV with reports": "DEV · all scout inputs"},
         "controls": {},
         "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.21404599, "DEV": 0.20413474, "DEV with reports": 0.19057023, "market_delta": {"n": 246, "delta": -0.00073677, "day_ci95": [-0.01727483, 0.01580129]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00073677, "day_ci95": [-0.01580129, 0.01727483]}},
-          "TRAIN minimum · Qwen2.5 0.5B · are the highlights predictable from format alone? / Network · format": {"TRAIN": 0.21990332, "TRAIN with reports": 0.20838665, "DEV": 0.20521513, "DEV with reports": 0.19844917, "network_delta": {"n": 246, "delta": 0.00787894, "day_ci95": [-0.00475846, 0.02051635]}, "market_delta": {"n": 246, "delta": 0.00714217, "day_ci95": [-0.01079764, 0.02508198]}},
-          "DEV minimum · One team PDF · initial 163 games / PDF reader first": {"TRAIN": 0.22101024, "TRAIN with reports": 0.2138988, "DEV": 0.20375824, "DEV with reports": 0.1878245, "network_delta": {"n": 246, "delta": -0.00274572, "day_ci95": [-0.0096397, 0.00414825]}, "market_delta": {"n": 246, "delta": -0.00348249, "day_ci95": [-0.02040258, 0.01343759]}}
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.21404599, "DEV": 0.20413474, "DEV with reports": 0.19057023, "market_delta": {"n": 246, "delta": -0.00073677, "day_ci95": [-0.01727973, 0.01580619]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00073677, "day_ci95": [-0.01580619, 0.01727973]}},
+          "TRAIN minimum · Qwen2.5 0.5B · are the highlights predictable from format alone? / Network · format": {"TRAIN": 0.21990332, "TRAIN with reports": 0.20838665, "DEV": 0.20521513, "DEV with reports": 0.19844917, "network_delta": {"n": 246, "delta": 0.00787894, "day_ci95": [-0.00476221, 0.02052009]}, "market_delta": {"n": 246, "delta": 0.00714217, "day_ci95": [-0.01080296, 0.0250873]}},
+          "DEV minimum · One team PDF · initial 163 games / PDF reader first": {"TRAIN": 0.22101024, "TRAIN with reports": 0.2138988, "DEV": 0.20375824, "DEV with reports": 0.1878245, "network_delta": {"n": 246, "delta": -0.00274572, "day_ci95": [-0.00964174, 0.0041503]}, "market_delta": {"n": 246, "delta": -0.00348249, "day_ci95": [-0.0204076, 0.01344261]}}
         },
         "simultaneous": true
       },
       {
         "title": "After comparing forecasts · no team PDF",
-        "note": "Screen 288 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 304 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 57, "DEV": 1794, "DEV with reports": 90},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · no team PDF", "DEV": "DEV", "DEV with reports": "DEV · no team PDF"},
         "controls": {},
         "dates": {"DEV with reports": ["2023-11-10", "2025-01-13"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.26562765, "DEV": 0.20413474, "DEV with reports": 0.19963344, "market_delta": {"n": 90, "delta": -0.0009608, "day_ci95": [-0.03326902, 0.03134743]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.26125664, "DEV": null, "DEV with reports": 0.20059423, "network_delta": {"n": 90, "delta": 0.0009608, "day_ci95": [-0.03134743, 0.03326902]}},
-          "TRAIN minimum · Qwen2.5 0.5B · what survives each layer? / Paragraphs at layer 23": {"TRAIN": 0.22637, "TRAIN with reports": 0.22607266, "DEV": 0.21676123, "DEV with reports": 0.25681574, "network_delta": {"n": 90, "delta": 0.05718231, "day_ci95": [-0.01277728, 0.1271419]}, "market_delta": {"n": 90, "delta": 0.05622151, "day_ci95": [-0.00667705, 0.11912006]}},
-          "DEV minimum · Can a preview stand in for the scouts? / Use actual readings where possible": {"TRAIN": 0.2214591, "TRAIN with reports": 0.27083471, "DEV": 0.20398283, "DEV with reports": 0.19651526, "network_delta": {"n": 90, "delta": -0.00311817, "day_ci95": [-0.02716184, 0.02092549]}, "market_delta": {"n": 90, "delta": -0.00407897, "day_ci95": [-0.0430852, 0.03492726]}}
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.26562765, "DEV": 0.20413474, "DEV with reports": 0.19963344, "market_delta": {"n": 90, "delta": -0.0009608, "day_ci95": [-0.0332786, 0.03135701]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.26125664, "DEV": null, "DEV with reports": 0.20059423, "network_delta": {"n": 90, "delta": 0.0009608, "day_ci95": [-0.03135701, 0.0332786]}},
+          "TRAIN minimum · Qwen2.5 0.5B · what survives each layer? / Paragraphs at layer 23": {"TRAIN": 0.22637, "TRAIN with reports": 0.22607266, "DEV": 0.21676123, "DEV with reports": 0.25681574, "network_delta": {"n": 90, "delta": 0.05718231, "day_ci95": [-0.01279803, 0.12716264]}, "market_delta": {"n": 90, "delta": 0.05622151, "day_ci95": [-0.0066957, 0.11913872]}},
+          "DEV minimum · Can a preview stand in for the scouts? / Use actual readings where possible": {"TRAIN": 0.2214591, "TRAIN with reports": 0.27083471, "DEV": 0.20398283, "DEV with reports": 0.19651526, "network_delta": {"n": 90, "delta": -0.00311817, "day_ci95": [-0.02716897, 0.02093262]}, "market_delta": {"n": 90, "delta": -0.00407897, "day_ci95": [-0.04309676, 0.03493882]}}
         },
         "simultaneous": true
       },
       {
         "title": "After comparing forecasts · one team PDF",
-        "note": "Screen 288 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 304 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 146, "DEV": 1794, "DEV with reports": 117},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · one team PDF", "DEV": "DEV", "DEV with reports": "DEV · one team PDF"},
         "controls": {},
         "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.20994836, "DEV": 0.20413474, "DEV with reports": 0.19698346, "market_delta": {"n": 117, "delta": 0.0008717, "day_ci95": [-0.02148448, 0.02322787]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.19611176, "network_delta": {"n": 117, "delta": -0.0008717, "day_ci95": [-0.02322787, 0.02148448]}},
-          "TRAIN minimum · One team PDF · initial 163 games / Home reader first": {"TRAIN": 0.22072425, "TRAIN with reports": 0.20729001, "DEV": 0.20388711, "DEV with reports": 0.19318637, "network_delta": {"n": 117, "delta": -0.00379709, "day_ci95": [-0.01683142, 0.00923724]}, "market_delta": {"n": 117, "delta": -0.00292539, "day_ci95": [-0.02527563, 0.01942484]}},
-          "DEV minimum · One team PDF · initial 163 games / PDF reader first": {"TRAIN": 0.22101024, "TRAIN with reports": 0.20969934, "DEV": 0.20375824, "DEV with reports": 0.1912104, "network_delta": {"n": 117, "delta": -0.00577306, "day_ci95": [-0.01999391, 0.00844779]}, "market_delta": {"n": 117, "delta": -0.00490136, "day_ci95": [-0.02709851, 0.01729579]}}
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.20994836, "DEV": 0.20413474, "DEV with reports": 0.19698346, "market_delta": {"n": 117, "delta": 0.0008717, "day_ci95": [-0.02149111, 0.0232345]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.19611176, "network_delta": {"n": 117, "delta": -0.0008717, "day_ci95": [-0.0232345, 0.02149111]}},
+          "TRAIN minimum · Team references · combine with lineups / Trust network": {"TRAIN": 0.2207035, "TRAIN with reports": 0.20578429, "DEV": 0.2073255, "DEV with reports": 0.19908137, "network_delta": {"n": 117, "delta": 0.00209791, "day_ci95": [-0.01769282, 0.02188865]}, "market_delta": {"n": 117, "delta": 0.00296961, "day_ci95": [-0.02519199, 0.03113121]}},
+          "DEV minimum · One team PDF · initial 163 games / PDF reader first": {"TRAIN": 0.22101024, "TRAIN with reports": 0.20969934, "DEV": 0.20375824, "DEV with reports": 0.1912104, "network_delta": {"n": 117, "delta": -0.00577306, "day_ci95": [-0.01999812, 0.008452]}, "market_delta": {"n": 117, "delta": -0.00490136, "day_ci95": [-0.02710509, 0.01730237]}}
         },
         "simultaneous": true
       },
       {
         "title": "After comparing forecasts · two team PDFs",
-        "note": "Screen 288 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 304 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all five groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 44, "DEV": 1794, "DEV with reports": 39},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · two team PDFs", "DEV": "DEV", "DEV with reports": "DEV · two team PDFs"},
         "controls": {},
         "dates": {"DEV with reports": ["2023-11-20", "2024-12-23"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.16082101, "DEV": 0.20413474, "DEV with reports": 0.15041543, "market_delta": {"n": 39, "delta": -0.0050452, "day_ci95": [-0.0379321, 0.02784169]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.1678724, "DEV": null, "DEV with reports": 0.15546064, "network_delta": {"n": 39, "delta": 0.0050452, "day_ci95": [-0.02784169, 0.0379321]}},
-          "TRAIN minimum · Compact Qwen · Article · train on pregame facts / Pre-tip numbers alone": {"TRAIN": 0.21964467, "TRAIN with reports": 0.15310526, "DEV": 0.20812751, "DEV with reports": 0.15203566, "network_delta": {"n": 39, "delta": 0.00162023, "day_ci95": [-0.01877587, 0.02201634]}, "market_delta": {"n": 39, "delta": -0.00342497, "day_ci95": [-0.03262393, 0.02577399]}},
-          "DEV minimum · Point margins · same inputs, training duration and seeds / Win only": {"TRAIN": 0.22300507, "TRAIN with reports": 0.16623247, "DEV": 0.20482745, "DEV with reports": 0.14269173, "network_delta": {"n": 39, "delta": -0.0077237, "day_ci95": [-0.02082376, 0.00537636]}, "market_delta": {"n": 39, "delta": -0.0127689, "day_ci95": [-0.05125392, 0.02571611]}}
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.16082101, "DEV": 0.20413474, "DEV with reports": 0.15041543, "market_delta": {"n": 39, "delta": -0.0050452, "day_ci95": [-0.03794185, 0.02785144]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.1678724, "DEV": null, "DEV with reports": 0.15546064, "network_delta": {"n": 39, "delta": 0.0050452, "day_ci95": [-0.02785144, 0.03794185]}},
+          "TRAIN minimum · Compact Qwen · Article · train on pregame facts / Pre-tip numbers alone": {"TRAIN": 0.21964467, "TRAIN with reports": 0.15310526, "DEV": 0.20812751, "DEV with reports": 0.15203566, "network_delta": {"n": 39, "delta": 0.00162023, "day_ci95": [-0.01878192, 0.02202238]}, "market_delta": {"n": 39, "delta": -0.00342497, "day_ci95": [-0.03263259, 0.02578265]}},
+          "DEV minimum · Point margins · same inputs, training duration and seeds / Win only": {"TRAIN": 0.22300507, "TRAIN with reports": 0.16623247, "DEV": 0.20482745, "DEV with reports": 0.14269173, "network_delta": {"n": 39, "delta": -0.0077237, "day_ci95": [-0.02082765, 0.00538025]}, "market_delta": {"n": 39, "delta": -0.0127689, "day_ci95": [-0.05126533, 0.02572752]}}
         },
         "simultaneous": true
       },
@@ -2412,7 +2412,7 @@
       {
         "title": "Team references · train on words and relative position",
         "note": "Learn which words favor each team, using shared three-word filters and the distance to mentions of each side. Keep all TRAIN outcomes. Choose one, three or five passes and calibrate on predictions made in earlier seasons. Reassigning the 17 targets within each season tests the value of their connection to the words.",
-        "archived": true,
+        "archived": false,
         "games": {"TRAIN": 5829, "TRAIN with reports": 5811, "DEV": 1794, "DEV with reports": 1789},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · quoted", "DEV": "DEV", "DEV with reports": "DEV · quoted"},
         "controls": {
@@ -2421,23 +2421,23 @@
         },
         "dates": {"DEV with reports": ["2023-10-24", "2025-01-15"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21798752, "DEV": 0.20410687, "DEV with reports": 0.20418919, "plain_delta": {"n": 1789, "delta": -0.04109095, "day_ci95": [-0.04888409, -0.03316193]}, "raw_delta": {"n": 1789, "delta": -0.03705403, "day_ci95": [-0.04466457, -0.02929651]}, "market_delta": {"n": 1789, "delta": 0.00277292, "day_ci95": [0.00031969, 0.00523113]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.210917, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00277292, "day_ci95": [-0.00523113, -0.00031969]}, "plain_delta": {"n": 1789, "delta": -0.04386386, "day_ci95": [-0.05145619, -0.03600945]}, "raw_delta": {"n": 1789, "delta": -0.03982695, "day_ci95": [-0.04733981, -0.0321402]}},
-          "Winner only": {"TRAIN": 0.24503966, "TRAIN with reports": 0.2449299, "DEV": 0.24519833, "DEV with reports": 0.24528014, "network_delta": {"n": 1789, "delta": 0.04109095, "day_ci95": [0.03316193, 0.04888409]}, "raw_delta": {"n": 1789, "delta": 0.00403692, "day_ci95": [0.00258947, 0.00544748]}, "market_delta": {"n": 1789, "delta": 0.04386386, "day_ci95": [0.03600945, 0.05145619]}},
-          "Winner and 17 pregame facts": {"TRAIN": 0.24350934, "TRAIN with reports": 0.24340167, "DEV": 0.23913478, "DEV with reports": 0.23917182, "network_delta": {"n": 1789, "delta": 0.03498263, "day_ci95": [0.02731233, 0.04246845]}, "plain_delta": {"n": 1789, "delta": -0.00610832, "day_ci95": [-0.00790873, -0.00427967]}, "raw_delta": {"n": 1789, "delta": -0.0020714, "day_ci95": [-0.00292993, -0.0012039]}, "market_delta": {"n": 1789, "delta": 0.03775555, "day_ci95": [0.03016764, 0.04511672]}},
-          "Winner and four box margins": {"TRAIN": 0.24508471, "TRAIN with reports": 0.24497184, "DEV": 0.24520633, "DEV with reports": 0.2452949, "network_delta": {"n": 1789, "delta": 0.0411057, "day_ci95": [0.03321122, 0.04887996]}, "plain_delta": {"n": 1789, "delta": 1.476e-05, "day_ci95": [-0.00040615, 0.00043462]}, "raw_delta": {"n": 1789, "delta": 0.00405167, "day_ci95": [0.00264971, 0.00545469]}, "market_delta": {"n": 1789, "delta": 0.04387862, "day_ci95": [0.03594125, 0.05149335]}},
-          "Reassign pregame labels in TRAIN": {"TRAIN": 0.24511133, "TRAIN with reports": 0.2449999, "DEV": 0.24576553, "DEV with reports": 0.24585246, "network_delta": {"n": 1789, "delta": 0.04166327, "day_ci95": [0.03374551, 0.04949367]}, "plain_delta": {"n": 1789, "delta": 0.00057232, "day_ci95": [8.647e-05, 0.00106924]}, "raw_delta": {"n": 1789, "delta": 0.00460924, "day_ci95": [0.00308479, 0.0061241]}, "market_delta": {"n": 1789, "delta": 0.04443618, "day_ci95": [0.03644783, 0.05213054]}},
-          "All 21 targets and winner": {"TRAIN": 0.24356969, "TRAIN with reports": 0.24346311, "DEV": 0.23954687, "DEV with reports": 0.23957504, "network_delta": {"n": 1789, "delta": 0.03538585, "day_ci95": [0.02770406, 0.04288206]}, "plain_delta": {"n": 1789, "delta": -0.0057051, "day_ci95": [-0.00742644, -0.0039346]}, "raw_delta": {"n": 1789, "delta": -0.00166818, "day_ci95": [-0.00246128, -0.0008634]}, "market_delta": {"n": 1789, "delta": 0.03815877, "day_ci95": [0.03061911, 0.04546856]}},
-          "Average before calibration": {"TRAIN": 0.243839, "TRAIN with reports": 0.24371037, "DEV": 0.24117717, "DEV with reports": 0.24124322, "network_delta": {"n": 1789, "delta": 0.03705403, "day_ci95": [0.02929651, 0.04466457]}, "plain_delta": {"n": 1789, "delta": -0.00403692, "day_ci95": [-0.00544748, -0.00258947]}, "market_delta": {"n": 1789, "delta": 0.03982695, "day_ci95": [0.0321402, 0.04733981]}},
-          "Average with calibration": {"TRAIN": 0.24375749, "TRAIN with reports": 0.24364925, "DEV": 0.24090351, "DEV with reports": 0.24095254, "network_delta": {"n": 1789, "delta": 0.03676335, "day_ci95": [0.02914587, 0.04430785]}, "plain_delta": {"n": 1789, "delta": -0.0043276, "day_ci95": [-0.00552508, -0.00310956]}, "raw_delta": {"n": 1789, "delta": -0.00029068, "day_ci95": [-0.00092856, 0.00033529]}, "market_delta": {"n": 1789, "delta": 0.03953627, "day_ci95": [0.03193178, 0.04693604]}},
-          "Read predicted measurements": {"TRAIN": 0.24381668, "TRAIN with reports": 0.24370406, "DEV": 0.24049353, "DEV with reports": 0.24054321, "network_delta": {"n": 1789, "delta": 0.03635401, "day_ci95": [0.02869666, 0.04396129]}, "plain_delta": {"n": 1789, "delta": -0.00473693, "day_ci95": [-0.00633146, -0.00313938]}, "raw_delta": {"n": 1789, "delta": -0.00070001, "day_ci95": [-0.00160848, 0.00022694]}, "market_delta": {"n": 1789, "delta": 0.03912693, "day_ci95": [0.03149396, 0.04646529]}},
-          "Measurements and win estimate": {"TRAIN": 0.24381574, "TRAIN with reports": 0.24370433, "DEV": 0.24053879, "DEV with reports": 0.24058723, "network_delta": {"n": 1789, "delta": 0.03639804, "day_ci95": [0.02871982, 0.04399272]}, "plain_delta": {"n": 1789, "delta": -0.00469291, "day_ci95": [-0.0062172, -0.00315998]}, "raw_delta": {"n": 1789, "delta": -0.00065599, "day_ci95": [-0.00149924, 0.00020859]}, "market_delta": {"n": 1789, "delta": 0.03917095, "day_ci95": [0.031557, 0.04649058]}}
+          "Lineup network · no prices": {"TRAIN": 0.21808331, "TRAIN with reports": 0.21798571, "DEV": 0.20413474, "DEV with reports": 0.20421831, "plain_delta": {"n": 1789, "delta": -0.04046303, "day_ci95": [-0.04827055, -0.03252761]}, "raw_delta": {"n": 1789, "delta": -0.03606912, "day_ci95": [-0.04358816, -0.02834668]}, "market_delta": {"n": 1789, "delta": 0.00280204, "day_ci95": [0.00035167, 0.00526046]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.210917, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00280204, "day_ci95": [-0.00526046, -0.00035167]}, "plain_delta": {"n": 1789, "delta": -0.04326507, "day_ci95": [-0.0509268, -0.03540408]}, "raw_delta": {"n": 1789, "delta": -0.03887116, "day_ci95": [-0.04633307, -0.03117138]}},
+          "Winner only": {"TRAIN": 0.24486781, "TRAIN with reports": 0.24478226, "DEV": 0.24463226, "DEV with reports": 0.24468135, "network_delta": {"n": 1789, "delta": 0.04046303, "day_ci95": [0.03252761, 0.04827055]}, "raw_delta": {"n": 1789, "delta": 0.00439391, "day_ci95": [0.00302954, 0.00575091]}, "market_delta": {"n": 1789, "delta": 0.04326507, "day_ci95": [0.03540408, 0.0509268]}},
+          "Winner and 17 pregame facts": {"TRAIN": 0.24262885, "TRAIN with reports": 0.24252615, "DEV": 0.23756512, "DEV with reports": 0.23758211, "network_delta": {"n": 1789, "delta": 0.03336379, "day_ci95": [0.02578566, 0.04074854]}, "plain_delta": {"n": 1789, "delta": -0.00709924, "day_ci95": [-0.00903059, -0.00518658]}, "raw_delta": {"n": 1789, "delta": -0.00270533, "day_ci95": [-0.00363817, -0.00178842]}, "market_delta": {"n": 1789, "delta": 0.03616583, "day_ci95": [0.02868407, 0.04341035]}},
+          "Winner and four box margins": {"TRAIN": 0.24493983, "TRAIN with reports": 0.24485025, "DEV": 0.24528805, "DEV with reports": 0.24534987, "network_delta": {"n": 1789, "delta": 0.04113156, "day_ci95": [0.03323459, 0.04897371]}, "plain_delta": {"n": 1789, "delta": 0.00066852, "day_ci95": [0.00013206, 0.00119731]}, "raw_delta": {"n": 1789, "delta": 0.00506244, "day_ci95": [0.00349556, 0.00660299]}, "market_delta": {"n": 1789, "delta": 0.0439336, "day_ci95": [0.0360289, 0.05163775]}},
+          "Reassign pregame labels in TRAIN": {"TRAIN": 0.24487212, "TRAIN with reports": 0.24478607, "DEV": 0.24534279, "DEV with reports": 0.24539504, "network_delta": {"n": 1789, "delta": 0.04117673, "day_ci95": [0.03326616, 0.04900706]}, "plain_delta": {"n": 1789, "delta": 0.00071369, "day_ci95": [0.00029256, 0.00112932]}, "raw_delta": {"n": 1789, "delta": 0.00510761, "day_ci95": [0.00356321, 0.00663617]}, "market_delta": {"n": 1789, "delta": 0.04397877, "day_ci95": [0.03609507, 0.05168956]}},
+          "All 21 targets and winner": {"TRAIN": 0.24285592, "TRAIN with reports": 0.24276832, "DEV": 0.23787439, "DEV with reports": 0.23788939, "network_delta": {"n": 1789, "delta": 0.03367108, "day_ci95": [0.02608069, 0.04103789]}, "plain_delta": {"n": 1789, "delta": -0.00679196, "day_ci95": [-0.00861305, -0.00501417]}, "raw_delta": {"n": 1789, "delta": -0.00239804, "day_ci95": [-0.00328184, -0.00152616]}, "market_delta": {"n": 1789, "delta": 0.03647312, "day_ci95": [0.02899022, 0.04367137]}},
+          "Average before calibration": {"TRAIN": 0.24314512, "TRAIN with reports": 0.24303939, "DEV": 0.24025006, "DEV with reports": 0.24028743, "network_delta": {"n": 1789, "delta": 0.03606912, "day_ci95": [0.02834668, 0.04358816]}, "plain_delta": {"n": 1789, "delta": -0.00439391, "day_ci95": [-0.00575091, -0.00302954]}, "market_delta": {"n": 1789, "delta": 0.03887116, "day_ci95": [0.03117138, 0.04633307]}},
+          "Average with calibration": {"TRAIN": 0.24325006, "TRAIN with reports": 0.2431633, "DEV": 0.23982643, "DEV with reports": 0.23984773, "network_delta": {"n": 1789, "delta": 0.03562941, "day_ci95": [0.0280593, 0.04307752]}, "plain_delta": {"n": 1789, "delta": -0.00483362, "day_ci95": [-0.00608313, -0.0036158]}, "raw_delta": {"n": 1789, "delta": -0.00043971, "day_ci95": [-0.00101519, 0.0001172]}, "market_delta": {"n": 1789, "delta": 0.03843145, "day_ci95": [0.03082542, 0.04573265]}},
+          "Read predicted measurements": {"TRAIN": 0.2430882, "TRAIN with reports": 0.2429864, "DEV": 0.24169221, "DEV with reports": 0.24176153, "network_delta": {"n": 1789, "delta": 0.03754321, "day_ci95": [0.02977861, 0.04522964]}, "plain_delta": {"n": 1789, "delta": -0.00291982, "day_ci95": [-0.00443444, -0.00143676]}, "raw_delta": {"n": 1789, "delta": 0.00147409, "day_ci95": [-0.00012373, 0.00304764]}, "market_delta": {"n": 1789, "delta": 0.04034525, "day_ci95": [0.03265256, 0.04778236]}},
+          "Measurements and win estimate": {"TRAIN": 0.24309478, "TRAIN with reports": 0.24299521, "DEV": 0.24169417, "DEV with reports": 0.24176322, "network_delta": {"n": 1789, "delta": 0.03754491, "day_ci95": [0.02978583, 0.04522541]}, "plain_delta": {"n": 1789, "delta": -0.00291812, "day_ci95": [-0.0044251, -0.00144009]}, "raw_delta": {"n": 1789, "delta": 0.00147579, "day_ci95": [-0.00012206, 0.00304939]}, "market_delta": {"n": 1789, "delta": 0.04034695, "day_ci95": [0.03266133, 0.04778366]}}
         }
       },
       {
         "title": "Team references · combine with lineups",
         "note": "Fit the text model separately. Estimate fixed and varying weights from earlier forecasts. Compare small corrections learned from the predicted measurements, the text win estimate or both. Reverse the adjustment at prediction time as a control.",
-        "archived": true,
+        "archived": false,
         "games": {"TRAIN": 5829, "TRAIN with reports": 5811, "DEV": 1794, "DEV with reports": 1789},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · quoted", "DEV": "DEV", "DEV with reports": "DEV · quoted"},
         "controls": {
@@ -2446,16 +2446,16 @@
         },
         "dates": {"DEV with reports": ["2023-10-24", "2025-01-15"]},
         "models": {
-          "Lineup network · no prices": {"TRAIN": 0.21808512, "TRAIN with reports": 0.21798752, "DEV": 0.20410687, "DEV with reports": 0.20418919, "players_delta": {"n": 1789, "delta": 0.00012724, "day_ci95": [-0.00010212, 0.00035529]}, "both_delta": {"n": 1789, "delta": -0.00015506, "day_ci95": [-0.00062294, 0.00032031]}, "market_delta": {"n": 1789, "delta": 0.00277292, "day_ci95": [0.00031969, 0.00523113]}},
-          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.210917, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00277292, "day_ci95": [-0.00523113, -0.00031969]}, "players_delta": {"n": 1789, "delta": -0.00264568, "day_ci95": [-0.00508636, -0.00019621]}, "both_delta": {"n": 1789, "delta": -0.00292798, "day_ci95": [-0.00544573, -0.00041116]}},
-          "Constant blend": {"TRAIN": 0.2175306, "TRAIN with reports": 0.21742509, "DEV": 0.20476915, "DEV with reports": 0.2048484, "network_delta": {"n": 1789, "delta": 0.0006592, "day_ci95": [-0.00020946, 0.00150722]}, "players_delta": {"n": 1789, "delta": 0.00078644, "day_ci95": [-0.00013567, 0.00168384]}, "both_delta": {"n": 1789, "delta": 0.00050415, "day_ci95": [-0.00044876, 0.00145434]}, "market_delta": {"n": 1789, "delta": 0.00343212, "day_ci95": [0.0010055, 0.00588515]}},
-          "Trust network": {"TRAIN": 0.21851823, "TRAIN with reports": 0.2184204, "DEV": 0.20498798, "DEV with reports": 0.2050632, "network_delta": {"n": 1789, "delta": 0.000874, "day_ci95": [-0.00036446, 0.00207292]}, "players_delta": {"n": 1789, "delta": 0.00100124, "day_ci95": [-0.00025287, 0.0022216]}, "both_delta": {"n": 1789, "delta": 0.00071895, "day_ci95": [-0.00057477, 0.00200285]}, "market_delta": {"n": 1789, "delta": 0.00364692, "day_ci95": [0.00105522, 0.00620991]}},
-          "Adjust with win estimate": {"TRAIN": 0.2180636, "TRAIN with reports": 0.21796714, "DEV": 0.20409338, "DEV with reports": 0.2041762, "network_delta": {"n": 1789, "delta": -1.299e-05, "day_ci95": [-0.0001142, 8.717e-05]}, "players_delta": {"n": 1789, "delta": 0.00011424, "day_ci95": [-0.00012853, 0.00035119]}, "both_delta": {"n": 1789, "delta": -0.00016805, "day_ci95": [-0.00055152, 0.0002203]}, "market_delta": {"n": 1789, "delta": 0.00275992, "day_ci95": [0.00028653, 0.00522676]}},
-          "Adjust with measurements": {"TRAIN": 0.2179908, "TRAIN with reports": 0.21790078, "DEV": 0.20426018, "DEV with reports": 0.20434425, "network_delta": {"n": 1789, "delta": 0.00015506, "day_ci95": [-0.00032069, 0.00062381]}, "players_delta": {"n": 1789, "delta": 0.0002823, "day_ci95": [-0.00022739, 0.00079328]}, "both_delta": {"n": 1789, "delta": 0.0, "day_ci95": [-3.36e-06, 3.35e-06]}, "market_delta": {"n": 1789, "delta": 0.00292798, "day_ci95": [0.00041091, 0.00544402]}},
-          "Use both": {"TRAIN": 0.21798951, "TRAIN with reports": 0.2178992, "DEV": 0.20426016, "DEV with reports": 0.20434425, "network_delta": {"n": 1789, "delta": 0.00015506, "day_ci95": [-0.00032031, 0.00062294]}, "players_delta": {"n": 1789, "delta": 0.00028229, "day_ci95": [-0.00022572, 0.00079242]}, "market_delta": {"n": 1789, "delta": 0.00292798, "day_ci95": [0.00041116, 0.00544573]}},
-          "Reverse correction": {"TRAIN": 0.21837204, "TRAIN with reports": 0.21826713, "DEV": 0.20426609, "DEV with reports": 0.2043474, "network_delta": {"n": 1789, "delta": 0.00015821, "day_ci95": [-0.00031126, 0.00063302]}, "players_delta": {"n": 1789, "delta": 0.00028545, "day_ci95": [-0.00025286, 0.00083484]}, "both_delta": {"n": 1789, "delta": 3.15e-06, "day_ci95": [-0.0009319, 0.0009535]}, "market_delta": {"n": 1789, "delta": 0.00293113, "day_ci95": [0.00042277, 0.00543509]}},
-          "Player news alone": {"TRAIN": 0.21782714, "TRAIN with reports": 0.21772554, "DEV": 0.20397532, "DEV with reports": 0.20406196, "network_delta": {"n": 1789, "delta": -0.00012724, "day_ci95": [-0.00035529, 0.00010212]}, "both_delta": {"n": 1789, "delta": -0.00028229, "day_ci95": [-0.00079242, 0.00022572]}, "market_delta": {"n": 1789, "delta": 0.00264568, "day_ci95": [0.00019621, 0.00508636]}},
-          "Player news and both": {"TRAIN": 0.21772232, "TRAIN with reports": 0.21762816, "DEV": 0.20413587, "DEV with reports": 0.20422424, "network_delta": {"n": 1789, "delta": 3.505e-05, "day_ci95": [-0.00052643, 0.00058697]}, "players_delta": {"n": 1789, "delta": 0.00016229, "day_ci95": [-0.00032444, 0.00064243]}, "both_delta": {"n": 1789, "delta": -0.00012001, "day_ci95": [-0.0003498, 0.00011109]}, "market_delta": {"n": 1789, "delta": 0.00280797, "day_ci95": [0.00029483, 0.00529879]}}
+          "Lineup network · no prices": {"TRAIN": 0.21808331, "TRAIN with reports": 0.21798571, "DEV": 0.20413474, "DEV with reports": 0.20421831, "players_delta": {"n": 1789, "delta": 8.78e-06, "day_ci95": [-2.948e-05, 4.877e-05]}, "both_delta": {"n": 1789, "delta": -0.00031459, "day_ci95": [-0.0009867, 0.00036812]}, "market_delta": {"n": 1789, "delta": 0.00280204, "day_ci95": [0.00035167, 0.00526046]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.210917, "DEV": null, "DEV with reports": 0.20141628, "network_delta": {"n": 1789, "delta": -0.00280204, "day_ci95": [-0.00526046, -0.00035167]}, "players_delta": {"n": 1789, "delta": -0.00279326, "day_ci95": [-0.00525199, -0.00034508]}, "both_delta": {"n": 1789, "delta": -0.00311663, "day_ci95": [-0.00564709, -0.00056141]}},
+          "Constant blend": {"TRAIN": 0.21749928, "TRAIN with reports": 0.21739602, "DEV": 0.2048, "DEV with reports": 0.20487702, "network_delta": {"n": 1789, "delta": 0.0006587, "day_ci95": [-0.00022364, 0.00152582]}, "players_delta": {"n": 1789, "delta": 0.00066749, "day_ci95": [-0.00022679, 0.00153875]}, "both_delta": {"n": 1789, "delta": 0.00034411, "day_ci95": [-0.00072601, 0.00143564]}, "market_delta": {"n": 1789, "delta": 0.00346074, "day_ci95": [0.00103277, 0.00591566]}},
+          "Trust network": {"TRAIN": 0.21925232, "TRAIN with reports": 0.21915579, "DEV": 0.2073255, "DEV with reports": 0.20739825, "network_delta": {"n": 1789, "delta": 0.00317993, "day_ci95": [0.00105023, 0.00528421]}, "players_delta": {"n": 1789, "delta": 0.00318872, "day_ci95": [0.00105403, 0.00530762]}, "both_delta": {"n": 1789, "delta": 0.00286534, "day_ci95": [0.00074683, 0.00499007]}, "market_delta": {"n": 1789, "delta": 0.00598197, "day_ci95": [0.00296866, 0.00894595]}},
+          "Adjust with win estimate": {"TRAIN": 0.21807565, "TRAIN with reports": 0.21797821, "DEV": 0.20412463, "DEV with reports": 0.20420939, "network_delta": {"n": 1789, "delta": -8.93e-06, "day_ci95": [-9.285e-05, 7.373e-05]}, "players_delta": {"n": 1789, "delta": -1.5e-07, "day_ci95": [-9.067e-05, 9.091e-05]}, "both_delta": {"n": 1789, "delta": -0.00032352, "day_ci95": [-0.00091695, 0.00028234]}, "market_delta": {"n": 1789, "delta": 0.00279311, "day_ci95": [0.00032972, 0.00523827]}},
+          "Adjust with measurements": {"TRAIN": 0.21804957, "TRAIN with reports": 0.21795946, "DEV": 0.20444275, "DEV with reports": 0.20453596, "network_delta": {"n": 1789, "delta": 0.00031765, "day_ci95": [-0.00037106, 0.00099787]}, "players_delta": {"n": 1789, "delta": 0.00032643, "day_ci95": [-0.00036827, 0.00100778]}, "both_delta": {"n": 1789, "delta": 3.05e-06, "day_ci95": [-1.048e-05, 1.656e-05]}, "market_delta": {"n": 1789, "delta": 0.00311969, "day_ci95": [0.00056238, 0.00565272]}},
+          "Use both": {"TRAIN": 0.21804068, "TRAIN with reports": 0.21795075, "DEV": 0.20443981, "DEV with reports": 0.20453291, "network_delta": {"n": 1789, "delta": 0.00031459, "day_ci95": [-0.00036812, 0.0009867]}, "players_delta": {"n": 1789, "delta": 0.00032338, "day_ci95": [-0.00036537, 0.00099772]}, "market_delta": {"n": 1789, "delta": 0.00311663, "day_ci95": [0.00056141, 0.00564709]}},
+          "Reverse correction": {"TRAIN": 0.21833726, "TRAIN with reports": 0.21823181, "DEV": 0.20447092, "DEV with reports": 0.20454613, "network_delta": {"n": 1789, "delta": 0.00032781, "day_ci95": [-0.00034431, 0.00101025]}, "players_delta": {"n": 1789, "delta": 0.0003366, "day_ci95": [-0.00034252, 0.00102]}, "both_delta": {"n": 1789, "delta": 1.322e-05, "day_ci95": [-0.00132728, 0.00138799]}, "market_delta": {"n": 1789, "delta": 0.00312985, "day_ci95": [0.0005505, 0.00567743]}},
+          "Player news alone": {"TRAIN": 0.21815417, "TRAIN with reports": 0.21805232, "DEV": 0.20412598, "DEV with reports": 0.20420953, "network_delta": {"n": 1789, "delta": -8.78e-06, "day_ci95": [-4.877e-05, 2.948e-05]}, "both_delta": {"n": 1789, "delta": -0.00032338, "day_ci95": [-0.00099772, 0.00036537]}, "market_delta": {"n": 1789, "delta": 0.00279326, "day_ci95": [0.00034508, 0.00525199]}},
+          "Player news and both": {"TRAIN": 0.21810838, "TRAIN with reports": 0.21801433, "DEV": 0.20443243, "DEV with reports": 0.20452555, "network_delta": {"n": 1789, "delta": 0.00030723, "day_ci95": [-0.00037905, 0.00098767]}, "players_delta": {"n": 1789, "delta": 0.00031601, "day_ci95": [-0.00036964, 0.00099207]}, "both_delta": {"n": 1789, "delta": -7.36e-06, "day_ci95": [-4.736e-05, 3.081e-05]}, "market_delta": {"n": 1789, "delta": 0.00310927, "day_ci95": [0.00055213, 0.00563988]}}
         }
       },
       {
@@ -5671,14 +5671,14 @@
     },
     "reasoning": {
       "panels": ["After comparing forecasts · all priced games", "After comparing forecasts · all scout inputs", "After comparing forecasts · no team PDF", "After comparing forecasts · one team PDF", "After comparing forecasts · two team PDFs", "New articles and more scouts · forecasts and learned combinations", "Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Qwen2.5 0.5B · article and three reports", "Qwen2.5 0.5B · what survives each layer?", "Qwen2.5 0.5B · are the highlights predictable from format alone?", "Qwen2.5 0.5B · how much should the paragraph forecast count?", "Frozen compact Qwen · original 183", "Compact Qwen · can the gate learn to rank similar games?", "Team phrases · does limiting seasonal losses help?", "Compact Qwen · does limiting seasonal losses help?", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Do teacher highlights teach the reader to find useful paragraphs?", "Combining lineups with a reader trained on teacher highlights", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "How much can one paragraph change the forecast?", "Should a claim favor the team it describes as stronger?", "How much can one paragraph change the forecast? · additional games", "Should a claim favor the team it describes as stronger? · additional games", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "Which input helps? · three Claude reports", "Compact Qwen · locked model on additional report games", "Qwen4 · Article · can the gate learn when to rely on text?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · which parts of the joint training recipe help?", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
-      "findings": ["Across 288 distinct forecasts and five groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20384. On 246 games with scout inputs the lowest is 0.18782. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 163 DEV games with three reports, the frozen adjustment scored 0.17265 versus 0.17442 for lineups and 0.17475 for the market. The change from lineups has a simultaneous 95% interval from -0.00950 to +0.00595.", "On 68 DEV games added since the first 95, the frozen adjustment scored 0.17225 versus 0.16747 for lineups and 0.17808 for the market. The change from lineups has a simultaneous 95% interval from -0.00658 to +0.01613.", "On the same 163 DEV games, Compact Qwen scored 0.17966 for forecasting alone, 0.18043 with blind writing and 0.18045 with guided writing. The network combining guided forecasts with lineups scored 0.17339, compared to 0.17442 for lineups and 0.17475 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
+      "findings": ["Across 304 distinct forecasts and five groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20384. On 246 games with scout inputs the lowest is 0.18782. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 163 DEV games with three reports, the frozen adjustment scored 0.17265 versus 0.17442 for lineups and 0.17475 for the market. The change from lineups has a simultaneous 95% interval from -0.00950 to +0.00595.", "On 68 DEV games added since the first 95, the frozen adjustment scored 0.17225 versus 0.16747 for lineups and 0.17808 for the market. The change from lineups has a simultaneous 95% interval from -0.00658 to +0.01613.", "On the same 163 DEV games, Compact Qwen scored 0.17966 for forecasting alone, 0.18043 with blind writing and 0.18045 with guided writing. The network combining guided forecasts with lineups scored 0.17339, compared to 0.17442 for lineups and 0.17475 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
       "search": {
-        "total": 401,
-        "distinct": 288,
+        "total": 418,
+        "distinct": 304,
         "dates": 237,
         "weeks": 38,
-        "date_critical": 4.24280036,
-        "week_critical": 4.136015,
+        "date_critical": 4.24405854,
+        "week_critical": 4.13833532,
         "draws": 10000,
         "cases": {
           "quoted": {
@@ -5688,7 +5688,7 @@
             "lineups": 0.20421831,
             "market": 0.20141628,
             "better_lineups": 0,
-            "below_lineups": 66,
+            "below_lineups": 67,
             "weekly_lineups": 0,
             "better_price": 0,
             "below_price": 0,
@@ -5696,18 +5696,18 @@
             "train_pick": {
               "name": "Compact Qwen · can the gate learn to rank similar games? / No text · middle thresholds",
               "score": 0.20662448,
-              "lineups": [0.00240617, -0.00069149, 0.00550382],
-              "market": [0.00520821, -0.00015985, 0.01057626],
-              "weekly_lineups": [0.00240617, -0.00055674, 0.00536908],
-              "weekly_market": [0.00520821, -0.00027695, 0.01069336]
+              "lineups": [0.00240617, -0.00069241, 0.00550474],
+              "market": [0.00520821, -0.00016144, 0.01057785],
+              "weekly_lineups": [0.00240617, -0.00055841, 0.00537074],
+              "weekly_market": [0.00520821, -0.00028003, 0.01069644]
             },
             "dev_pick": {
               "name": "One team PDF · initial 163 games / PDF reader first",
               "score": 0.20384076,
-              "lineups": [-0.00037756, -0.00133418, 0.00057907],
-              "market": [0.00242448, -0.00285848, 0.00770745],
-              "weekly_lineups": [-0.00037756, -0.0012516, 0.00049648],
-              "weekly_market": [0.00242448, -0.00335782, 0.00820679]
+              "lineups": [-0.00037756, -0.00133447, 0.00057935],
+              "market": [0.00242448, -0.00286005, 0.00770901],
+              "weekly_lineups": [-0.00037756, -0.00125209, 0.00049697],
+              "weekly_market": [0.00242448, -0.00336107, 0.00821003]
             }
           },
           "eligible": {
@@ -5717,26 +5717,26 @@
             "lineups": 0.19057023,
             "market": 0.191307,
             "better_lineups": 0,
-            "below_lineups": 71,
+            "below_lineups": 72,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 122,
+            "below_price": 125,
             "weekly_price": 0,
             "train_pick": {
               "name": "Qwen2.5 0.5B · are the highlights predictable from format alone? / Network · format",
               "score": 0.19844917,
-              "lineups": [0.00787894, -0.00475846, 0.02051635],
-              "market": [0.00714217, -0.01079764, 0.02508198],
-              "weekly_lineups": [0.00787894, -0.0044439, 0.02020178],
-              "weekly_market": [0.00714217, -0.01247889, 0.02676323]
+              "lineups": [0.00787894, -0.00476221, 0.02052009],
+              "market": [0.00714217, -0.01080296, 0.0250873],
+              "weekly_lineups": [0.00787894, -0.00445082, 0.0202087],
+              "weekly_market": [0.00714217, -0.0124899, 0.02677423]
             },
             "dev_pick": {
               "name": "One team PDF · initial 163 games / PDF reader first",
               "score": 0.1878245,
-              "lineups": [-0.00274572, -0.0096397, 0.00414825],
-              "market": [-0.00348249, -0.02040258, 0.01343759],
-              "weekly_lineups": [-0.00274572, -0.0089734, 0.00348195],
-              "weekly_market": [-0.00348249, -0.01967226, 0.01270727]
+              "lineups": [-0.00274572, -0.00964174, 0.0041503],
+              "market": [-0.00348249, -0.0204076, 0.01344261],
+              "weekly_lineups": [-0.00274572, -0.00897689, 0.00348545],
+              "weekly_market": [-0.00348249, -0.01968134, 0.01271635]
             }
           },
           "none": {
@@ -5746,26 +5746,26 @@
             "lineups": 0.19963344,
             "market": 0.20059423,
             "better_lineups": 0,
-            "below_lineups": 69,
+            "below_lineups": 73,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 128,
+            "below_price": 133,
             "weekly_price": 0,
             "train_pick": {
               "name": "Qwen2.5 0.5B · what survives each layer? / Paragraphs at layer 23",
               "score": 0.25681574,
-              "lineups": [0.05718231, -0.01277728, 0.1271419],
-              "market": [0.05622151, -0.00667705, 0.11912006],
-              "weekly_lineups": [0.05718231, -0.0023421, 0.11670671],
-              "weekly_market": [0.05622151, -0.00109866, 0.11354168]
+              "lineups": [0.05718231, -0.01279803, 0.12716264],
+              "market": [0.05622151, -0.0066957, 0.11913872],
+              "weekly_lineups": [0.05718231, -0.00237549, 0.1167401],
+              "weekly_market": [0.05622151, -0.00113082, 0.11357384]
             },
             "dev_pick": {
               "name": "Can a preview stand in for the scouts? / Use actual readings where possible",
               "score": 0.19651526,
-              "lineups": [-0.00311817, -0.02716184, 0.02092549],
-              "market": [-0.00407897, -0.0430852, 0.03492726],
-              "weekly_lineups": [-0.00311817, -0.02080249, 0.01456614],
-              "weekly_market": [-0.00407897, -0.04040013, 0.03224219]
+              "lineups": [-0.00311817, -0.02716897, 0.02093262],
+              "market": [-0.00407897, -0.04309676, 0.03493882],
+              "weekly_lineups": [-0.00311817, -0.02081241, 0.01457606],
+              "weekly_market": [-0.00407897, -0.04042051, 0.03226257]
             }
           },
           "one": {
@@ -5775,26 +5775,26 @@
             "lineups": 0.19698346,
             "market": 0.19611176,
             "better_lineups": 0,
-            "below_lineups": 91,
+            "below_lineups": 92,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 38,
+            "below_price": 39,
             "weekly_price": 0,
             "train_pick": {
-              "name": "One team PDF · initial 163 games / Home reader first",
-              "score": 0.19318637,
-              "lineups": [-0.00379709, -0.01683142, 0.00923724],
-              "market": [-0.00292539, -0.02527563, 0.01942484],
-              "weekly_lineups": [-0.00379709, -0.01686296, 0.00926878],
-              "weekly_market": [-0.00292539, -0.02773076, 0.02187998]
+              "name": "Team references · combine with lineups / Trust network",
+              "score": 0.19908137,
+              "lineups": [0.00209791, -0.01769282, 0.02188865],
+              "market": [0.00296961, -0.02519199, 0.03113121],
+              "weekly_lineups": [0.00209791, -0.01397111, 0.01816694],
+              "weekly_market": [0.00296961, -0.02568021, 0.03161944]
             },
             "dev_pick": {
               "name": "One team PDF · initial 163 games / PDF reader first",
               "score": 0.1912104,
-              "lineups": [-0.00577306, -0.01999391, 0.00844779],
-              "market": [-0.00490136, -0.02709851, 0.01729579],
-              "weekly_lineups": [-0.00577306, -0.01907424, 0.00752812],
-              "weekly_market": [-0.00490136, -0.02821587, 0.01841315]
+              "lineups": [-0.00577306, -0.01999812, 0.008452],
+              "market": [-0.00490136, -0.02710509, 0.01730237],
+              "weekly_lineups": [-0.00577306, -0.0190817, 0.00753558],
+              "weekly_market": [-0.00490136, -0.02822895, 0.01842623]
             }
           },
           "both": {
@@ -5804,26 +5804,26 @@
             "lineups": 0.15041543,
             "market": 0.15546064,
             "better_lineups": 0,
-            "below_lineups": 84,
+            "below_lineups": 88,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 202,
+            "below_price": 208,
             "weekly_price": 0,
             "train_pick": {
               "name": "Compact Qwen · Article · train on pregame facts / Pre-tip numbers alone",
               "score": 0.15203566,
-              "lineups": [0.00162023, -0.01877587, 0.02201634],
-              "market": [-0.00342497, -0.03262393, 0.02577399],
-              "weekly_lineups": [0.00162023, -0.012232, 0.01547246],
-              "weekly_market": [-0.00342497, -0.02842439, 0.02157444]
+              "lineups": [0.00162023, -0.01878192, 0.02202238],
+              "market": [-0.00342497, -0.03263259, 0.02578265],
+              "weekly_lineups": [0.00162023, -0.01223977, 0.01548023],
+              "weekly_market": [-0.00342497, -0.02843841, 0.02158847]
             },
             "dev_pick": {
               "name": "Point margins · same inputs, training duration and seeds / Win only",
               "score": 0.14269173,
-              "lineups": [-0.0077237, -0.02082376, 0.00537636],
-              "market": [-0.0127689, -0.05125392, 0.02571611],
-              "weekly_lineups": [-0.0077237, -0.02007446, 0.00462706],
-              "weekly_market": [-0.0127689, -0.04711409, 0.02157629]
+              "lineups": [-0.0077237, -0.02082765, 0.00538025],
+              "market": [-0.0127689, -0.05126533, 0.02572752],
+              "weekly_lineups": [-0.0077237, -0.02008139, 0.00463399],
+              "weekly_market": [-0.0127689, -0.04713336, 0.02159555]
             }
           }
         }
@@ -21674,8 +21674,9 @@
           }
         },
         "relations-score": {
+          "reviewed": true,
           "seeds": [230, 231, 232],
-          "source": "92bd8953c8d484c0c2a7590984aa77172afa63fe24c1ede7a138c094bebb6744",
+          "source": "9fa3a6153a1c42b4105876fe0c49b7dd54cad74e8bd0b9f36ce50925248260b8",
           "epochs": {
             "2018": {
               "plain": "plain1",
@@ -21721,527 +21722,527 @@
             }
           },
           "weights": {
-            "2018": [0.09894404898894948, 0.1190467276134125],
-            "2019": [0.10292685117792261, 0.1933064208309858],
-            "2020": [0.08659629006165319, 0.20291598979197767],
-            "2021": [0.10918181398317421, 0.28517855667808223],
-            "2022": [0.11062186595415491, 0.1708624039112204],
-            "2023": [0.11821213165960949, 0.1614672580136634]
+            "2018": [0.09864500859677978, 0.3662539479725926],
+            "2019": [0.10245804787904456, 0.25342924781749926],
+            "2020": [0.08757620634608136, 0.20635235862649062],
+            "2021": [0.11228616142540951, 0.3492225086516644],
+            "2022": [0.11260099169518073, 0.27147645524559105],
+            "2023": [0.12101535468836717, 0.2570463850010039]
           },
           "direction": {
             "earlier": {
               "strength": {
-                "n": 5829,
-                "balanced": 0.6194981222260157,
-                "correlation": 0.3487687203729178
+                "n": 5819,
+                "balanced": 0.6377790882899281,
+                "correlation": 0.3868216865358782
               },
               "rotation": {
-                "n": 5829,
-                "balanced": 0.5940416264849571,
-                "correlation": 0.25937627815142683
+                "n": 5819,
+                "balanced": 0.5979230937372615,
+                "correlation": 0.2789914214614808
               },
               "injury_change": {
-                "n": 3280,
-                "balanced": 0.51359366521533,
-                "correlation": 0.0338274409120951
+                "n": 3275,
+                "balanced": 0.5059943237424154,
+                "correlation": 0.021390667417298954
               },
               "stars": {
-                "n": 5789,
-                "balanced": 0.5809558907095058,
-                "correlation": 0.218029814872416
+                "n": 5779,
+                "balanced": 0.5917894856636299,
+                "correlation": 0.23634121208433426
               },
               "creation": {
-                "n": 5829,
-                "balanced": 0.5572498725086181,
-                "correlation": 0.16954643423605942
+                "n": 5819,
+                "balanced": 0.5587126624239953,
+                "correlation": 0.17571612557835437
               },
               "finishing": {
-                "n": 5829,
-                "balanced": 0.5971669170312257,
-                "correlation": 0.2636533814344281
+                "n": 5819,
+                "balanced": 0.6079945220328347,
+                "correlation": 0.2785878990728288
               },
               "glass": {
-                "n": 5829,
-                "balanced": 0.5280519547791405,
-                "correlation": 0.06477056874003458
+                "n": 5819,
+                "balanced": 0.5294701595593247,
+                "correlation": 0.06625764496284708
               },
               "rest": {
-                "n": 1497,
+                "n": 1495,
                 "balanced": 0.5,
-                "correlation": 0.09095709257105358
+                "correlation": 0.078291446854507
               },
               "season": {
-                "n": 5829,
-                "balanced": 0.6227839956484063,
-                "correlation": 0.3311546088168142
+                "n": 5819,
+                "balanced": 0.6387846494672802,
+                "correlation": 0.36540529703671965
               },
               "lastfive": {
-                "n": 5721,
-                "balanced": 0.6212182878849546,
-                "correlation": 0.33955533139069005
+                "n": 5711,
+                "balanced": 0.6401123842183759,
+                "correlation": 0.3731969442689831
               },
               "shooting": {
-                "n": 5759,
-                "balanced": 0.617065861473829,
-                "correlation": 0.2823914993703539
+                "n": 5749,
+                "balanced": 0.6304192706158332,
+                "correlation": 0.3125900844315859
               },
               "turnovers": {
-                "n": 5757,
-                "balanced": 0.5207194125998764,
-                "correlation": 0.03120790918168264
+                "n": 5747,
+                "balanced": 0.5195347035208548,
+                "correlation": 0.03204038209296441
               },
               "rebounds": {
-                "n": 5759,
-                "balanced": 0.5118308591504481,
-                "correlation": 0.026103012676410384
+                "n": 5749,
+                "balanced": 0.5224303344642878,
+                "correlation": 0.026655874447980905
               },
               "foul_line": {
-                "n": 5759,
-                "balanced": 0.5270179115573288,
-                "correlation": 0.06131410726296052
+                "n": 5749,
+                "balanced": 0.5371868259649526,
+                "correlation": 0.08853767360943864
               },
               "record": {
-                "n": 5551,
-                "balanced": 0.629081590122772,
-                "correlation": 0.32724305080159416
+                "n": 5541,
+                "balanced": 0.6483870274158428,
+                "correlation": 0.3663458081030093
               },
               "recent_wins": {
-                "n": 4546,
-                "balanced": 0.6732368020489283,
-                "correlation": 0.4111805443165506
+                "n": 4537,
+                "balanced": 0.6939426568849671,
+                "correlation": 0.4495399146791337
               },
               "out": {
-                "n": 3167,
-                "balanced": 0.5057939636838218,
-                "correlation": 0.045735682563079014
+                "n": 3162,
+                "balanced": 0.5180931220208408,
+                "correlation": 0.05402472271507626
               }
             },
             "dev": {
               "strength": {
                 "n": 1794,
-                "balanced": 0.6794882630099939,
-                "correlation": 0.5532707854736161
+                "balanced": 0.6878918906826184,
+                "correlation": 0.5653561629050657
               },
               "rotation": {
                 "n": 1794,
-                "balanced": 0.6338092675427204,
-                "correlation": 0.3853130875792704
+                "balanced": 0.6387672535408213,
+                "correlation": 0.3980475430951402
               },
               "injury_change": {
                 "n": 1545,
-                "balanced": 0.5078917406666039,
-                "correlation": 0.0331581951970035
+                "balanced": 0.5085025167785235,
+                "correlation": 0.008378400799245369
               },
               "stars": {
                 "n": 1792,
-                "balanced": 0.630914305308769,
-                "correlation": 0.3428052825617352
+                "balanced": 0.6373411534701858,
+                "correlation": 0.3523420081378891
               },
               "creation": {
                 "n": 1794,
-                "balanced": 0.5842533049295213,
-                "correlation": 0.22996051252840652
+                "balanced": 0.5921714202528527,
+                "correlation": 0.23038895874439302
               },
               "finishing": {
                 "n": 1794,
-                "balanced": 0.6321035439412923,
-                "correlation": 0.40702485949177064
+                "balanced": 0.6364569763626058,
+                "correlation": 0.4225784817265597
               },
               "glass": {
                 "n": 1794,
-                "balanced": 0.5296534751914089,
-                "correlation": 0.07922839736453771
+                "balanced": 0.5251329919459082,
+                "correlation": 0.07453503789665067
               },
               "rest": {
                 "n": 450,
                 "balanced": 0.5,
-                "correlation": 0.0766455100722006
+                "correlation": 0.0756361771803484
               },
               "season": {
                 "n": 1794,
-                "balanced": 0.6553946190570916,
-                "correlation": 0.5230474783825108
+                "balanced": 0.6691975830515218,
+                "correlation": 0.5379397472228074
               },
               "lastfive": {
                 "n": 1754,
-                "balanced": 0.6855917466148225,
-                "correlation": 0.5463165578420817
+                "balanced": 0.682562509362564,
+                "correlation": 0.5431471454293395
               },
               "shooting": {
                 "n": 1765,
-                "balanced": 0.6493837845056281,
-                "correlation": 0.43587691991695976
+                "balanced": 0.6516848017298719,
+                "correlation": 0.44230379036332235
               },
               "turnovers": {
                 "n": 1764,
-                "balanced": 0.5490882256140206,
-                "correlation": 0.17144604932076946
+                "balanced": 0.5514203727321347,
+                "correlation": 0.1743635769005019
               },
               "rebounds": {
                 "n": 1765,
-                "balanced": 0.5154596815613764,
-                "correlation": 0.06548997490787015
+                "balanced": 0.5102946841294299,
+                "correlation": 0.06779286175646888
               },
               "foul_line": {
                 "n": 1765,
-                "balanced": 0.5737453353776771,
-                "correlation": 0.18603990173016244
+                "balanced": 0.5822283347073584,
+                "correlation": 0.20697031733974422
               },
               "record": {
                 "n": 1699,
-                "balanced": 0.6808916049998615,
-                "correlation": 0.5208029541627649
+                "balanced": 0.6920179595909204,
+                "correlation": 0.528776712186588
               },
               "recent_wins": {
                 "n": 1399,
-                "balanced": 0.7354164364160312,
-                "correlation": 0.6336199074148732
+                "balanced": 0.7330791366317504,
+                "correlation": 0.6303883132865251
               },
               "out": {
                 "n": 1622,
-                "balanced": 0.5413816705071753,
-                "correlation": 0.16397918471198325
+                "balanced": 0.5402086096341271,
+                "correlation": 0.1660084333539817
               }
             }
           },
           "probes": {
             "plain1": {
-              "positive": 14,
-              "per_category": [3, 1, 2, 2, 3, 3],
-              "added": 0.5496098104793757,
-              "shift": -0.0017900759121403098,
-              "absolute": 0.01091426145285368
+              "positive": 13,
+              "per_category": [2, 2, 2, 2, 2, 3],
+              "added": 0.560200668896321,
+              "shift": -3.1168303394224495e-05,
+              "absolute": 0.01107016671448946
             },
             "plain3": {
-              "positive": 15,
-              "per_category": [3, 1, 2, 3, 4, 2],
-              "added": 0.5953177257525084,
-              "shift": 0.011478066444396973,
-              "absolute": 0.04184681549668312
+              "positive": 16,
+              "per_category": [2, 2, 3, 2, 4, 3],
+              "added": 0.6348940914158305,
+              "shift": 0.02432570792734623,
+              "absolute": 0.042753443121910095
             },
             "plain5": {
-              "positive": 16,
-              "per_category": [2, 1, 3, 3, 4, 3],
-              "added": 0.5641025641025641,
-              "shift": 0.010348823852837086,
-              "absolute": 0.0660916119813919
+              "positive": 17,
+              "per_category": [2, 2, 3, 3, 4, 3],
+              "added": 0.6867335562987736,
+              "shift": 0.02019454725086689,
+              "absolute": 0.06335894018411636
             },
             "outcome1": {
-              "positive": 13,
-              "per_category": [3, 1, 2, 2, 2, 3],
-              "added": 0.5696767001114827,
-              "shift": -0.0017202397575601935,
-              "absolute": 0.011513208970427513
+              "positive": 15,
+              "per_category": [3, 2, 2, 2, 3, 3],
+              "added": 0.6064659977703456,
+              "shift": 0.0005840507801622152,
+              "absolute": 0.005930120125412941
             },
             "outcome3": {
-              "positive": 15,
-              "per_category": [3, 1, 3, 2, 4, 2],
-              "added": 0.6393534002229655,
-              "shift": 0.014310678467154503,
-              "absolute": 0.04509500414133072
+              "positive": 17,
+              "per_category": [2, 2, 3, 3, 4, 3],
+              "added": 0.6644370122630993,
+              "shift": 0.02075190842151642,
+              "absolute": 0.03585072234272957
             },
             "outcome5": {
               "positive": 17,
-              "per_category": [3, 2, 3, 3, 3, 3],
-              "added": 0.6538461538461539,
-              "shift": 0.021278679370880127,
-              "absolute": 0.05534520745277405
+              "per_category": [2, 2, 3, 3, 4, 3],
+              "added": 0.6560758082497213,
+              "shift": 0.022082941606640816,
+              "absolute": 0.04786437004804611
             },
             "prematch1": {
               "positive": 12,
-              "per_category": [2, 1, 1, 2, 3, 3],
-              "added": 0.5345596432552955,
-              "shift": 0.0036850094329565763,
-              "absolute": 0.016692806035280228
+              "per_category": [2, 2, 1, 2, 3, 2],
+              "added": 0.6020066889632107,
+              "shift": 0.005123326554894447,
+              "absolute": 0.01935631036758423
             },
             "prematch3": {
-              "positive": 12,
-              "per_category": [1, 2, 3, 1, 3, 2],
-              "added": 0.60479375696767,
-              "shift": 0.018325215205550194,
-              "absolute": 0.035257600247859955
+              "positive": 15,
+              "per_category": [2, 2, 3, 2, 3, 3],
+              "added": 0.5568561872909699,
+              "shift": 0.02499910444021225,
+              "absolute": 0.04471810162067413
             },
             "prematch5": {
               "positive": 15,
-              "per_category": [2, 2, 3, 3, 3, 2],
-              "added": 0.664994425863991,
-              "shift": 0.027004539966583252,
-              "absolute": 0.07762712240219116
+              "per_category": [2, 2, 3, 2, 3, 3],
+              "added": 0.6053511705685619,
+              "shift": 0.028372222557663918,
+              "absolute": 0.07557477802038193
             },
             "placebo1": {
               "positive": 14,
               "per_category": [3, 2, 2, 2, 2, 3],
-              "added": 0.5512820512820513,
-              "shift": -0.0006996105657890439,
-              "absolute": 0.007361151743680239
+              "added": 0.572463768115942,
+              "shift": -5.195411358727142e-05,
+              "absolute": 0.00974439550191164
             },
             "placebo3": {
-              "positive": 16,
-              "per_category": [3, 1, 3, 2, 4, 3],
-              "added": 0.6365663322185061,
-              "shift": 0.015212547965347767,
-              "absolute": 0.04501515254378319
+              "positive": 17,
+              "per_category": [2, 2, 3, 3, 4, 3],
+              "added": 0.6098104793756968,
+              "shift": 0.025984596461057663,
+              "absolute": 0.043156642466783524
             },
             "placebo5": {
-              "positive": 16,
-              "per_category": [3, 1, 3, 2, 4, 3],
-              "added": 0.5841694537346711,
-              "shift": 0.014373522251844406,
-              "absolute": 0.06175316870212555
+              "positive": 17,
+              "per_category": [2, 2, 3, 3, 4, 3],
+              "added": 0.6806020066889632,
+              "shift": 0.03316217660903931,
+              "absolute": 0.0686248242855072
             },
             "together1": {
-              "positive": 12,
-              "per_category": [2, 1, 1, 2, 3, 3],
-              "added": 0.5295429208472687,
-              "shift": 0.0018069797661155462,
-              "absolute": 0.01617083139717579
+              "positive": 14,
+              "per_category": [2, 2, 1, 3, 3, 3],
+              "added": 0.5986622073578596,
+              "shift": 0.006223881151527166,
+              "absolute": 0.01680779829621315
             },
             "together3": {
-              "positive": 13,
-              "per_category": [2, 1, 3, 2, 3, 2],
-              "added": 0.5278706800445931,
-              "shift": 0.008486347272992134,
-              "absolute": 0.03094244748353958
+              "positive": 15,
+              "per_category": [2, 1, 3, 2, 4, 3],
+              "added": 0.6181716833890747,
+              "shift": 0.02288910187780857,
+              "absolute": 0.04194352775812149
             },
             "together5": {
-              "positive": 14,
-              "per_category": [2, 2, 3, 2, 3, 2],
-              "added": 0.5652173913043478,
-              "shift": 0.014908090233802795,
-              "absolute": 0.06016276031732559
+              "positive": 17,
+              "per_category": [2, 3, 3, 2, 4, 3],
+              "added": 0.6399108138238573,
+              "shift": 0.032304517924785614,
+              "absolute": 0.07594317942857742
             }
           },
           "earlier": {
             "n": 5829,
             "scores": {
-              "lineups": 0.2180851176804673,
-              "players": 0.21782713776661147,
-              "raw_plain": 0.2452186017560231,
-              "cal_plain": 0.24503965625190163,
-              "raw_outcome": 0.24523829580858525,
-              "cal_outcome": 0.24508471284753272,
-              "raw_prematch": 0.24393610213133954,
-              "cal_prematch": 0.24350934259475424,
-              "raw_placebo": 0.24528268855140908,
-              "cal_placebo": 0.24511132640589486,
-              "raw_together": 0.24392644645497208,
-              "cal_together": 0.24356969392872713,
-              "raw_ensemble": 0.24383900294437924,
-              "cal_ensemble": 0.24375749317243015,
-              "bottleneck": 0.24381668294325623,
-              "joint": 0.24381573579203503,
-              "fixed": 0.21753059563509178,
-              "gate": 0.2185182328790691,
-              "stats_outcome": 0.21806360133041652,
-              "stats_concept": 0.2179907979643833,
-              "stats_both": 0.21798950998027608,
-              "stats_reverse": 0.21837204244844122,
-              "news_outcome": 0.2178040607781001,
-              "news_concept": 0.21772377418352792,
-              "news_both": 0.21772232367088595,
-              "news_reverse": 0.21813374765419413
+              "lineups": 0.21808331281866833,
+              "players": 0.21815417385998684,
+              "raw_plain": 0.2447890877381679,
+              "cal_plain": 0.2448678055763345,
+              "raw_outcome": 0.24486658098357228,
+              "cal_outcome": 0.24493983195650418,
+              "raw_prematch": 0.24282573640158153,
+              "cal_prematch": 0.24262885171320717,
+              "raw_placebo": 0.2448093942510078,
+              "cal_placebo": 0.2448721154434793,
+              "raw_together": 0.24299768833897797,
+              "cal_together": 0.2428559175698271,
+              "raw_ensemble": 0.24314512115546946,
+              "cal_ensemble": 0.2432500586853541,
+              "bottleneck": 0.243088201974338,
+              "joint": 0.24309478192340214,
+              "fixed": 0.217499280835336,
+              "gate": 0.21925232355689137,
+              "stats_outcome": 0.21807565154605688,
+              "stats_concept": 0.21804957305239145,
+              "stats_both": 0.2180406800661908,
+              "stats_reverse": 0.21833726190799646,
+              "news_outcome": 0.2181461678776194,
+              "news_concept": 0.21811762725268113,
+              "news_both": 0.21810837528319457,
+              "news_reverse": 0.21841889779068735
             },
             "bands": {
               "contrasts": 19,
-              "max_t": 2.7618399006189436,
+              "max_t": 2.710659038358333,
               "intervals": {
-                "cal_outcome__cal_plain": [4.50565956310605e-05, -0.00016544512949083923, 0.00025555832075296024],
-                "cal_prematch__cal_plain": [-0.0015303136571474063, -0.0031379104566866163, 7.72831423918039e-05],
-                "cal_placebo__cal_plain": [7.167015399318283e-05, -9.81267918776586e-05, 0.00024146709986402426],
-                "cal_together__cal_plain": [-0.0014699623231745292, -0.003050904354523715, 0.00011097970817465649],
-                "cal_ensemble__cal_plain": [-0.0012821630794715116, -0.002191469622648467, -0.00037285653629455626],
-                "cal_prematch__cal_placebo": [-0.0016019838111405909, -0.003208300719228091, 4.333096946909079e-06],
-                "cal_ensemble__raw_ensemble": [-8.150977194908154e-05, -0.0004970422292515896, 0.0003340226853534265],
-                "bottleneck__cal_ensemble": [5.918977082608555e-05, -0.0011062654040166614, 0.0012246449456688325],
-                "joint__cal_ensemble": [5.8242619604900694e-05, -0.0011168891293525406, 0.0012333743685623419],
-                "gate__fixed": [0.0009876372439773435, 0.000140555935139859, 0.0018347185528148281],
-                "gate__lineups": [0.00043311519860185597, -0.0007262948682908219, 0.001592525265494534],
-                "stats_both__stats_reverse": [-0.0003825324681651499, -0.0010317670574292383, 0.0002667021210989384],
-                "news_both__news_reverse": [-0.0004114239833082168, -0.0010793396472000795, 0.0002564916805836457],
-                "stats_outcome__lineups": [-2.1516350050748044e-05, -6.911189426007437e-05, 2.6079194158578276e-05],
-                "stats_concept__lineups": [-9.431971608393732e-05, -0.0004168919524439806, 0.00022825252027610597],
-                "stats_both__lineups": [-9.560770019118423e-05, -0.0004201415897176738, 0.00022892618933530537],
-                "news_outcome__players": [-2.3076988511380482e-05, -7.331792230602744e-05, 2.716394528326648e-05],
-                "news_concept__players": [-0.00010336358308355909, -0.0004351444921444383, 0.00022841732597732016],
-                "news_both__players": [-0.0001048140957255573, -0.00043867097591366656, 0.00022904278446255193]
+                "cal_outcome__cal_plain": [7.202638016964981e-05, -5.893126163226702e-05, 0.00020298402197156662],
+                "cal_prematch__cal_plain": [-0.002238953863127362, -0.0038813380899321934, -0.0005965696363225302],
+                "cal_placebo__cal_plain": [4.309867144814408e-06, -9.255940432154279e-05, 0.00010117913861117161],
+                "cal_together__cal_plain": [-0.0020118880065074, -0.0034931844813472397, -0.0005305915316675602],
+                "cal_ensemble__cal_plain": [-0.0016177468909804485, -0.002503591590999262, -0.0007319021909616351],
+                "cal_prematch__cal_placebo": [-0.00224326373027217, -0.003903023686639912, -0.0005835037739044284],
+                "cal_ensemble__raw_ensemble": [0.00010493752988459023, -0.00030387201036978577, 0.0005137470701389662],
+                "bottleneck__cal_ensemble": [-0.00016185671101604367, -0.0010894573488007782, 0.000765743926768691],
+                "joint__cal_ensemble": [-0.00015527676195189007, -0.0010926586317155532, 0.0007821051078117729],
+                "gate__fixed": [0.0017530427215553621, 0.00027851210289007284, 0.003227573340220651],
+                "gate__lineups": [0.0011690107382230474, -0.0006939012364684729, 0.003031922712914568],
+                "stats_both__stats_reverse": [-0.0002965818418056712, -0.0009661359340934982, 0.00037297225048215575],
+                "news_both__news_reverse": [-0.00031052250749277424, -0.0009917305483680967, 0.0003706855333825483],
+                "stats_outcome__lineups": [-7.661272611421716e-06, -2.8928874554213606e-05, 1.3606329331370175e-05],
+                "stats_concept__lineups": [-3.373976627687885e-05, -0.0003668402066381546, 0.00029936067408439695],
+                "stats_both__lineups": [-4.2632752477503757e-05, -0.0003773863478563659, 0.00029212084290135835],
+                "news_outcome__players": [-8.005982367426306e-06, -3.014670641416128e-05, 1.4134741679308668e-05],
+                "news_concept__players": [-3.6546607305695586e-05, -0.0003755994530685464, 0.00030250623845715525],
+                "news_both__players": [-4.579857679230041e-05, -0.0003863901108029116, 0.00029479295721831085]
               }
             }
           },
           "dev": {
             "n": 1794,
             "scores": {
-              "lineups": 0.20410687339121175,
-              "players": 0.20397531862853033,
-              "raw_plain": 0.24536585164055083,
-              "cal_plain": 0.24519833127994273,
-              "raw_outcome": 0.2454251226288814,
-              "cal_outcome": 0.24520633259545177,
-              "raw_prematch": 0.23832283921281555,
-              "cal_prematch": 0.23913478497583762,
-              "raw_placebo": 0.24609573487580585,
-              "cal_placebo": 0.24576552588035933,
-              "raw_together": 0.23883938578280375,
-              "cal_together": 0.23954686719791704,
-              "raw_ensemble": 0.24117717198658628,
-              "cal_ensemble": 0.24090350884461978,
-              "bottleneck": 0.24049352782006922,
-              "joint": 0.24053878931059036,
-              "fixed": 0.20476915089818987,
-              "gate": 0.2049879753264508,
-              "stats_outcome": 0.20409337954577145,
-              "stats_concept": 0.20426018185632705,
-              "stats_both": 0.20426016477205974,
-              "stats_reverse": 0.20426609481528946,
-              "news_outcome": 0.20396207945644884,
-              "news_concept": 0.20413595152869865,
-              "news_both": 0.2041358710167884,
-              "news_reverse": 0.20414409978594314
+              "lineups": 0.20413474393763595,
+              "players": 0.2041259770985294,
+              "raw_plain": 0.24476732992854666,
+              "cal_plain": 0.24463226051613965,
+              "raw_outcome": 0.24548410131894627,
+              "cal_outcome": 0.24528805445321114,
+              "raw_prematch": 0.23714670430768378,
+              "cal_prematch": 0.23756511745003067,
+              "raw_placebo": 0.24569289606494527,
+              "cal_placebo": 0.24534279054030061,
+              "raw_together": 0.2373116773764939,
+              "cal_together": 0.23787439220202777,
+              "raw_ensemble": 0.24025006136046448,
+              "cal_ensemble": 0.23982642948650537,
+              "bottleneck": 0.2416922067156755,
+              "joint": 0.2416941740240641,
+              "fixed": 0.20480000264450718,
+              "gate": 0.20732550243493375,
+              "stats_outcome": 0.20412462800565828,
+              "stats_concept": 0.20444274682711538,
+              "stats_both": 0.20443981253171647,
+              "stats_reverse": 0.20447092309674306,
+              "news_outcome": 0.20411552573521408,
+              "news_concept": 0.20443537688493163,
+              "news_both": 0.20443242887799953,
+              "news_reverse": 0.20446745169872105
             },
             "bands": {
               "contrasts": 19,
-              "max_t": 2.749140466197429,
+              "max_t": 2.6926837658473106,
               "intervals": {
-                "cal_outcome__cal_plain": [8.001315509040818e-06, -0.0005764293155938821, 0.0005924319466119639],
-                "cal_prematch__cal_plain": [-0.0060635463041050965, -0.008593439355123522, -0.0035336532530866717],
-                "cal_placebo__cal_plain": [0.0005671946004165899, -0.00011683450428155511, 0.001251223705114735],
-                "cal_together__cal_plain": [-0.005651464082025688, -0.008081340820603081, -0.003221587343448293],
-                "cal_ensemble__cal_plain": [-0.004294822435322933, -0.005975903083613297, -0.0026137417870325695],
-                "cal_prematch__cal_placebo": [-0.0066307409045216845, -0.009188013597234626, -0.004073468211808743],
-                "cal_ensemble__raw_ensemble": [-0.0002736631419664815, -0.00116454565947645, 0.0006172193755434871],
-                "bottleneck__cal_ensemble": [-0.00040998102455059215, -0.0016484313585198285, 0.0008284693094186443],
-                "joint__cal_ensemble": [-0.0003647195340294355, -0.0014740182797446733, 0.0007445792116858024],
-                "gate__fixed": [0.00021882442826095497, -0.0006626863876156809, 0.0011003352441375908],
-                "gate__lineups": [0.0008811019352390564, -0.0008254056128753052, 0.002587609483353418],
-                "stats_both__stats_reverse": [-5.930043229713755e-06, -0.001328890060641663, 0.0013170299741822355],
-                "news_both__news_reverse": [-8.228769154722503e-06, -0.0013657869576413847, 0.0013493294193319399],
-                "stats_outcome__lineups": [-1.3493845440318174e-05, -0.00015422873720503605, 0.0001272410463243997],
-                "stats_concept__lineups": [0.00015330846511529513, -0.0005094880486721649, 0.0008161049789027552],
-                "stats_both__lineups": [0.000153291380847986, -0.0005077041206699879, 0.0008142868823659599],
-                "news_outcome__players": [-1.3239172081491504e-05, -0.0001580773740586653, 0.00013159902989568227],
-                "news_concept__players": [0.00016063290016836678, -0.0005195422673267979, 0.0008408080676635314],
-                "news_both__players": [0.00016055238825807153, -0.0005177344915626617, 0.0008388392680788048]
+                "cal_outcome__cal_plain": [0.0006557939370715317, -6.719308491877178e-05, 0.0013787809590618352],
+                "cal_prematch__cal_plain": [-0.007067143066108921, -0.009697718700758168, -0.004436567431459673],
+                "cal_placebo__cal_plain": [0.0007105300241609956, 0.0001386007589282977, 0.0012824592893936936],
+                "cal_together__cal_plain": [-0.006757868314111861, -0.009238641434276254, -0.004277095193947467],
+                "cal_ensemble__cal_plain": [-0.0048058310296342265, -0.0064903262436553965, -0.0031213358156130565],
+                "cal_prematch__cal_placebo": [-0.0077776730902699405, -0.010646055905342523, -0.004909290275197358],
+                "cal_ensemble__raw_ensemble": [-0.00042363187395911574, -0.001208912846556177, 0.0003616490986379457],
+                "bottleneck__cal_ensemble": [0.0018657772291701261, -0.0002921497051696484, 0.0040237041635099],
+                "joint__cal_ensemble": [0.001867744537558694, -0.00028580273971839714, 0.004021291814835785],
+                "gate__fixed": [0.002525499790426533, 0.0003831573866309801, 0.004667842194222086],
+                "gate__lineups": [0.0031907584972978124, 0.0003014897115890627, 0.006080027283006563],
+                "stats_both__stats_reverse": [-3.111056502659545e-05, -0.0019033490225783068, 0.001841127892525116],
+                "news_both__news_reverse": [-3.50228207214585e-05, -0.0019167453973735259, 0.001846699755930609],
+                "stats_outcome__lineups": [-1.0115931977630263e-05, -0.00012453554232032526, 0.00010430367836506474],
+                "stats_concept__lineups": [0.0003080028894794925, -0.0006369016493688055, 0.0012529074283277905],
+                "stats_both__lineups": [0.0003050685940805497, -0.000630894194398682, 0.0012410313825597812],
+                "news_outcome__players": [-1.0451363315337203e-05, -0.00012641117495367323, 0.00010550844832299884],
+                "news_concept__players": [0.0003093997864022086, -0.0006403284866990187, 0.0012591280595034358],
+                "news_both__players": [0.00030645177947014176, -0.0006342573341860587, 0.0012471608931263422]
               }
             }
           },
           "quoted": {
             "n": 1789,
             "scores": {
-              "lineups": 0.20418919393857618,
-              "players": 0.20406195787197734,
+              "lineups": 0.2042183141590596,
+              "players": 0.2042095315857121,
               "price": 0.2014162750366806,
-              "raw_plain": 0.24546390802548995,
-              "cal_plain": 0.24528013984967512,
-              "raw_outcome": 0.24553215597849176,
-              "cal_outcome": 0.24529489653456785,
-              "raw_prematch": 0.23836214985148083,
-              "cal_prematch": 0.23917182177298632,
-              "raw_placebo": 0.24620129048712203,
-              "cal_placebo": 0.2458524600187053,
-              "raw_together": 0.23886647885718393,
-              "cal_together": 0.23957504211100727,
-              "raw_ensemble": 0.24124322253668093,
-              "cal_ensemble": 0.24095254064063912,
-              "bottleneck": 0.24054320882934058,
-              "joint": 0.24058722976925187,
-              "fixed": 0.2048483988216857,
-              "gate": 0.20506319657567978,
-              "stats_outcome": 0.20417619972908835,
-              "stats_concept": 0.20434425421749297,
-              "stats_both": 0.2043442511316824,
-              "stats_reverse": 0.2043474043460373,
-              "news_outcome": 0.20404920216176675,
-              "news_concept": 0.20422430844918865,
-              "news_both": 0.20422424420223514,
-              "news_reverse": 0.20422979971689587
+              "raw_plain": 0.24482379884973599,
+              "cal_plain": 0.24468134846253362,
+              "raw_outcome": 0.2455550366759894,
+              "cal_outcome": 0.2453498701158668,
+              "raw_prematch": 0.23716452979155894,
+              "cal_prematch": 0.237582108754281,
+              "raw_placebo": 0.24575512328595056,
+              "cal_placebo": 0.24539504202930512,
+              "raw_together": 0.2373246401710616,
+              "cal_together": 0.23788939333203815,
+              "raw_ensemble": 0.24028743401383973,
+              "cal_ensemble": 0.23984772818512085,
+              "bottleneck": 0.24176152625149244,
+              "joint": 0.24176322445761872,
+              "fixed": 0.20487701852151935,
+              "gate": 0.20739824727644124,
+              "stats_outcome": 0.2042093851207997,
+              "stats_concept": 0.20453596028919502,
+              "stats_both": 0.2045329084059061,
+              "stats_reverse": 0.20454612823038235,
+              "news_outcome": 0.20420028508244112,
+              "news_concept": 0.20452861332050495,
+              "news_both": 0.20452554623695457,
+              "news_reverse": 0.20454261875115487
             },
             "bands": {
               "contrasts": 23,
-              "max_t": 2.810672362219768,
+              "max_t": 2.7860265704364817,
               "intervals": {
-                "cal_outcome__cal_plain": [1.4756684892701779e-05, -0.000579410467724025, 0.0006089238375094286],
-                "cal_prematch__cal_plain": [-0.006108318076688808, -0.008704658379668929, -0.0035119777737086864],
-                "cal_placebo__cal_plain": [0.0005723201690301966, -0.00012012613778348798, 0.0012647664758438813],
-                "cal_together__cal_plain": [-0.0057050977386678145, -0.008202271765018684, -0.003207923712316945],
-                "cal_ensemble__cal_plain": [-0.004327599209035986, -0.0060595786797218495, -0.0025956197383501223],
-                "cal_prematch__cal_placebo": [-0.006680638245719005, -0.009314667000234624, -0.004046609491203387],
-                "cal_ensemble__raw_ensemble": [-0.0002906818960417733, -0.0011902732357303221, 0.0006089094436467755],
-                "bottleneck__cal_ensemble": [-0.00040933181129854687, -0.0016773462765864115, 0.0008586826539893178],
-                "joint__cal_ensemble": [-0.0003653108713872704, -0.0015019463066638437, 0.0007713245638893031],
-                "gate__fixed": [0.00021479775399404664, -0.0006998611663675192, 0.0011294566743556126],
-                "gate__lineups": [0.0008740026371035925, -0.0008697427027899257, 0.0026177479769971105],
-                "stats_both__stats_reverse": [-3.1532143548862335e-06, -0.0013789793459800348, 0.0013726729172702625],
-                "news_both__news_reverse": [-5.555514660715454e-06, -0.0014170965741112714, 0.0014059855447898404],
-                "stats_outcome__lineups": [-1.2994209487812427e-05, -0.0001586794557699375, 0.00013269103679431263],
-                "stats_concept__lineups": [0.00015506027891679542, -0.000534302398190814, 0.0008444229560244049],
-                "stats_both__lineups": [0.00015505719310622334, -0.0005323521326552707, 0.0008424665188677173],
-                "news_outcome__players": [-1.2755710210593458e-05, -0.0001626839292642053, 0.00013717250884301836],
-                "news_concept__players": [0.00016235057721129275, -0.0005449606681245045, 0.0008696618225470901],
-                "news_both__players": [0.0001622863302578, -0.0005429758736779085, 0.0008675485341935085],
-                "gate__price": [0.003646921538999149, -8.223558319525506e-06, 0.007302066636317824],
-                "fixed__price": [0.0034321237850051035, -4.952417410212769e-05, 0.006913771744112335],
-                "stats_both__price": [0.00292797609500178, -0.0006590225494532771, 0.0065149747394568375],
-                "news_both__price": [0.0028079691655545215, -0.0007699730691499212, 0.006385911400258964]
+                "cal_outcome__cal_plain": [0.0006685216533331963, -8.821121441268719e-05, 0.0014252545210790798],
+                "cal_prematch__cal_plain": [-0.007099239708252614, -0.009823117690790159, -0.004375361725715069],
+                "cal_placebo__cal_plain": [0.0007136935667715169, 0.00011838976193079298, 0.0013089973716122409],
+                "cal_together__cal_plain": [-0.006791955130495468, -0.009354513451088356, -0.004229396809902581],
+                "cal_ensemble__cal_plain": [-0.00483362027741279, -0.006580785057547386, -0.0030864554972781944],
+                "cal_prematch__cal_placebo": [-0.007812933275024156, -0.010789121064870549, -0.0048367454851777625],
+                "cal_ensemble__raw_ensemble": [-0.0004397058287188963, -0.0012412132541738633, 0.0003618015967360707],
+                "bottleneck__cal_ensemble": [0.0019137980663716096, -0.0003524843360250018, 0.004180080468768221],
+                "joint__cal_ensemble": [0.0019154962724978902, -0.0003464440997577303, 0.004177436644753511],
+                "gate__fixed": [0.002521228754921846, 0.00029289131776463707, 0.004749566192079054],
+                "gate__lineups": [0.0031799331173815886, 0.0001814359195834647, 0.006178430315179713],
+                "stats_both__stats_reverse": [-1.321982447625213e-05, -0.001970268435951537, 0.0019438287869990327],
+                "news_both__news_reverse": [-1.7072514200291035e-05, -0.0019839489341459495, 0.0019498039057453673],
+                "stats_outcome__lineups": [-8.929038259910399e-06, -0.00012854066252794246, 0.00011068258600812166],
+                "stats_concept__lineups": [0.0003176461301353662, -0.0006705064093897686, 0.001305798669660501],
+                "stats_both__lineups": [0.0003145942468464849, -0.0006639804784113251, 0.001293168972104295],
+                "news_outcome__players": [-9.24650327096397e-06, -0.0001304679719699503, 0.00011197496542802235],
+                "news_concept__players": [0.00031908173479285046, -0.0006740754984631827, 0.0013122389680488835],
+                "news_both__players": [0.00031601465124248164, -0.0006674808158649076, 0.001299510118349871],
+                "gate__price": [0.0059819722397605885, 0.0017417757090358622, 0.010222168770485315],
+                "fixed__price": [0.0034607434848387517, 1.1984097803252516e-05, 0.006909502871874251],
+                "stats_both__price": [0.003116633369225494, -0.0004825938202120913, 0.00671586055866308],
+                "news_both__price": [0.003109271200273957, -0.0004893606881657868, 0.006707903088713701]
               }
             }
           },
           "packet": {
             "n": 246,
             "scores": {
-              "lineups": 0.1907357242259973,
-              "players": 0.1908058539290623,
+              "lineups": 0.19057022719714553,
+              "players": 0.19051086386428168,
               "price": 0.19130699873378965,
-              "raw_plain": 0.24298946659984633,
-              "cal_plain": 0.24328102584845132,
-              "raw_outcome": 0.24258691005829372,
-              "cal_outcome": 0.2428475990673219,
-              "raw_prematch": 0.2317493822219533,
-              "cal_prematch": 0.234111702169057,
-              "raw_placebo": 0.2436790195867544,
-              "cal_placebo": 0.24374208686406765,
-              "raw_together": 0.2308730703701353,
-              "cal_together": 0.23343644874040853,
-              "raw_ensemble": 0.23623905318294977,
-              "cal_ensemble": 0.23636134607025655,
-              "bottleneck": 0.23549538375157883,
-              "joint": 0.23557795825036074,
-              "fixed": 0.19169969483060031,
-              "gate": 0.19321173234328415,
-              "stats_outcome": 0.19078769707998133,
-              "stats_concept": 0.19109026404525092,
-              "stats_both": 0.19108974052676023,
-              "stats_reverse": 0.1907029205337604,
-              "news_outcome": 0.1908594683566555,
-              "news_concept": 0.19117392772502176,
-              "news_both": 0.19117334382970486,
-              "news_reverse": 0.19077697277354982
+              "raw_plain": 0.2420552155072373,
+              "cal_plain": 0.24238338968811074,
+              "raw_outcome": 0.24237883060476603,
+              "cal_outcome": 0.24274944709878862,
+              "raw_prematch": 0.22881606128077364,
+              "cal_prematch": 0.23069976104565348,
+              "raw_placebo": 0.24325784269372644,
+              "cal_placebo": 0.24327079053312828,
+              "raw_together": 0.23009872851265703,
+              "cal_together": 0.23193724382040004,
+              "raw_ensemble": 0.23491687630432298,
+              "cal_ensemble": 0.23469128229322994,
+              "bottleneck": 0.23886848190211968,
+              "joint": 0.23888180506890297,
+              "fixed": 0.19156424001784406,
+              "gate": 0.19442408435646286,
+              "stats_outcome": 0.19060990463570832,
+              "stats_concept": 0.19134373049840644,
+              "stats_both": 0.1913422242212931,
+              "stats_reverse": 0.1905078610530744,
+              "news_outcome": 0.19055076906546847,
+              "news_concept": 0.1912877771183422,
+              "news_both": 0.1912862799629115,
+              "news_reverse": 0.1904522616971222
             },
             "bands": {
               "contrasts": 23,
-              "max_t": 2.7979564164235637,
+              "max_t": 2.7781355189419137,
               "intervals": {
-                "cal_outcome__cal_plain": [-0.00043342678112944226, -0.0018439398439767407, 0.000977086281717856],
-                "cal_prematch__cal_plain": [-0.00916932367939436, -0.016055362126078946, -0.0022832852327097737],
-                "cal_placebo__cal_plain": [0.00046106101561628986, -0.0014210236183855442, 0.0023431456496181237],
-                "cal_together__cal_plain": [-0.009844577108042844, -0.016411555622284683, -0.0032775985938010028],
-                "cal_ensemble__cal_plain": [-0.00691967977819477, -0.011629694930680293, -0.0022096646257092475],
-                "cal_prematch__cal_placebo": [-0.00963038469501065, -0.017244762701875846, -0.0020160066881454563],
-                "cal_ensemble__raw_ensemble": [0.00012229288730679689, -0.002268043049058347, 0.0025126288236719412],
-                "bottleneck__cal_ensemble": [-0.0008659623186777261, -0.003934699428479085, 0.0022027747911236334],
-                "joint__cal_ensemble": [-0.0007833878198958385, -0.003534949190022521, 0.0019681735502308437],
-                "gate__fixed": [0.0015120375126838293, -0.0044368128718548965, 0.007460887897222555],
-                "gate__lineups": [0.0024760081172868413, -0.006239012698435785, 0.011191028933009469],
-                "stats_both__stats_reverse": [0.00038681999299980955, -0.0032676856744913523, 0.004041325660490971],
-                "news_both__news_reverse": [0.00039637105615503534, -0.0033526239313853992, 0.00414536604369547],
-                "stats_outcome__lineups": [5.1972853984028644e-05, -0.0003461143026789346, 0.00045006001064699187],
-                "stats_concept__lineups": [0.0003545398192535932, -0.001480092235664502, 0.0021891718741716883],
-                "stats_both__lineups": [0.0003540163007629149, -0.0014754396131985623, 0.002183472214724392],
-                "news_outcome__players": [5.361442759316395e-05, -0.0003559697798976852, 0.0004631986350840131],
-                "news_concept__players": [0.00036807379595941915, -0.0015141489871151339, 0.0022502965790339724],
-                "news_both__players": [0.00036748990064254744, -0.0015092974645994383, 0.0022442772658845334],
-                "gate__price": [0.001904733609494499, -0.00950057337769341, 0.013310040596682407],
-                "fixed__price": [0.00039269609681067064, -0.009574515252582218, 0.010359907446203558],
-                "stats_both__price": [-0.00021725820702942587, -0.01067812253494861, 0.010243606120889757],
-                "news_both__price": [-0.0001336549040847963, -0.010642828406706318, 0.010375518598536724]
+                "cal_outcome__cal_plain": [0.00036605741067790003, -0.0016861812378681155, 0.0024182960592239156],
+                "cal_prematch__cal_plain": [-0.011683628642457257, -0.019273044834906383, -0.004094212450008133],
+                "cal_placebo__cal_plain": [0.0008874008450175342, -0.0006910822347305275, 0.002465883924765596],
+                "cal_together__cal_plain": [-0.010446145867710711, -0.017463870555114586, -0.0034284211803068355],
+                "cal_ensemble__cal_plain": [-0.007692107394880778, -0.012582186232955966, -0.002802028556805592],
+                "cal_prematch__cal_placebo": [-0.012571029487474789, -0.021043195843149128, -0.00409886313180045],
+                "cal_ensemble__raw_ensemble": [-0.0002255940110930476, -0.0023691261656327784, 0.0019179381434466832],
+                "bottleneck__cal_ensemble": [0.004177199608889725, -0.0022289467310592746, 0.010583345948838724],
+                "joint__cal_ensemble": [0.0041905227756729915, -0.002198379067992572, 0.010579424619338555],
+                "gate__fixed": [0.002859844338618857, -0.003975942700682594, 0.00969563137792031],
+                "gate__lineups": [0.003853857159317385, -0.0048607288326639134, 0.012568443151298682],
+                "stats_both__stats_reverse": [0.0008343631682187065, -0.0043800559760979315, 0.006048782312535345],
+                "news_both__news_reverse": [0.0008340182657892735, -0.004404850128174735, 0.006072886659753281],
+                "stats_outcome__lineups": [3.96774385627951e-05, -0.00028624035664237134, 0.0003655952337679615],
+                "stats_concept__lineups": [0.000773503301260914, -0.0018677732979133263, 0.003414779900435154],
+                "stats_both__lineups": [0.000771997024147586, -0.0018401358654296862, 0.0033841299137248584],
+                "news_outcome__players": [3.9905201186735726e-05, -0.00029027067889389653, 0.000370081081267368],
+                "news_concept__players": [0.0007769132540604821, -0.001876844782802728, 0.003430671290923692],
+                "news_both__players": [0.0007754160986297697, -0.0018489927272207856, 0.0033998249244803253],
+                "gate__price": [0.0031170856226732323, -0.009131783496860195, 0.01536595474220666],
+                "fixed__price": [0.000257241284054375, -0.00967555077866995, 0.0101900333467787],
+                "stats_both__price": [3.5225487503433464e-05, -0.010202503382046906, 0.010272954357053773],
+                "news_both__price": [-2.0718770878182903e-05, -0.010250619952759091, 0.010209182411002724]
               }
             }
           }

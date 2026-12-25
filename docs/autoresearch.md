@@ -43,19 +43,19 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 ### How much survives the model search?
 
-Compare the 288 distinct forecasts from 401 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. Games awaiting reports keep the model’s original fallback. The 246 eligible inputs include every game in the report queue.
+Compare the 304 distinct forecasts from 418 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. Games awaiting reports keep the model’s original fallback. The 246 eligible inputs include every game in the report queue.
 
 | DEV group | Games | TRAIN pick on DEV | Lowest on DEV | Lineups | Market | Below market before adjustment |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Quoted | 1,789 | 0.20662 | 0.20384 | 0.20422 | 0.20142 | 0 |
-| All scout inputs | 246 | 0.19845 | 0.18782 | 0.19057 | 0.19131 | 122 |
-| No team PDF | 90 | 0.25682 | 0.19652 | 0.19963 | 0.20059 | 128 |
-| One team PDF | 117 | 0.19319 | 0.19121 | 0.19698 | 0.19611 | 38 |
-| Two team PDFs | 39 | 0.15204 | 0.14269 | 0.15042 | 0.15546 | 202 |
+| All scout inputs | 246 | 0.19845 | 0.18782 | 0.19057 | 0.19131 | 125 |
+| No team PDF | 90 | 0.25682 | 0.19652 | 0.19963 | 0.20059 | 133 |
+| One team PDF | 117 | 0.19908 | 0.19121 | 0.19698 | 0.19611 | 39 |
+| Two team PDFs | 39 | 0.15204 | 0.14269 | 0.15042 | 0.15546 | 208 |
 
 For each of 10,000 resamples, draw all 237 game dates with replacement once. Use the same draw across forecasts, both references and the five overlapping groups. Take the 95th percentile of the largest absolute centered change divided by its bootstrap standard deviation. This single simultaneous cutoff (4.24) follows the multiple-comparison principle in [Romano and Wolf](https://www.ssc.wisc.edu/~bhansen/718/RomanoWolf2005.pdf). Repeat over 38 calendar weeks as a sensitivity check.
 
-None of the 288 forecasts had a simultaneous interval entirely below zero against either reference in any group. Grouping by week gave the same conclusion. The lowest score on scout inputs changes Brier by -0.00348 versus the price (simultaneous 95% interval -0.02040, +0.01344). With two team PDFs the market already scores 0.15546. Lower absolute scores there can reflect easier games. The comparison covers the displayed forecasts conditional on their fits. Earlier development choices, hidden checks and future distribution shifts still require an independent evaluation.
+None of the 304 forecasts had a simultaneous interval entirely below zero against either reference in any group. Grouping by week gave the same conclusion. The lowest score on scout inputs changes Brier by -0.00348 versus the price (simultaneous 95% interval -0.02041, +0.01344). With two team PDFs the market already scores 0.15546. Lower absolute scores there can reflect easier games. The comparison covers the displayed forecasts conditional on their fits. Earlier development choices, hidden checks and future distribution shifts still require an independent evaluation.
 
 ### Corrected source archive
 
@@ -205,6 +205,25 @@ Train a word-level convolutional network on the earlier pregame articles, game o
 On later TRAIN games, the teacher-supervised selector ranked a chosen paragraph above an unchosen one from the same scout 77.0% of the time. The format control scored 77.6%, outcome training 52.6% and reassigned labels 48.1%. Average comparisons within each report, then over reports and three seeds. The format result raises a [position bias](https://aclanthology.org/D19-1620/) concern. The [TRAIN order audit](writer.md#three-specialists-and-a-train-only-teacher) moves paragraphs within one or two scouts and leaves the others in place.
 
 On the 163 DEV games with reports the teacher-supervised reader alone scores 0.25165 versus 0.25072 for the format control. Combining it with lineups gives 0.18604 with one weight and 0.19123 with a separate network. Lineups alone score 0.17442. These numbers describe a convolutional reader. The Qwen writing task uses separate adapters.
+
+### Does learning team-specific facts help?
+
+Fit a convolutional reader on all 13,208 TRAIN games. Each three-word window has a distance to the Home and Away mentions. Reversing team assignments preserves the rest of the article. The inputs include 13,019 verified articles or team sources. Uncovered games receive the training prior. Use three random seeds, then choose one, three or five passes using earlier seasons and recalibrate on earlier predictions. Every objective preferred one pass.
+
+| Forecast | Priced DEV | DEV with scout inputs |
+| --- | ---: | ---: |
+| Cutoff price | 0.20142 | 0.19131 |
+| Lineups | 0.20422 | 0.19057 |
+| Text and winner labels | 0.24468 | 0.24238 |
+| Also learn four realized box margins | 0.24535 | 0.24275 |
+| Also learn 17 pregame measurements | 0.23758 | 0.23070 |
+| Learn the 17 measurements reassigned within TRAIN seasons | 0.24540 | 0.24327 |
+| Learn both sets of measurements | 0.23789 | 0.23194 |
+| Fixed blend with lineups | 0.20488 | 0.19156 |
+| Learn the text weight per game | 0.20740 | 0.19442 |
+| Use text to adjust the lineup probability | 0.20421 | 0.19061 |
+
+On 1,789 priced DEV games, pregame supervision changed standalone Brier by -0.00710 (-0.00982 to -0.00438) and the learned blend changed Brier by +0.00252 relative to the fixed blend (+0.00029 to +0.00475). The date intervals cover 23 comparisons in this experiment. Earlier-season predictions alone determine the calibration and blend. The 246 DEV games with inputs use the same models and include every game in the report queue.
 
 ### Can the combination network limit losses in difficult seasons?
 
