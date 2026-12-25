@@ -289,6 +289,18 @@ Adapt three elements from [Jajal et al.](https://arxiv.org/pdf/2607.09921) to NB
 
 Ordinary Brier is the primary metric. The class-balanced column gives home wins and away wins equal weight for comparison with the paper. With the ordinary outcome loss, the postmortem teacher changes Brier by -0.00021 versus the pregame teacher (simultaneous date interval -0.00144, +0.00101). For the postmortem writer, smoothing and weighting together change Brier by +0.00000 (-0.00261, +0.00261). Selection on 321 held-out TRAIN triples chose postmortem · smooth. The gate learned from earlier-season forecasts and put 27.9% on the chosen reader on average across DEV.
 
+### Do the selected facts survive the rewrite?
+
+Within each scout, compare a passage the postmortem teacher marked with a passage it skipped. Count how often the final column is more similar to the marked passage, giving ties half credit. Average first within a scout and then within a game. Use TF–IDF word pairs and single words with a vocabulary from 173 earlier TRAIN games. For the semantic check use MPNet on both assignments of the team labels. Each row uses matching columns with and without highlights on TRAIN games from 2021–22 and 2022–23. A score of 50% is chance.
+
+| Writer | Games | Words · pregame | Words · guided | MPNet · pregame | MPNet · guided | Longer passage | Earlier passage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Claude final report | 345 | 68.4% | 74.3% | 65.2% | 66.8% | 68.3% | 59.8% |
+
+Claude final report on 345 pairs changed word alignment by +5.84 percentage points (+3.01 to +8.68) and MPNet alignment by +1.63 points (-0.38 to +3.64). Intervals jointly cover eight within-row comparisons using 10,000 date resamples. The length and position columns give the result of simply choosing the longer or earlier paragraph. Similarity measures what survived compression. It does not establish forecast value.
+
+To discount the natural appeal of a passage, subtract its similarity to the pregame column from its similarity to the guided one before ranking the pair. Claude final report favored the marked passage on 56.9% of comparisons by word overlap and 54.0% by MPNet (51.1% to 56.8%).
+
 ### Earlier archive and baseline results
 
 Render the [aggregate results](../results/local_forecasting.json) without loading private evidence or model weights.

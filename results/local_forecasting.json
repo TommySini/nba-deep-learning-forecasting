@@ -3748,7 +3748,7 @@
       },
       {
         "title": "Compact Qwen · does answer training carry over to a direct question?",
-        "note": "Ask which team will win immediately after the pregame evidence. Practice before or after writing refers to training only. The letter score averages two answer orders. The balanced score averages over letters, team names, digits and yes or no. Corrections learn from earlier predictions. All probes replace the forecast head only on games with three scouts, starting in 2021–22.",
+        "note": "Ask which team will win immediately after the pregame evidence. Practice before or after writing refers to training only. The letter score averages two answer orders. The balanced score averages over letters, team names, digits and yes or no. Corrections learn from earlier predictions. Probes replace the forecast head only on games with three scouts, starting in 2021–22.",
         "archived": true,
         "games": {"TRAIN": 5829, "TRAIN with reports": 253, "DEV": 1794, "DEV with reports": 95},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
@@ -45686,6 +45686,44 @@
                   "quality__quality_swap": [-0.0002740477090604368, -0.0017571396387186993, 0.0012090442205978256],
                   "robust__robust_swap": [-0.00019209456275588442, -0.001197225423890947, 0.0008130362983791781],
                   "season__season_swap": [1.789765235825351e-05, -6.319033328174081e-05, 9.898563799824783e-05]
+                }
+              }
+            }
+          }
+        },
+        "experts-summary-transfer": {
+          "teacher_training": 173,
+          "held": 345,
+          "missing_pairs": {},
+          "moved": false,
+          "comparisons": {
+            "claude": {
+              "original": {
+                "n": 345,
+                "days": 214,
+                "scores": {
+                  "words_blind": 0.6844607418681978,
+                  "words_guided": 0.7428725768546554,
+                  "semantic_blind": 0.652122251908992,
+                  "semantic_guided": 0.6684474958961714,
+                  "position": 0.5981114370063647,
+                  "length": 0.6831065485775631,
+                  "shift_words": 0.5694154999466334,
+                  "shift_semantic": 0.5395031090807798
+                },
+                "bands": {
+                  "contrasts": 8,
+                  "max_t": 2.6915069925813553,
+                  "intervals": {
+                    "words_teacher": [0.0584118349864575, 0.030068056973773512, 0.08675561299914149],
+                    "words_position": [0.1447611398482906, 0.11692038316665097, 0.1726018965299302],
+                    "words_chance": [0.242872576854655, 0.21903250749120678, 0.2667126462181032],
+                    "semantic_teacher": [0.01632524398717902, -0.0037509548616404126, 0.03640144283599845],
+                    "semantic_position": [0.07033605888980671, 0.04063232914734789, 0.10003978863226552],
+                    "semantic_chance": [0.16844749589617128, 0.14308449142581375, 0.1938105003665288],
+                    "words_movement": [0.06941549994663339, 0.037617135633822865, 0.10121386425944391],
+                    "semantic_movement": [0.03950310908077996, 0.011236982994506099, 0.06776923516705383]
+                  }
                 }
               }
             }
