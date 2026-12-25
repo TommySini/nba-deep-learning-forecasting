@@ -181,8 +181,26 @@ def specialist_reports(packet, ask):
     return reports
 
 
-def hindsight_target(packet, reports, box, ask):
-    """Only paragraph selections may pass from the TRAIN postmortem to the final writer."""
+def paragraph_order(codes, game):
+    """Map displayed IDs to original IDs. Leave at least one scout unchanged."""
+    groups = [[c for c in codes if c.startswith(prefix)] for prefix in "HAM"]
+    movable = [keys for keys in groups if len(keys) > 1]
+    order = dict(zip(codes, codes))
+    if not movable:
+        return order
+    # Pick one nonempty proper subset of the movable roles, then shift each
+    # independently. Preserve adjacency except at the wraparound point.
+    choices = max(1, (1 << len(movable)) - 2)
+    mask = 1 + int(value_hash(["rotate", game]), 16) % choices
+    for index, keys in enumerate(movable):
+        if mask & (1 << index):
+            step = 1 + int(value_hash(["offset", game, keys[0]]), 16) % (len(keys) - 1)
+            order.update(zip(keys, keys[step:] + keys[:step]))
+    return order
+
+
+def postmortem_picks(packet, reports, box, ask, *, rotate_for=None):
+    """Keep paragraph contents fixed. Map any rotated picks back to original IDs."""
     validate_specialist_packet(packet)
     _require(packet["split"] == "train", "Postmortems require a paper TRAIN game")
     paragraphs = {}
@@ -194,12 +212,22 @@ def hindsight_target(packet, reports, box, ask):
 box score, choose the paragraphs containing the most insightful foreseeable mechanisms.
 Give weight to counterevidence. Ignore lucky results and hindsight-only explanations.
 Return just a few paragraph IDs separated by spaces, for example H2 A1 M3."""
-    selection = ask("postmortem", system, json.dumps({"pregame": paragraphs, "postgame": box}))
-    selected = set(re.findall(r"\b[HAM]\d+\b", selection))
-    # Rebuild in pregame order. Never forward the selector's prose, numbers or ranking.
-    emphasis = [key for key in paragraphs if key in selected]
-    _require(emphasis, "No pregame paragraphs selected")
-    return final_column(reports, ask, emphasis)
+    order = dict(zip(paragraphs, paragraphs))
+    role = "postmortem"
+    if rotate_for is not None:
+        order = paragraph_order(list(paragraphs), rotate_for)
+        _require(any(k != v for k, v in order.items()), "No paragraphs to rotate")
+        role = "order_check"
+    shown = {key: paragraphs[source] for key, source in order.items()}
+    selection = ask(role, system, json.dumps({"pregame": shown, "postgame": box}))
+    selected = {order[k] for k in re.findall(r"\b[HAM]\d+\b", selection) if k in order}
+    _require(selected, "No pregame paragraphs selected")
+    return [key for key in paragraphs if key in selected]
+
+
+def hindsight_target(packet, reports, box, ask):
+    """Only paragraph selections may pass from the TRAIN postmortem to the final writer."""
+    return final_column(reports, ask, postmortem_picks(packet, reports, box, ask))
 
 
 def final_column(reports, ask, emphasis=()):

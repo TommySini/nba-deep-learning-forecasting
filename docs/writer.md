@@ -45,9 +45,18 @@ Use the authenticated Stanford subscription with the prepared private directory.
 .venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --blind-control --include-dev --workers 3
 ```
 
-`responses.jsonl` checkpoints each model request. If a report or a column trips the market or postgame language screen, retry that role once in a fresh context. The new request uses the original inputs with a reminder to distinguish prior games. Both attempts stay in the log. The discarded answer never goes to another model. If the replacement also fails, exclude the game and record the reason in `screen.json`.
+`responses.jsonl` checkpoints each model request. If a report or column trips the market or postgame language screen, retry the role in a fresh context using the same inputs. If only “postgame” or “recap” triggers the second rejection, allow one final read focused on possessions. Log every attempt and keep rejected text out of subsequent requests. If the last attempt fails, exclude the game and record the reason in `screen.json`.
 
 `reports.json` stores the three complete reports per game and `targets.json` the TRAIN columns. With `--blind-control`, the same writer also produces a TRAIN column from the same paragraphs without the emphasis marks in a fresh call. Use `controls.json` for the matched pregame-only target. The writer sees no paragraph IDs in either condition. Creating an empty `pause` file in the run directory stops generation before another request. Remove it to resume with the same command.
+
+An optional TRAIN audit tests [sensitivity to paragraph order](https://aclanthology.org/D19-1620/). Replay the original scouting and selection receipts before requesting another selection from the same teacher. Use the game ID to choose one or two scouts and shift their paragraphs cyclically. Leave the other scout or scouts unchanged. Keep the displayed IDs in sequence. Compare the choices by both original paragraph and displayed position. The unchanged scouts measure repeatability within the same request. A shift can also affect narrative continuity, so interpret differences cautiously.
+
+```sh
+.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --audit-order --limit 3
+.venv/bin/python scripts/scouting.py specialists --stanford --run "$RUN" --audit-order --workers 3
+```
+
+The audit writes its own `order_audit.jsonl` receipts. It consumes at most one additional subscription request per TRAIN game with completed reports and never rewrites the original targets. The audit cannot run on DEV.
 
 The local Qwen4 recipe uses one pass and a rank-eight adapter on the last full-attention layer. Average two gradients per game, one for report token prediction and one for binary cross-entropy on the Home and Away logit difference. Compare against forecast-only training and random paragraphs from two scouts. The latter control changes both selection and writing style, so it cannot isolate the effect of hindsight. The [BAM study](https://proceedings.mlr.press/v306/jajal26a.html) forecasts deals over multiple horizons and oversamples rare terminations. NBA games have one cutoff and a much smaller class imbalance. Use ordinary game weights. Compare outcomes alone with 70% outcome and 30% cutoff market probability where available, keeping prices out of all prompts. Use season-held-out TRAIN predictions for calibration and the [separate combination network](autoresearch.md#independent-forecasts-and-a-learned-combination).
 

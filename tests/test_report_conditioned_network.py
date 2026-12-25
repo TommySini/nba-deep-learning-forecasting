@@ -39,6 +39,23 @@ class LateFusionTest(unittest.TestCase):
         single = trust_gate(s, 1 - s, y, [.2], [.8], train_quality=q, eval_quality=[[1]])
         self.assertAlmostEqual(single["gated"][0], result["gated"][1], places=6)
 
+    def test_season_gate_limits_a_change_that_hurts_one_year(self):
+        # A rare season reverses the advice of an otherwise strong specialist.
+        outcomes = np.repeat([1, 0], [150, 30])
+        seasons = np.repeat([2018, 2019], [150, 30])
+        args = np.full(180, .5), np.full(180, .9), outcomes, [.5, .5], [.9, np.nan]
+        ordinary = trust_gate(*args)
+        guarded = trust_gate(*args, train_seasons=seasons)
+        self.assertGreater(ordinary["weight"][0], .65)
+        self.assertLess(guarded["weight"][0], .15)
+        self.assertEqual(guarded["gated"][1], .5)
+        np.testing.assert_array_equal(guarded["fixed"], ordinary["fixed"])
+        single = trust_gate(*args, train_seasons=np.ones_like(seasons))
+        np.testing.assert_array_equal(single["weight"], ordinary["weight"])
+        for wrong in (seasons[:-1], seasons[:, None], seasons.astype(float)):
+            with self.assertRaisesRegex(ValueError, "season"):
+                trust_gate(*args, train_seasons=wrong)
+
     def test_gate_has_no_signal_when_frozen_forecasts_agree(self):
         out = trust_gate([.3, .8], [.3, np.nan], [0, 1], [.6, .4], [.2, np.nan])
         np.testing.assert_array_equal(out["gated"], [.6, .4])

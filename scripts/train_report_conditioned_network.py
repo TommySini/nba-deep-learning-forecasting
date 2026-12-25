@@ -141,12 +141,14 @@ def combine_forecasts(train_stats, train_gap, outcomes, eval_stats, eval_gap):
 
 
 def trust_gate(train_stats, train_text, outcomes, eval_stats, eval_text, *,
-               train_quality=None, eval_quality=None):
+               train_quality=None, eval_quality=None, train_seasons=None):
     """Learn the text weight on paired, earlier-season forecasts from two frozen models.
 
     Inputs are probabilities, with NaN for unavailable text. Optional quality columns describe
     the pregame sources. The gate sees confidence and disagreement without team identities.
     The least-squares constant blend is the control for learning a different weight per game.
+    Supplying TRAIN season IDs emphasizes the largest seasonal increase in Brier relative
+    to the statistical forecast. Seasons affect the loss only, never the gate's inputs.
     """
     def features(stats, text, quality):
         s, t = (np.asarray(v, dtype=float) for v in (stats, text))
@@ -169,6 +171,16 @@ def trust_gate(train_stats, train_text, outcomes, eval_stats, eval_text, *,
     if x.shape[1] != z.shape[1] or y.shape != s.shape or not np.isin(y, (0., 1.)).all():
         raise ValueError("Check TRAIN outcomes and corresponding quality columns")
 
+    group = None
+    if train_seasons is not None:
+        seasons = np.asarray(train_seasons)
+        if seasons.shape != s.shape or not np.issubdtype(seasons.dtype, np.integer):
+            raise ValueError("Expected an integer season ID per TRAIN game")
+        _, index, counts = np.unique(seasons[seen], return_inverse=True, return_counts=True)
+        if len(counts) > 1:
+            group = torch.as_tensor(index, dtype=torch.long)
+            sizes = torch.as_tensor(counts, dtype=torch.float32)
+
     # Minimize mean (s + w * d - y)^2 over a single weight in [0, 1].
     denom = d @ d
     constant = float(np.clip((d @ (y - s)) / denom, 0., 1.)) if denom else 0.
@@ -190,7 +202,15 @@ def trust_gate(train_stats, train_text, outcomes, eval_stats, eval_text, *,
                 for _ in range(100):
                     optimizer.zero_grad()
                     weight = (net(train).flatten() + offset).sigmoid()
-                    loss = (error + weight * shift).square().mean()
+                    losses = (error + weight * shift).square()
+                    loss = losses.mean()
+                    if group is not None:
+                        # Focus on harm from the blend, so inherently difficult
+                        # seasons do not dominate. Smooth the maximum over years.
+                        excess = losses - error.square()
+                        risk = torch.zeros_like(sizes).index_add_(0, group, excess) / sizes
+                        worst = .0005 * torch.logsumexp(risk / .0005, dim=0)
+                        loss = .25 * excess.mean() + .75 * worst
                     loss.backward()
                     optimizer.step()
                 with torch.no_grad():

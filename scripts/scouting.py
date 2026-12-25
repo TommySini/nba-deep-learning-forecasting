@@ -764,7 +764,8 @@ def stanford_completion(model, system, prompt, *, effort=None):
     return response
 
 
-def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False):
+def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False,
+                   audit_order=False):
     """Resume one isolated first-party request per game and role, then validate the reports."""
     from concurrent.futures import ThreadPoolExecutor
     from functools import partial
@@ -791,10 +792,13 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
             _require(research.timestamp(packets[game]["cutoff"]) <= row["cutoff_utc"],
                      f"Scouting packet exceeds the injury report cutoff for {game}")
     model = "claude-sonnet-4-6"
-    receipts = run / "responses.jsonl"
+    primary = run / "responses.jsonl"
+    receipts = run / "order_audit.jsonl" if audit_order else primary
     cache = {}
-    if receipts.exists():
-        for line in receipts.read_text().splitlines():
+    for path in dict.fromkeys([primary, receipts]):
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
             item = json.loads(line)
             _require(not item["usage"].get("fallback_credit"), "Subscription fallback detected")
             cache[item["request"]] = item
@@ -804,6 +808,7 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
     def ask(game, role, system, prompt):
         key = research.value_hash([game, role, model, system, prompt])
         if key not in cache:
+            _require(not audit_order or role == "order_check", "Missing original scouting receipt")
             if (run / "pause").exists():
                 raise SystemExit("Paused before next request")
             try:
@@ -823,6 +828,30 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
 
     reports, targets, controls, rejected = {}, {}, {}, {}
     keys = [k for k in packets if k in train or include_dev][:limit]
+
+    if audit_order:
+        _require(not include_dev and not blind_control, "Order audit uses existing TRAIN reports only")
+        original = read_json(run / "reports.json")
+        _require(set(keys) <= original.keys(), "Finish the requested TRAIN reports before auditing")
+        # Prove that both the exact pregame reports and the original selector
+        # prompt can be reconstructed before using any more subscription calls.
+        for game in keys:
+            request = partial(ask, game)
+            reports0 = research.specialist_reports(packets[game], request)
+            _require(reports0 == original[game], "Scouting report changed before audit")
+            research.postmortem_picks(packets[game], reports0, boxes[game], request)
+
+        def repeat(game):
+            return research.postmortem_picks(packets[game], original[game], boxes[game],
+                                             partial(ask, game), rotate_for=game)
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for start in range(0, len(keys), workers):
+                group = keys[start:start + workers]
+                list(pool.map(repeat, group))
+                if start % (workers * 8) == 0:
+                    print(f"Checked {start + len(group)} of {len(keys)} TRAIN paragraph orders", flush=True)
+        return {"checked": len(keys)}
 
     def checkpoint():
         files = {"targets": targets, "screen": dict(rejected=rejected), "reports": reports}
@@ -1361,13 +1390,15 @@ def main():
     parser.add_argument("--include-dev", action="store_true", help="specialists: also generate DEV reports without a teacher")
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="specialists: concurrent games")
     parser.add_argument("--blind-control", action="store_true", help="specialists: also write TRAIN columns without highlights")
+    parser.add_argument("--audit-order", action="store_true", help="specialists: recheck TRAIN picks with reordered paragraphs")
     parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
     if args.stage == "specialists":
         if args.dry_run or (args.limit is not None and args.limit < 1):
             parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
         print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev,
-                                       workers=args.workers, blind_control=args.blind_control)))
+                                       workers=args.workers, blind_control=args.blind_control,
+                                       audit_order=args.audit_order)))
         return
     if args.stage == "forecast-examples" and args.out is None:
         parser.error("forecast-examples requires --out")

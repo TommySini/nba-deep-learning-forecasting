@@ -532,6 +532,59 @@ class SpecialistTest(unittest.TestCase):
             research._screened_prose(ask, "away", "Scout", "Packet")
         self.assertEqual(ask.call_count, 2)
 
+    def test_order_check_changes_positions_but_returns_original_paragraphs(self):
+        reports = {role: "\n\n".join(f"{role} {i}" for i in range(1, 5)) for role in research.SPECIALIST_TASKS}
+        shown = []
+
+        def ask(role, system, prompt):
+            shown.append((role, system, json.loads(prompt)))
+            return "H1 A1 M1 H1 H55"
+
+        box = {"home": 106}
+        initial = research.postmortem_picks(self.packet, reports, box, ask)
+        rotated = research.postmortem_picks(self.packet, reports, box, ask, rotate_for="game")
+        self.assertEqual(initial, ["H1", "A1", "M1"])
+        self.assertEqual([call[0] for call in shown], ["postmortem", "order_check"])
+        self.assertEqual(shown[0][1], shown[1][1])
+        self.assertEqual(shown[0][2]["postgame"], shown[1][2]["postgame"])
+        original, shifted = [row[2]["pregame"] for row in shown]
+        self.assertEqual(list(original), list(shifted))
+        self.assertCountEqual(original.values(), shifted.values())
+        self.assertEqual([original[k] for k in rotated], [shifted[k] for k in initial])
+        self.assertIn(sum(a != b for a, b in zip(initial, rotated)), (1, 2))
+        self.assertEqual(research.paragraph_order(["H1", "A1"], "game"), {"H1": "H1", "A1": "A1"})
+        dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
+                   tipoff="2024-01-20T22:00:00Z")
+        with self.assertRaisesRegex(ValueError, "Postmortems require"):
+            research.postmortem_picks(dev, reports, box, ask, rotate_for="game")
+        self.assertEqual(len(shown), 2)
+
+    def test_order_audit_replays_original_receipts_without_changing_the_corpus(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"train": self.packet})
+            pilot.write_json(run / "postgame.json", {"train": {"home": 99}})
+            roles = iter(["home", "away", "matchup", "postmortem", "teacher", "postmortem"])
+
+            def generate(model, system, prompt, effort):
+                return dict(result=self.ask(next(roles), system, prompt), usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                pilot.specialist_run(run, stanford=True)
+                frozen = {p: p.read_bytes() for p in run.iterdir()}
+                with self.assertRaisesRegex(ValueError, "TRAIN reports only"):
+                    pilot.specialist_run(run, stanford=True, audit_order=True, include_dev=True)
+                self.assertEqual(api.call_count, 5)
+                for _ in range(2):
+                    self.assertEqual(pilot.specialist_run(run, stanford=True, audit_order=True), {"checked": 1})
+                self.assertEqual(api.call_count, 6)
+                self.assertEqual({p: p.read_bytes() for p in frozen}, frozen)
+                self.assertEqual(json.loads((run / "order_audit.jsonl").read_text())["role"], "order_check")
+                pilot.write_json(run / "postgame.json", {"train": {"home": 113}})
+                with self.assertRaisesRegex(ValueError, "Missing original scouting receipt"):
+                    pilot.specialist_run(run, stanford=True, audit_order=True)
+                self.assertEqual(api.call_count, 6)
+
     def test_cached_run_separates_dev_and_train(self):
         dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
                    tipoff="2024-01-20T22:00:00Z")

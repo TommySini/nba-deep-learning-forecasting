@@ -1901,6 +1901,30 @@
         }
       },
       {
+        "title": "Team phrases · does limiting seasonal losses help?",
+        "note": "Read the screened article using phrases around each team. Keep the two forecasts fixed. Fit the combination on 9,519 earlier predictions. Compare mean squared error with a loss that also penalizes years in which the change hurts lineups. Reassign season labels as a check. Season is never a network input. On quoted DEV games the season loss with source details scores 0.20546. Exchanging its weights within the same season, pregame support and lineup probability range scores 0.20566 on average. Earlier forecasts selected constant blend.",
+        "archived": false,
+        "games": {"TRAIN": 5829, "TRAIN with reports": 646, "DEV": 1794, "DEV with reports": 246},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · eligible", "DEV": "DEV", "DEV with reports": "DEV · eligible"},
+        "controls": {
+          "regular_delta": "Network · add source details",
+          "fixed_delta": "Constant blend"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.21808331, "TRAIN with reports": 0.2197093, "DEV": 0.20413474, "DEV with reports": 0.19057023, "regular_delta": {"n": 246, "delta": -0.00287894, "day_ci95": [-0.00839275, 0.00313369]}, "fixed_delta": {"n": 246, "delta": -0.00106223, "day_ci95": [-0.00372843, 0.00182571]}, "market_delta": {"n": 246, "delta": -0.00073677, "day_ci95": [-0.00829984, 0.0066693]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.191307, "network_delta": {"n": 246, "delta": 0.00073677, "day_ci95": [-0.0066693, 0.00829984]}, "regular_delta": {"n": 246, "delta": -0.00214216, "day_ci95": [-0.01005981, 0.00602779]}, "fixed_delta": {"n": 246, "delta": -0.00032546, "day_ci95": [-0.00716784, 0.00675183]}},
+          "Independent text": {"TRAIN": 0.24108781, "TRAIN with reports": 0.24029188, "DEV": 0.24164663, "DEV with reports": 0.23632688, "network_delta": {"n": 246, "delta": 0.04575665, "day_ci95": [0.02426651, 0.06612324]}, "regular_delta": {"n": 246, "delta": 0.04287772, "day_ci95": [0.02567734, 0.05968433]}, "fixed_delta": {"n": 246, "delta": 0.04469443, "day_ci95": [0.02603948, 0.06257439]}, "market_delta": {"n": 246, "delta": 0.04501988, "day_ci95": [0.02526065, 0.06386341]}},
+          "Constant blend": {"TRAIN": 0.21737942, "TRAIN with reports": 0.21891699, "DEV": 0.20496602, "DEV with reports": 0.19163246, "network_delta": {"n": 246, "delta": 0.00106223, "day_ci95": [-0.00182571, 0.00372843]}, "regular_delta": {"n": 246, "delta": -0.00181671, "day_ci95": [-0.00563176, 0.0023944]}, "market_delta": {"n": 246, "delta": 0.00032546, "day_ci95": [-0.00675183, 0.00716784]}},
+          "Network · confidence": {"TRAIN": 0.2174975, "TRAIN with reports": 0.21888555, "DEV": 0.20502418, "DEV with reports": 0.19159837, "network_delta": {"n": 246, "delta": 0.00102814, "day_ci95": [-0.00195249, 0.00375169]}, "regular_delta": {"n": 246, "delta": -0.0018508, "day_ci95": [-0.00563766, 0.00230403]}, "fixed_delta": {"n": 246, "delta": -3.409e-05, "day_ci95": [-0.0002533, 0.0001725]}, "market_delta": {"n": 246, "delta": 0.00029137, "day_ci95": [-0.00678718, 0.00714222]}},
+          "Network · add source details": {"TRAIN": 0.21827112, "TRAIN with reports": 0.21806547, "DEV": 0.20650585, "DEV with reports": 0.19344916, "network_delta": {"n": 246, "delta": 0.00287894, "day_ci95": [-0.00313369, 0.00839275]}, "fixed_delta": {"n": 246, "delta": 0.00181671, "day_ci95": [-0.0023944, 0.00563176]}, "market_delta": {"n": 246, "delta": 0.00214216, "day_ci95": [-0.00602779, 0.01005981]}},
+          "Season loss · confidence": {"TRAIN": 0.21758387, "TRAIN with reports": 0.21910839, "DEV": 0.20449671, "DEV with reports": 0.19099677, "network_delta": {"n": 246, "delta": 0.00042655, "day_ci95": [-0.00132741, 0.0020212]}, "regular_delta": {"n": 246, "delta": -0.00245239, "day_ci95": [-0.00681727, 0.00229223]}, "fixed_delta": {"n": 246, "delta": -0.00063568, "day_ci95": [-0.00173308, 0.00054465]}, "market_delta": {"n": 246, "delta": -0.00031022, "day_ci95": [-0.00751193, 0.00670769]}},
+          "Season loss · add source details": {"TRAIN": 0.21793114, "TRAIN with reports": 0.21884586, "DEV": 0.20539172, "DEV with reports": 0.19152099, "network_delta": {"n": 246, "delta": 0.00095076, "day_ci95": [-0.00329488, 0.00473702]}, "regular_delta": {"n": 246, "delta": -0.00192817, "day_ci95": [-0.00427425, 0.00047171]}, "fixed_delta": {"n": 246, "delta": -0.00011147, "day_ci95": [-0.00256389, 0.00209435]}, "market_delta": {"n": 246, "delta": 0.00021399, "day_ci95": [-0.00713203, 0.00739359]}},
+          "Reassign TRAIN season labels": {"TRAIN": 0.21798934, "TRAIN with reports": 0.2186272, "DEV": 0.20645767, "DEV with reports": 0.19402577, "network_delta": {"n": 246, "delta": 0.00345554, "day_ci95": [-0.00233592, 0.00875823]}, "regular_delta": {"n": 246, "delta": 0.00057661, "day_ci95": [3.743e-05, 0.00118106]}, "fixed_delta": {"n": 246, "delta": 0.00239331, "day_ci95": [-0.00170771, 0.00609146]}, "market_delta": {"n": 246, "delta": 0.00271877, "day_ci95": [-0.00540493, 0.01057149]}},
+          "Choose on earlier seasons": {"TRAIN": 0.21765139, "TRAIN with reports": 0.21895816, "DEV": 0.20496602, "DEV with reports": 0.19163246, "network_delta": {"n": 246, "delta": 0.00106223, "day_ci95": [-0.00182571, 0.00372843]}, "regular_delta": {"n": 246, "delta": -0.00181671, "day_ci95": [-0.00563176, 0.0023944]}, "fixed_delta": {"n": 246, "delta": 0.0, "day_ci95": [0.0, 0.0]}, "market_delta": {"n": 246, "delta": 0.00032546, "day_ci95": [-0.00675183, 0.00716784]}}
+        }
+      },
+      {
         "title": "Three scouts · forecasts and learned combinations",
         "note": "Compare the independent forecasts with a network trained on earlier predictions to adjust the blend by game. Each Qwen fit uses all 13,208 TRAIN outcomes. The lineup and price rows use the same games as each comparison. The two paired columns use the intersection of delivered scout sets. TRAIN scores cover 2022–23 using only earlier fits. The claim reader adjusts the lineup forecast with six observations per scout. The direct Qwen forecasts use the three pregame reports before drafting. Compact Qwen used 253 games with three scouts during training. The claims reader had 431 training games with scouts.",
         "archived": true,
@@ -2026,6 +2050,55 @@
           "More shrinkage": {"TRAIN": 0.21905156, "TRAIN with reports": 0.21966856, "DEV": 0.20509476, "DEV with reports": 0.17993363, "network_delta": {"n": 95, "delta": 0.00036343, "day_ci95": [-0.00280537, 0.00350775]}, "fixed_delta": {"n": 95, "delta": -0.0014325, "day_ci95": [-0.00318267, 0.00024817]}, "gate_delta": {"n": 95, "delta": 0.00073837, "day_ci95": [-0.0002184, 0.00170077]}, "market_delta": {"n": 95, "delta": 0.00755959, "day_ci95": [-0.00292171, 0.01793877]}},
           "Shrink individual changes": {"TRAIN": 0.21917569, "TRAIN with reports": 0.22059498, "DEV": 0.20495516, "DEV with reports": 0.18008958, "network_delta": {"n": 95, "delta": 0.00051939, "day_ci95": [-0.00258908, 0.00357269]}, "fixed_delta": {"n": 95, "delta": -0.00127654, "day_ci95": [-0.00275564, 0.00013999]}, "gate_delta": {"n": 95, "delta": 0.00089432, "day_ci95": [-0.00016737, 0.00200008]}, "market_delta": {"n": 95, "delta": 0.00771555, "day_ci95": [-0.00294426, 0.01815636]}},
           "Reverse individual changes": {"TRAIN": 0.22066313, "TRAIN with reports": 0.22293615, "DEV": 0.20540909, "DEV with reports": 0.18391079, "network_delta": {"n": 95, "delta": 0.0043406, "day_ci95": [-0.00197639, 0.01091143]}, "fixed_delta": {"n": 95, "delta": 0.00254467, "day_ci95": [3.378e-05, 0.00519883]}, "gate_delta": {"n": 95, "delta": 0.00471553, "day_ci95": [-0.00027617, 0.00995086]}, "market_delta": {"n": 95, "delta": 0.01153676, "day_ci95": [-0.00016804, 0.02357247]}}
+        }
+      },
+      {
+        "title": "Do teacher highlights teach the reader to find useful paragraphs?",
+        "note": "The same word filters learn a result and 17 pregame measurements from earlier articles. Read the three scouts instead when available. The role marker adds Home or Away to the start of each team paragraph. A small network learns paragraph weights using earlier outcomes, optionally trained to emphasize the teacher’s choices. The permutation keeps the number of highlights per writer. Only training games supply these targets. On held-back TRAIN games the teacher model ranked a chosen paragraph above another by the same scout 77.0% of the time, against 48.1% after reassignment and 77.6% from format alone. For games without reports, keep the article probability.",
+        "archived": false,
+        "games": {"TRAIN": 2460, "TRAIN with reports": 287, "DEV": 1794, "DEV with reports": 163},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "report_delta": "Add role marker",
+          "placebo_delta": "Learn reassigned picks",
+          "attention_delta": "Weight from outcomes"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.22045526, "TRAIN with reports": 0.2300823, "DEV": 0.20413474, "DEV with reports": 0.17442004, "report_delta": {"n": 163, "delta": -0.07396014, "day_ci95": [-0.09934709, -0.04872632]}, "placebo_delta": {"n": 163, "delta": -0.07491434, "day_ci95": [-0.09991587, -0.04992254]}, "attention_delta": {"n": 163, "delta": -0.07830111, "day_ci95": [-0.10345465, -0.05295449]}, "market_delta": {"n": 163, "delta": -0.00033331, "day_ci95": [-0.00887416, 0.00828144]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.17475335, "network_delta": {"n": 163, "delta": 0.00033331, "day_ci95": [-0.00828144, 0.00887416]}, "report_delta": {"n": 163, "delta": -0.07362682, "day_ci95": [-0.09720728, -0.05009409]}, "placebo_delta": {"n": 163, "delta": -0.07458103, "day_ci95": [-0.09771081, -0.05127587]}, "attention_delta": {"n": 163, "delta": -0.0779678, "day_ci95": [-0.10117148, -0.05451607]}},
+          "Article": {"TRAIN": 0.24286231, "TRAIN with reports": 0.2500522, "DEV": 0.2371467, "DEV with reports": 0.22138678, "network_delta": {"n": 163, "delta": 0.04696674, "day_ci95": [0.02638555, 0.06722114]}, "report_delta": {"n": 163, "delta": -0.0269934, "day_ci95": [-0.04083596, -0.01251144]}, "placebo_delta": {"n": 163, "delta": -0.0279476, "day_ci95": [-0.0415712, -0.01347021]}, "attention_delta": {"n": 163, "delta": -0.03133437, "day_ci95": [-0.0458826, -0.01585522]}, "market_delta": {"n": 163, "delta": 0.04663343, "day_ci95": [0.02702489, 0.06560023]}},
+          "Reports": {"TRAIN": 0.2421378, "TRAIN with reports": 0.2438421, "DEV": 0.23973715, "DEV with reports": 0.24989762, "network_delta": {"n": 163, "delta": 0.07547758, "day_ci95": [0.05060963, 0.10037646]}, "report_delta": {"n": 163, "delta": 0.00151744, "day_ci95": [-0.00035772, 0.00328283]}, "placebo_delta": {"n": 163, "delta": 0.00056324, "day_ci95": [-0.00212925, 0.00311903]}, "attention_delta": {"n": 163, "delta": -0.00282353, "day_ci95": [-0.00819514, 0.00252187]}, "market_delta": {"n": 163, "delta": 0.07514427, "day_ci95": [0.05174462, 0.09842175]}},
+          "Add role marker": {"TRAIN": 0.24217215, "TRAIN with reports": 0.24413658, "DEV": 0.23959928, "DEV with reports": 0.24838018, "network_delta": {"n": 163, "delta": 0.07396014, "day_ci95": [0.04872632, 0.09934709]}, "placebo_delta": {"n": 163, "delta": -0.00095421, "day_ci95": [-0.00255258, 0.00062161]}, "attention_delta": {"n": 163, "delta": -0.00434097, "day_ci95": [-0.00931031, 0.00075539]}, "market_delta": {"n": 163, "delta": 0.07362682, "day_ci95": [0.05009409, 0.09720728]}},
+          "Exchange role markers": {"TRAIN": 0.24230607, "TRAIN with reports": 0.24528448, "DEV": 0.23975616, "DEV with reports": 0.2501068, "network_delta": {"n": 163, "delta": 0.07568676, "day_ci95": [0.05057249, 0.10079389]}, "report_delta": {"n": 163, "delta": 0.00172663, "day_ci95": [-0.00094897, 0.00422581]}, "placebo_delta": {"n": 163, "delta": 0.00077242, "day_ci95": [-0.00256893, 0.0039897]}, "attention_delta": {"n": 163, "delta": -0.00261435, "day_ci95": [-0.00843483, 0.00317966]}, "market_delta": {"n": 163, "delta": 0.07535345, "day_ci95": [0.05165968, 0.09902417]}},
+          "Weight from outcomes": {"TRAIN": 0.24265846, "TRAIN with reports": 0.24830496, "DEV": 0.2399937, "DEV with reports": 0.25272115, "network_delta": {"n": 163, "delta": 0.07830111, "day_ci95": [0.05295449, 0.10345465]}, "report_delta": {"n": 163, "delta": 0.00434097, "day_ci95": [-0.00075539, 0.00931031]}, "placebo_delta": {"n": 163, "delta": 0.00338677, "day_ci95": [-0.0014428, 0.00817731]}, "market_delta": {"n": 163, "delta": 0.0779678, "day_ci95": [0.05451607, 0.10117148]}},
+          "Learn teacher picks": {"TRAIN": 0.24209477, "TRAIN with reports": 0.24347333, "DEV": 0.23989607, "DEV with reports": 0.25164662, "network_delta": {"n": 163, "delta": 0.07722657, "day_ci95": [0.05190891, 0.10236097]}, "report_delta": {"n": 163, "delta": 0.00326644, "day_ci95": [0.00052124, 0.00598478]}, "placebo_delta": {"n": 163, "delta": 0.00231223, "day_ci95": [-0.00072, 0.00538088]}, "attention_delta": {"n": 163, "delta": -0.00107453, "day_ci95": [-0.00621439, 0.00417064]}, "market_delta": {"n": 163, "delta": 0.07689326, "day_ci95": [0.05349502, 0.10048679]}},
+          "Learn reassigned picks": {"TRAIN": 0.24230804, "TRAIN with reports": 0.24530133, "DEV": 0.23968598, "DEV with reports": 0.24933438, "network_delta": {"n": 163, "delta": 0.07491434, "day_ci95": [0.04992254, 0.09991587]}, "report_delta": {"n": 163, "delta": 0.00095421, "day_ci95": [-0.00062161, 0.00255258]}, "attention_delta": {"n": 163, "delta": -0.00338677, "day_ci95": [-0.00817731, 0.0014428]}, "market_delta": {"n": 163, "delta": 0.07458103, "day_ci95": [0.05127587, 0.09771081]}},
+          "Use paragraph position and length": {"TRAIN": 0.24208137, "TRAIN with reports": 0.24335842, "DEV": 0.23981178, "DEV with reports": 0.25071897, "network_delta": {"n": 163, "delta": 0.07629893, "day_ci95": [0.05075692, 0.10173419]}, "report_delta": {"n": 163, "delta": 0.0023388, "day_ci95": [-0.00013904, 0.00486815]}, "placebo_delta": {"n": 163, "delta": 0.00138459, "day_ci95": [-0.00162137, 0.0044809]}, "attention_delta": {"n": 163, "delta": -0.00200218, "day_ci95": [-0.00741852, 0.00350997]}, "market_delta": {"n": 163, "delta": 0.07596562, "day_ci95": [0.05209843, 0.09981381]}}
+        }
+      },
+      {
+        "title": "Combining lineups with a reader trained on teacher highlights",
+        "note": "Estimate the text weight from predictions on earlier seasons. The network sees confidence, disagreement, attention concentration, and how much the reading changes under the role control. Games without reports keep lineups. The teacher model gets 30.2% in the constant blend versus 34.0% on average in the learned combination.",
+        "archived": false,
+        "games": {"TRAIN": 1230, "TRAIN with reports": 143, "DEV": 1794, "DEV with reports": 163},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · 3 scouts", "DEV": "DEV", "DEV with reports": "DEV · 3 scouts"},
+        "controls": {
+          "fixed_delta": "Teacher · constant",
+          "placebo_delta": "Reassigned · learned"
+        },
+        "dates": {"DEV with reports": ["2023-11-06", "2025-01-14"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.22677145, "DEV": 0.20413474, "DEV with reports": 0.17442004, "fixed_delta": {"n": 163, "delta": -0.01161603, "day_ci95": [-0.01826235, -0.00460421]}, "placebo_delta": {"n": 163, "delta": -0.02954609, "day_ci95": [-0.04343228, -0.01582994]}, "market_delta": {"n": 163, "delta": -0.00033331, "day_ci95": [-0.00887416, 0.00828144]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": null, "DEV": null, "DEV with reports": 0.17475335, "network_delta": {"n": 163, "delta": 0.00033331, "day_ci95": [-0.00828144, 0.00887416]}, "fixed_delta": {"n": 163, "delta": -0.01128272, "day_ci95": [-0.01947598, -0.00286491]}, "placebo_delta": {"n": 163, "delta": -0.02921278, "day_ci95": [-0.04243148, -0.01637646]}},
+          "Article · constant": {"TRAIN": 0.22108147, "TRAIN with reports": 0.22712992, "DEV": 0.20430286, "DEV with reports": 0.17627035, "network_delta": {"n": 163, "delta": 0.0018503, "day_ci95": [-0.00062616, 0.00420303]}, "fixed_delta": {"n": 163, "delta": -0.00976573, "day_ci95": [-0.01469747, -0.00463984]}, "placebo_delta": {"n": 163, "delta": -0.02769579, "day_ci95": [-0.03998117, -0.01566273]}, "market_delta": {"n": 163, "delta": 0.00151699, "day_ci95": [-0.00667153, 0.00969258]}},
+          "Article · learned": {"TRAIN": 0.22157836, "TRAIN with reports": 0.23140387, "DEV": 0.20534034, "DEV with reports": 0.18768902, "network_delta": {"n": 163, "delta": 0.01326898, "day_ci95": [0.00317934, 0.0220095]}, "fixed_delta": {"n": 163, "delta": 0.00165295, "day_ci95": [-0.00642332, 0.00943706]}, "placebo_delta": {"n": 163, "delta": -0.01627711, "day_ci95": [-0.03007818, -0.00282921]}, "market_delta": {"n": 163, "delta": 0.01293567, "day_ci95": [0.0016473, 0.02355337]}},
+          "Outcomes · constant": {"TRAIN": 0.22084215, "TRAIN with reports": 0.2250714, "DEV": 0.20489963, "DEV with reports": 0.18283844, "network_delta": {"n": 163, "delta": 0.0084184, "day_ci95": [0.0029657, 0.01353493]}, "fixed_delta": {"n": 163, "delta": -0.00319763, "day_ci95": [-0.00513514, -0.00124937]}, "placebo_delta": {"n": 163, "delta": -0.02112769, "day_ci95": [-0.0315917, -0.01113598]}, "market_delta": {"n": 163, "delta": 0.00808509, "day_ci95": [6.673e-05, 0.01573625]}},
+          "Outcomes · learned": {"TRAIN": 0.22186709, "TRAIN with reports": 0.23388737, "DEV": 0.20503693, "DEV with reports": 0.18434967, "network_delta": {"n": 163, "delta": 0.00992963, "day_ci95": [-0.0019557, 0.02118763]}, "fixed_delta": {"n": 163, "delta": -0.00168641, "day_ci95": [-0.01175205, 0.00819647]}, "placebo_delta": {"n": 163, "delta": -0.01961646, "day_ci95": [-0.03331157, -0.00626218]}, "market_delta": {"n": 163, "delta": 0.00959632, "day_ci95": [-0.00381987, 0.02210433]}},
+          "Teacher · constant": {"TRAIN": 0.22083687, "TRAIN with reports": 0.22502603, "DEV": 0.20519016, "DEV with reports": 0.18603607, "network_delta": {"n": 163, "delta": 0.01161603, "day_ci95": [0.00460421, 0.01826235]}, "placebo_delta": {"n": 163, "delta": -0.01793006, "day_ci95": [-0.02748118, -0.00894707]}, "market_delta": {"n": 163, "delta": 0.01128272, "day_ci95": [0.00286491, 0.01947598]}},
+          "Teacher · learned": {"TRAIN": 0.22233652, "TRAIN with reports": 0.23792512, "DEV": 0.20566223, "DEV with reports": 0.19123171, "network_delta": {"n": 163, "delta": 0.01681166, "day_ci95": [0.00735773, 0.02672162]}, "fixed_delta": {"n": 163, "delta": 0.00519563, "day_ci95": [-0.00242261, 0.0131633]}, "placebo_delta": {"n": 163, "delta": -0.01273443, "day_ci95": [-0.02228802, -0.00308552]}, "market_delta": {"n": 163, "delta": 0.01647835, "day_ci95": [0.0058727, 0.02745123]}},
+          "Reassigned · constant": {"TRAIN": 0.22093604, "TRAIN with reports": 0.22587901, "DEV": 0.20501468, "DEV with reports": 0.18410476, "network_delta": {"n": 163, "delta": 0.00968472, "day_ci95": [0.00338321, 0.01563112]}, "fixed_delta": {"n": 163, "delta": -0.00193131, "day_ci95": [-0.00297249, -0.00083206]}, "placebo_delta": {"n": 163, "delta": -0.01986137, "day_ci95": [-0.02975253, -0.01050665]}, "market_delta": {"n": 163, "delta": 0.00935141, "day_ci95": [0.00110227, 0.01735999]}},
+          "Reassigned · learned": {"TRAIN": 0.2212895, "TRAIN with reports": 0.22891931, "DEV": 0.20681925, "DEV with reports": 0.20396613, "network_delta": {"n": 163, "delta": 0.02954609, "day_ci95": [0.01582994, 0.04343228]}, "fixed_delta": {"n": 163, "delta": 0.01793006, "day_ci95": [0.00894707, 0.02748118]}, "market_delta": {"n": 163, "delta": 0.02921278, "day_ci95": [0.01637646, 0.04243148]}}
         }
       },
       {
@@ -5233,7 +5306,7 @@
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     },
     "reasoning": {
-      "panels": ["Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "How much can one paragraph change the forecast?", "Should a claim favor the team it describes as stronger?", "How much can one paragraph change the forecast? · additional games", "Should a claim favor the team it describes as stronger? · additional games", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "Which input helps? · three Claude reports", "Compact Qwen · locked model on additional report games", "Qwen4 · Article · can the gate learn when to rely on text?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
+      "panels": ["Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Team phrases · does limiting seasonal losses help?", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Do teacher highlights teach the reader to find useful paragraphs?", "Combining lineups with a reader trained on teacher highlights", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "How much can one paragraph change the forecast?", "Should a claim favor the team it describes as stronger?", "How much can one paragraph change the forecast? · additional games", "Should a claim favor the team it describes as stronger? · additional games", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "Which input helps? · three Claude reports", "Compact Qwen · locked model on additional report games", "Qwen4 · Article · can the gate learn when to rely on text?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
       "findings": ["The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 163 DEV games with three reports, the frozen adjustment scored 0.17265 versus 0.17442 for lineups and 0.17475 for the market. The change from lineups has a simultaneous 95% interval from -0.00950 to +0.00595.", "On 68 DEV games added since the first 95, the frozen adjustment scored 0.17225 versus 0.16747 for lineups and 0.17808 for the market. The change from lineups has a simultaneous 95% interval from -0.00658 to +0.01613.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
       "fit": 13208,
       "dev": 1794,
@@ -29891,6 +29964,211 @@
             }
           }
         },
+        "experts-coach": {
+          "years": {
+            "2021": {
+              "training": 144,
+              "evaluated": 144
+            },
+            "2022": {
+              "training": 288,
+              "evaluated": 143
+            },
+            "2023": {
+              "training": 431,
+              "evaluated": 163
+            }
+          },
+          "seeds": [230, 231, 232],
+          "pair_accuracy": {
+            "free": 0.5256267081330694,
+            "coach": 0.7703070937167629,
+            "permuted": 0.48147323532183584,
+            "position": 0.7755289322401281
+          },
+          "mixtures": {
+            "2022_article": [0.1906570885991644, 0.20684157442286374],
+            "2022_free": [0.2557144338862623, 0.49319708605104745],
+            "2022_coach": [0.3702584491418149, 0.6231998834701298],
+            "2022_permuted": [0.3522502803807382, 0.5031382590412861],
+            "2023_article": [0.12546164346824268, 0.2826002552853419],
+            "2023_free": [0.23675283783917833, 0.2795442358522679],
+            "2023_coach": [0.301895222660783, 0.3403109669724879],
+            "2023_permuted": [0.2738908010628008, 0.5481288466642559]
+          },
+          "tests": {
+            "check": {
+              "n": 143,
+              "scores": {
+                "article": 0.25028588108564714,
+                "lineups": 0.2267714470123194,
+                "plain": 0.24652484544872483,
+                "role": 0.24642846281733172,
+                "wrong": 0.2477209758584383,
+                "free": 0.24714108558732886,
+                "coach": 0.2458492276201536,
+                "permuted": 0.24836213165303705,
+                "position": 0.245819079521858,
+                "article_fixed": 0.22712992080043057,
+                "article_gated": 0.23140386540364075,
+                "free_fixed": 0.22507140421221894,
+                "free_gated": 0.2338873672638221,
+                "coach_fixed": 0.22502603191706394,
+                "coach_gated": 0.23792511683192297,
+                "permuted_fixed": 0.22587901384632533,
+                "permuted_gated": 0.22891931056511486
+              },
+              "bands": {
+                "contrasts": 13,
+                "max_t": 2.8089661035816103,
+                "intervals": {
+                  "coach__role": [-0.00057923519717817, -0.004418295964483765, 0.003259825570127424],
+                  "coach__plain": [-0.0006756178285712681, -0.005700677358316632, 0.004349441701174096],
+                  "coach__article": [-0.004436653465493617, -0.02362059769423094, 0.014747290763243704],
+                  "coach__free": [-0.0012918579671753463, -0.009154123327386732, 0.006570407393036039],
+                  "coach__permuted": [-0.0025129040328835165, -0.008000753998360168, 0.0029749459325931348],
+                  "coach__position": [3.01480982955456e-05, -0.00205605990002085, 0.002116356096611941],
+                  "coach__lineups": [0.019077780607834154, -0.02180739916797128, 0.05996296038363959],
+                  "role__wrong": [-0.001292513041106581, -0.0050274334053600446, 0.002442407323146883],
+                  "coach_fixed__lineups": [-0.0017454150952554489, -0.016536661075945012, 0.013045830885434114],
+                  "coach_gated__coach_fixed": [0.012899084914859011, -0.0032800752708036073, 0.02907824510052163],
+                  "coach_gated__lineups": [0.01115366981960356, -0.014440811892685364, 0.03674815153189248],
+                  "coach_gated__permuted_gated": [0.009005806266808134, -0.00487555522244482, 0.02288716775606109],
+                  "coach_gated__free_gated": [0.004037749568100853, -0.012670636712006503, 0.02074613584820821]
+                }
+              }
+            },
+            "reports": {
+              "n": 163,
+              "scores": {
+                "article": 0.22138677988291178,
+                "price": 0.17475335290198385,
+                "lineups": 0.17442004138165343,
+                "plain": 0.24989762119240844,
+                "role": 0.24838017693251316,
+                "wrong": 0.2501068041075723,
+                "free": 0.25272114928801664,
+                "coach": 0.25164661546484446,
+                "permuted": 0.24933438422934479,
+                "position": 0.2507189725517215,
+                "article_fixed": 0.17627034632229946,
+                "article_gated": 0.18768902014105604,
+                "free_fixed": 0.18283844067280894,
+                "free_gated": 0.1843496690032808,
+                "coach_fixed": 0.18603607459679322,
+                "coach_gated": 0.19123170583701474,
+                "permuted_fixed": 0.18410476019188543,
+                "permuted_gated": 0.20396613175166703
+              },
+              "bands": {
+                "contrasts": 15,
+                "max_t": 2.887224711338854,
+                "intervals": {
+                  "coach__role": [0.003266438532331316, -0.0007790131144164531, 0.0073118901790790855],
+                  "coach__plain": [0.0017489942724360397, -0.0030402973604976365, 0.006538285905369716],
+                  "coach__article": [0.030259835581932654, 0.008236510628964813, 0.052283160534900494],
+                  "coach__free": [-0.0010745338231721911, -0.008697245956316806, 0.0065481783099724244],
+                  "coach__permuted": [0.0023122312354996537, -0.0022035876422723285, 0.0068280501132716356],
+                  "coach__position": [0.0009276429131230085, -0.0012229854611007225, 0.0030782712873467393],
+                  "coach__lineups": [0.07722657408319097, 0.03991887445417609, 0.11453427371220586],
+                  "role__wrong": [-0.0017266271750591116, -0.0055156610301385234, 0.0020624066800203006],
+                  "coach_fixed__lineups": [0.011616033215139815, 0.0015050494049056642, 0.021727017025373968],
+                  "coach_gated__coach_fixed": [0.005195631240221524, -0.006328785458170031, 0.016720047938613078],
+                  "coach_gated__lineups": [0.016811664455361346, 0.0023574438727364914, 0.031265885037986205],
+                  "coach_gated__permuted_gated": [-0.012734425914652254, -0.026931915469072136, 0.0014630636397676266],
+                  "coach_gated__free_gated": [0.0068820368337339215, -0.008527306905997884, 0.022291380573465726],
+                  "coach_gated__price": [0.01647835293503091, 0.0004930377893143864, 0.03246366808074743],
+                  "coach_fixed__price": [0.01128272169480938, -0.0009067490111222126, 0.02347219240074097]
+                }
+              }
+            },
+            "dev": {
+              "n": 1794,
+              "scores": {
+                "article": 0.23714670430768378,
+                "lineups": 0.20413474393763595,
+                "plain": 0.23973715421484543,
+                "role": 0.23959928163158847,
+                "wrong": 0.2397561602433692,
+                "free": 0.23999369550781316,
+                "coach": 0.23989606506568548,
+                "permuted": 0.23968597939601632,
+                "position": 0.2398117808991085,
+                "article_fixed": 0.2043028597154092,
+                "article_gated": 0.20534034234219703,
+                "free_fixed": 0.20489962637044437,
+                "free_gated": 0.20503693418419403,
+                "coach_fixed": 0.20519015832674836,
+                "coach_gated": 0.20566222515626684,
+                "permuted_fixed": 0.20501468215729465,
+                "permuted_gated": 0.20681925493558032
+              },
+              "bands": {
+                "contrasts": 13,
+                "max_t": 2.8287117758829265,
+                "intervals": {
+                  "coach__role": [0.00029678343409699246, -7.470935740085328e-05, 0.0006682762255948381],
+                  "coach__plain": [0.0001589108508400638, -0.00026836363738565747, 0.0005861853390657851],
+                  "coach__article": [0.0027493607580016846, 0.0007359912235652502, 0.004762730292438119],
+                  "coach__free": [-9.763044212768516e-05, -0.0007741832030083648, 0.0005789223187529944],
+                  "coach__permuted": [0.00021008566966914356, -0.00020204093406633083, 0.000622212273404618],
+                  "coach__position": [8.428416657695116e-05, -0.00011376314521235051, 0.00028233147836625284],
+                  "coach__lineups": [0.035761321128049535, 0.024759460861790056, 0.04676318139430902],
+                  "role__wrong": [-0.0001568786117807331, -0.0005029336141867357, 0.00018917639062526937],
+                  "coach_fixed__lineups": [0.0010554143891124805, 0.00014882586784315335, 0.0019620029103818077],
+                  "coach_gated__coach_fixed": [0.00047206682951845505, -0.0005361625931999111, 0.0014802962522368211],
+                  "coach_gated__lineups": [0.001527481218630936, 0.00023934371608036573, 0.0028156187211815066],
+                  "coach_gated__permuted_gated": [-0.0011570297793134434, -0.002434440565850542, 0.00012038100722365518],
+                  "coach_gated__free_gated": [0.0006252909720728145, -0.0007484000718686904, 0.0019989820160143195]
+                }
+              }
+            },
+            "quoted": {
+              "n": 1789,
+              "scores": {
+                "article": 0.23716452979155894,
+                "price": 0.2014162750366806,
+                "lineups": 0.2042183141590596,
+                "plain": 0.23976221963697428,
+                "role": 0.23962396171949918,
+                "wrong": 0.23978127878463873,
+                "free": 0.24001947792628905,
+                "coach": 0.23992157462099162,
+                "permuted": 0.23971090179182092,
+                "position": 0.23983705489218277,
+                "article_fixed": 0.20438689979646898,
+                "article_gated": 0.20542728203931823,
+                "free_fixed": 0.20498533432924318,
+                "free_gated": 0.20512302589876072,
+                "coach_fixed": 0.20527667828095328,
+                "coach_gated": 0.20575006446997293,
+                "permuted_fixed": 0.20510071168061791,
+                "permuted_gated": 0.20691032798259915
+              },
+              "bands": {
+                "contrasts": 15,
+                "max_t": 2.8788697780176125,
+                "intervals": {
+                  "coach__role": [0.0002976129014924564, -8.275744161846243e-05, 0.0006779832446033753],
+                  "coach__plain": [0.00015935498401736974, -0.00027573563450467985, 0.0005944456025394194],
+                  "coach__article": [0.0027570448294326564, 0.0006864740447682055, 0.004827615614097107],
+                  "coach__free": [-9.790330529741037e-05, -0.0007939788560567149, 0.0005981722454618941],
+                  "coach__permuted": [0.00021067282917073426, -0.0002097133548217078, 0.0006310590131631763],
+                  "coach__position": [8.451972880885991e-05, -0.00011690603945585474, 0.0002859454970735746],
+                  "coach__lineups": [0.03570326046193197, 0.024491442730295604, 0.04691507819356834],
+                  "role__wrong": [-0.00015731706513953897, -0.000513638373567147, 0.00019900424328806907],
+                  "coach_fixed__lineups": [0.0010583641218936779, 0.00014038780655845485, 0.0019763404372289007],
+                  "coach_gated__coach_fixed": [0.00047338618901962456, -0.0005618094228920084, 0.0015085818009312575],
+                  "coach_gated__lineups": [0.001531750310913303, 0.00021629086965649358, 0.0028472097521701125],
+                  "coach_gated__permuted_gated": [-0.0011602635126262255, -0.002449471240029385, 0.00012894421477693428],
+                  "coach_gated__free_gated": [0.0006270385712122019, -0.0007587479531373493, 0.002012825095561753],
+                  "coach_gated__price": [0.004333789433292312, 0.000588619232250143, 0.008078959634334481],
+                  "coach_fixed__price": [0.0038604032442726855, 0.00032635110404777767, 0.007394455384497593]
+                }
+              }
+            }
+          }
+        },
         "experts-contribution": {
           "coefficients": {
             "2022": [[-0.06718681222902477, -0.04378714250936753, -0.0424084156090684, -0.053044808102421286], [-0.02177366702966378, -0.050447376646326855, -0.04519871866307061, 0.05392329372600442], [0.048014060817912804, -0.019678008584334754, 0.02625862104455608, -0.020533781140380427]],
@@ -39031,6 +39309,274 @@
               "locked": 0.16720152967389001,
               "locked_pooled": 0.1648858603279185,
               "locked_reverse": 0.16479894540182655
+            }
+          }
+        },
+        "experts-stability-terms": {
+          "history": {
+            "2018": {
+              "trained": 3690,
+              "select": "lineups",
+              "weight": {
+                "fixed": 0.1077209176844542,
+                "confidence": 0.15312324721154158,
+                "quality": 0.2688149005060114,
+                "robust": 0.23609226161775965,
+                "reassigned": 0.2527736820077949,
+                "season": 0.1098654689206704
+              },
+              "held": 1230
+            },
+            "2019": {
+              "trained": 4920,
+              "select": "confidence",
+              "weight": {
+                "fixed": 0.10883054845210281,
+                "confidence": 0.1968834585219101,
+                "quality": 0.27578777177056507,
+                "robust": 0.2763623448842991,
+                "reassigned": 0.2564640632623948,
+                "season": 0.13894131908991758
+              },
+              "held": 1059
+            },
+            "2020": {
+              "trained": 5979,
+              "select": "season",
+              "weight": {
+                "fixed": 0.09183794109751389,
+                "confidence": 0.11961764716112089,
+                "quality": 0.3126812840068413,
+                "robust": 0.32765304894808783,
+                "reassigned": 0.3202334606930284,
+                "season": 0.06737235813246419
+              },
+              "held": 1080
+            },
+            "2021": {
+              "trained": 7059,
+              "select": "fixed",
+              "weight": {
+                "fixed": 0.12189900132743589,
+                "confidence": 0.16094124529783319,
+                "quality": 0.3522131795251015,
+                "robust": 0.22800436684373404,
+                "reassigned": 0.22961427558997147,
+                "season": 0.08196826156425646
+              },
+              "held": 1230
+            },
+            "2022": {
+              "trained": 8289,
+              "select": "fixed",
+              "weight": {
+                "fixed": 0.12578080951402068,
+                "confidence": 0.148197530270592,
+                "quality": 0.292424678757817,
+                "robust": 0.21509031264671707,
+                "reassigned": 0.22374688107444624,
+                "season": 0.08412289182557081
+              },
+              "held": 1230
+            },
+            "2023": {
+              "trained": 9519,
+              "select": "fixed",
+              "weight": {
+                "fixed": 0.1349460005538334,
+                "confidence": 0.1434403541253894,
+                "quality": 0.22530966705913627,
+                "robust": 0.1727484779179599,
+                "reassigned": 0.2204401791222921,
+                "season": 0.08579535798118798
+              },
+              "held": 1794
+            }
+          },
+          "summary": {
+            "early": {
+              "n": 5829,
+              "scores": {
+                "lineups": 0.21808331281866833,
+                "text": 0.2410878104833129,
+                "fixed": 0.2173794248436304,
+                "confidence": 0.21749750326908998,
+                "quality": 0.21827112294311235,
+                "robust": 0.2179311433840793,
+                "reassigned": 0.21798933525685565,
+                "season": 0.21758386870805035,
+                "select": 0.21765138879792847,
+                "quality_swap": 0.2184465287500771,
+                "robust_swap": 0.21810151057205932,
+                "season_swap": 0.2175723443108144
+              },
+              "bands": {
+                "contrasts": 19,
+                "max_t": 2.8015976541650316,
+                "intervals": {
+                  "fixed__lineups": [-0.0007038879750378911, -0.0013663112759036789, -4.14646741721033e-05],
+                  "confidence__lineups": [-0.0005858095495783166, -0.0013367555460075025, 0.00016513644685086932],
+                  "confidence__fixed": [0.00011807842545957118, -0.00010173343002130518, 0.00033789028094044753],
+                  "quality__lineups": [0.00018781012444405728, -0.0014790677840034365, 0.0018546880328915512],
+                  "quality__fixed": [0.0008916980994819491, -0.0003317597794391852, 0.0021151559784030835],
+                  "robust__lineups": [-0.00015216943458902908, -0.0015166412643068678, 0.0012123023951288098],
+                  "robust__fixed": [0.0005517185404488586, -0.0004366210158132949, 0.001540058096711012],
+                  "reassigned__lineups": [-9.397756181262554e-05, -0.001578568463753279, 0.001390613340128028],
+                  "reassigned__fixed": [0.0006099104132252615, -0.0004562930911443581, 0.001676113917594881],
+                  "season__lineups": [-0.0004994441106179519, -0.0009562751012451038, -4.261311999079995e-05],
+                  "season__fixed": [0.00020444386441993635, -6.61644622710395e-05, 0.0004750521911109122],
+                  "select__lineups": [-0.000431924020739855, -0.001040210057629866, 0.00017636201615015598],
+                  "select__fixed": [0.0002719639542980342, -7.54137302123374e-05, 0.0006193416388084058],
+                  "robust__quality": [-0.0003399795590330846, -0.0010285824119456851, 0.00034862329387951594],
+                  "robust__reassigned": [-5.819187277640382e-05, -0.0006563234210392799, 0.0005399396754864722],
+                  "season__confidence": [8.636543896036514e-05, -0.00021978320949068888, 0.0003925140874114192],
+                  "quality__quality_swap": [-0.00017540580696477444, -0.0010808120876422995, 0.0007300004737127506],
+                  "robust__robust_swap": [-0.00017036718798002867, -0.0009554138288021723, 0.0006146794528421149],
+                  "season__season_swap": [1.152439723591676e-05, -0.00010983868184537748, 0.000132887476317211]
+                }
+              }
+            },
+            "reports": {
+              "n": 246,
+              "scores": {
+                "lineups": 0.19057022719714553,
+                "text": 0.23632688173083105,
+                "price": 0.19130699873378965,
+                "fixed": 0.1916324556582982,
+                "confidence": 0.19159836760042576,
+                "quality": 0.19344916340127022,
+                "robust": 0.19152098900975242,
+                "reassigned": 0.19402576951713807,
+                "season": 0.1909967746804421,
+                "select": 0.1916324556582982,
+                "quality_swap": 0.19432016887899026,
+                "robust_swap": 0.19236184156279804,
+                "season_swap": 0.19099214631457234
+              },
+              "bands": {
+                "contrasts": 26,
+                "max_t": 2.745638252135719,
+                "intervals": {
+                  "fixed__lineups": [0.0010622284611526978, -0.002843546232388446, 0.004968003154693841],
+                  "fixed__price": [0.0003254569245085471, -0.009389829601253818, 0.010040743450270914],
+                  "confidence__lineups": [0.0010281404032802574, -0.002973118513472623, 0.005029399320033138],
+                  "confidence__fixed": [-3.4088057872440695e-05, -0.00033076468194972455, 0.0002625885662048431],
+                  "confidence__price": [0.00029136886663610415, -0.00940107460633622, 0.009983812339608426],
+                  "quality__lineups": [0.0028789362041247274, -0.005175029313137836, 0.010932901721387292],
+                  "quality__fixed": [0.0018167077429720293, -0.0037803315760253607, 0.007413747061969419],
+                  "quality__price": [0.002142164667480577, -0.00917706561270705, 0.013461394947668202],
+                  "robust__lineups": [0.0009507618126069242, -0.004684925802367004, 0.006586449427580852],
+                  "robust__fixed": [-0.00011146664854577415, -0.0033711807081562373, 0.003148247411064689],
+                  "robust__price": [0.0002139902759627715, -0.009894444655217936, 0.010322425207143477],
+                  "reassigned__lineups": [0.0034555423199925626, -0.0043475845983657335, 0.011258669238350859],
+                  "reassigned__fixed": [0.0023933138588398645, -0.0030521181795042395, 0.007838745897183969],
+                  "reassigned__price": [0.0027187707833484093, -0.008527510385466246, 0.013965051952163065],
+                  "season__lineups": [0.0004265474832965882, -0.0019149996337680096, 0.002768094600361186],
+                  "season__fixed": [-0.0006356809778561099, -0.0022359390934996097, 0.0009645771377873899],
+                  "season__price": [-0.00031022405334756346, -0.010153213866174347, 0.00953276575947922],
+                  "select__lineups": [0.0010622284611526978, -0.002843546232388446, 0.004968003154693841],
+                  "select__fixed": [0.0, 0.0, 0.0],
+                  "select__price": [0.0003254569245085471, -0.009389829601253818, 0.010040743450270914],
+                  "robust__quality": [-0.001928174391517805, -0.005258765478897931, 0.001402416695862321],
+                  "robust__reassigned": [-0.0025047805073856394, -0.005606164981173478, 0.0005966039664021985],
+                  "season__confidence": [-0.0006015929199836691, -0.0022686017434262345, 0.0010654159034588963],
+                  "quality__quality_swap": [-0.0008710054777200291, -0.005918663831194871, 0.004176652875754814],
+                  "robust__robust_swap": [-0.0008408525530456362, -0.0038935690502422456, 0.0022118639441509732],
+                  "season__season_swap": [4.628365869762297e-06, -0.00020263815497132868, 0.00021189488671085325]
+                }
+              }
+            },
+            "dev": {
+              "n": 1794,
+              "scores": {
+                "lineups": 0.20413474393763595,
+                "text": 0.2416466273079916,
+                "fixed": 0.20496601891682203,
+                "confidence": 0.20502418346004952,
+                "quality": 0.20650584599918,
+                "robust": 0.205391716108089,
+                "reassigned": 0.20645767146617874,
+                "season": 0.2044967099648879,
+                "select": 0.20496601891682203,
+                "quality_swap": 0.20678403342220542,
+                "robust_swap": 0.2055851635897613,
+                "season_swap": 0.20447898422230715
+              },
+              "bands": {
+                "contrasts": 19,
+                "max_t": 2.6878880863950165,
+                "intervals": {
+                  "fixed__lineups": [0.0008312749791861304, -0.0004921144215233774, 0.002154664379895638],
+                  "confidence__lineups": [0.0008894395224136263, -0.0004649210596593742, 0.0022438001044866266],
+                  "confidence__fixed": [5.81645432274958e-05, -4.627689603936266e-05, 0.00016260598249435426],
+                  "quality__lineups": [0.0023711020615440987, -0.00012488751734887832, 0.004867091640437075],
+                  "quality__fixed": [0.0015398270823579632, -5.5558224590739275e-05, 0.003135212389306666],
+                  "robust__lineups": [0.0012569721704530877, -0.0005857861569167405, 0.003099730497822916],
+                  "robust__fixed": [0.00042569719126695757, -0.0006065423033780931, 0.0014579366859120084],
+                  "reassigned__lineups": [0.002322927528542845, -8.140404372303537e-05, 0.004727259100808725],
+                  "reassigned__fixed": [0.0014916525493567164, -2.38447444041146e-05, 0.0030071498431175473],
+                  "season__lineups": [0.0003619660272519785, -0.00043070967219589274, 0.0011546417266998497],
+                  "season__fixed": [-0.0004693089519341511, -0.0010128485594177155, 7.423065554941331e-05],
+                  "select__lineups": [0.0008312749791861304, -0.0004921144215233774, 0.002154664379895638],
+                  "select__fixed": [0.0, 0.0, 0.0],
+                  "robust__quality": [-0.001114129891091006, -0.002143324552884262, -8.49352292977498e-05],
+                  "robust__reassigned": [-0.0010659553580897579, -0.0020324060977278072, -9.950461845170829e-05],
+                  "season__confidence": [-0.0005274734951616482, -0.0010920436307495915, 3.709664042629503e-05],
+                  "quality__quality_swap": [-0.0002781874230253968, -0.0017152159264458454, 0.0011588410803950516],
+                  "robust__robust_swap": [-0.00019344748167230541, -0.0011754225806168386, 0.0007885276172722279],
+                  "season__season_swap": [1.772574258074262e-05, -6.123653519201678e-05, 9.668802035350203e-05]
+                }
+              }
+            },
+            "quoted": {
+              "n": 1789,
+              "scores": {
+                "lineups": 0.2042183141590596,
+                "text": 0.24167889862335254,
+                "price": 0.2014162750366806,
+                "fixed": 0.20503992561896675,
+                "confidence": 0.20509669454244445,
+                "quality": 0.20658149695584363,
+                "robust": 0.20546370414042314,
+                "reassigned": 0.20653390243167952,
+                "season": 0.2045737281451556,
+                "select": 0.20503992561896675,
+                "quality_swap": 0.20685554466490408,
+                "robust_swap": 0.20565579870317904,
+                "season_swap": 0.20455583049279732
+              },
+              "bands": {
+                "contrasts": 26,
+                "max_t": 2.763257216120228,
+                "intervals": {
+                  "fixed__lineups": [0.0008216114599071524, -0.0005428327061379615, 0.0021860556259522663],
+                  "fixed__price": [0.0036236505822861468, 0.0001688056771840447, 0.0070784954873882484],
+                  "confidence__lineups": [0.0008783803833847956, -0.000518499013901142, 0.0022752597806707333],
+                  "confidence__fixed": [5.6768923477642544e-05, -5.0773099302446396e-05, 0.0001643109462577315],
+                  "confidence__price": [0.0036804195057638014, 0.00022623896223091314, 0.00713460004929669],
+                  "quality__lineups": [0.0023631827967840204, -0.00020834162626057152, 0.004934707219828612],
+                  "quality__fixed": [0.0015415713368768626, -0.00010194619707124832, 0.0031850888708249737],
+                  "quality__price": [0.005165221919163028, 0.001275046331707655, 0.009055397506618401],
+                  "robust__lineups": [0.0012453899813635355, -0.0006558011205892206, 0.0031465810833162917],
+                  "robust__fixed": [0.00042377852145638326, -0.000633516343481545, 0.0014810733863943114],
+                  "robust__price": [0.004047429103742539, 0.0004078093970416429, 0.007687048810443435],
+                  "reassigned__lineups": [0.0023155882726198914, -0.00016320172822013564, 0.004794378273459918],
+                  "reassigned__fixed": [0.0014939768127127401, -6.843686351967683e-05, 0.003056390488945157],
+                  "reassigned__price": [0.00511762739499889, 0.0012470399829957748, 0.008988214807002005],
+                  "season__lineups": [0.000355413986095965, -0.000462490325315869, 0.001173318297507799],
+                  "season__fixed": [-0.00046619747381118707, -0.0010258062698879041, 9.341132226553002e-05],
+                  "season__price": [0.0031574531084749592, -0.0002221988543695268, 0.006537105071319445],
+                  "select__lineups": [0.0008216114599071524, -0.0005428327061379615, 0.0021860556259522663],
+                  "select__fixed": [0.0, 0.0, 0.0],
+                  "select__price": [0.0036236505822861468, 0.0001688056771840447, 0.0070784954873882484],
+                  "robust__quality": [-0.0011177928154204805, -0.0021698115486912376, -6.577408214972344e-05],
+                  "robust__reassigned": [-0.0010701982912563561, -0.0020571249876913493, -8.327159482136295e-05],
+                  "season__confidence": [-0.000522966397288831, -0.001104836669614894, 5.890387503723214e-05],
+                  "quality__quality_swap": [-0.0002740477090604368, -0.0017571396387186993, 0.0012090442205978256],
+                  "robust__robust_swap": [-0.00019209456275588442, -0.001197225423890947, 0.0008130362983791781],
+                  "season__season_swap": [1.789765235825351e-05, -6.319033328174081e-05, 9.898563799824783e-05]
+                }
+              }
             }
           }
         },
