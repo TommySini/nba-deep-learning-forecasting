@@ -228,7 +228,6 @@ def simultaneous_brier(y, dates, forecasts, groups, references, *, repeats=10_00
     probabilities = np.stack(list(forecasts.values()), axis=1).astype(float)
     if probabilities.shape != (len(y), len(names)) or not np.all((probabilities >= 0) & (probabilities <= 1)):
         raise ValueError("Every forecast must be a probability on every game")
-    losses = (probabilities - y[:, None]) ** 2
     days, day = np.unique(dates, return_inverse=True)
     counts = {}
     for group, mask in groups.items():
@@ -248,18 +247,24 @@ def simultaneous_brier(y, dates, forecasts, groups, references, *, repeats=10_00
     largest = np.zeros(len(draws))
     estimates = {}
     for j, (group, mask) in enumerate(groups.items()):
-        totals = np.zeros((len(days), len(names)))
-        np.add.at(totals, day[mask], losses[mask])
-        score = totals.sum(axis=0) / counts[group].sum()
         estimates[group] = {}
+        prediction = probabilities[mask]
         for ref in references:
             r = names.index(ref)
             estimates[group][ref] = {}
+            # Subtract per game before summing by date. A logit round trip
+            # can move an unchanged baseline by a few floating-point bits.
+            baseline = prediction[:, r, None]
+            gap = prediction - baseline
+            gap[np.abs(gap) <= 4 * np.finfo(float).eps] = 0.
+            differences = gap * (prediction + baseline - 2 * y[mask, None])
+            totals = np.zeros((len(days), len(names)))
+            np.add.at(totals, day[mask], differences)
             # Bound working memory for large searches.
             for start in range(0, len(names), 64):
                 columns = slice(start, start + 64)
-                means = score[columns] - score[r]
-                sums = totals[:, columns] - totals[:, r, None]
+                sums = totals[:, columns]
+                means = sums.sum(axis=0) / counts[group].sum()
                 errors = (draws @ sums) / sizes[keep, j, None] - means
                 scale = errors.std(axis=0)
                 standardized = errors / np.where(scale > 1e-14, scale, 1.)

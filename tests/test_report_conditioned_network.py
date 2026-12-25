@@ -69,6 +69,16 @@ class SearchIntervalsTest(unittest.TestCase):
         self.assertEqual(duplicate["intervals"]["scouts"]["stats"]["same"], [0.] * 3)
         self.assertAlmostEqual(duplicate["critical"], result["critical"])
 
+    def test_roundoff_is_a_tie_only_where_the_forecasts_match(self):
+        baseline = np.linspace(.1, .9, len(self.y))
+        changed = np.nextafter(baseline, self.y)
+        changed[~self.groups["scouts"]] += (2 * self.y[~self.groups["scouts"]] - 1) * 1e-7
+        result = self.estimate({"stats": baseline, "text": changed})["intervals"]
+        self.assertEqual(result["scouts"]["stats"]["text"], [0.] * 3)
+        gap = result["quoted"]["stats"]["text"][0]
+        self.assertLess(gap, 0.)
+        self.assertAlmostEqual(gap, np.mean((changed - self.y)**2 - (baseline - self.y)**2), places=14)
+
     def test_both_references_use_one_cutoff(self):
         result = simultaneous_brier(self.y, self.days, self.models, self.groups, ["stats", "text"], repeats=1000)
         rows = result["intervals"]["quoted"]
