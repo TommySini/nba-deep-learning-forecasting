@@ -13,10 +13,64 @@ from scipy.special import ndtr
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from experiment_dashboard import GROUPS, pilot_panel, render_study, scorecard
 from run_experiment import (injury_difference, injury_features, net_rating_prior,
-                            previous_season_adjustment, score)
+                            previous_season_adjustment, score, simultaneous_brier)
 from run_gradient_boosting import FEATURE_NAMES
 from train_report_conditioned_network import (Forecaster, combine_forecasts, fine_tune_reports,
                                               injury_coefficients, trust_gate)
+
+
+class SearchIntervalsTest(unittest.TestCase):
+    def setUp(self):
+        self.days = np.repeat(np.arange(18), [1, 2, 3] * 6)
+        self.y = (self.days % 2).astype(float)
+        self.models = {"stats": np.full(len(self.y), .5), "text": np.full(len(self.y), .7),
+                       "constant": np.full(len(self.y), .4)}
+        self.groups = {"quoted": self.days >= 0, "scouts": self.days < 12}
+
+    def estimate(self, forecasts=None, groups=None):
+        return simultaneous_brier(self.y, self.days, forecasts or self.models,
+                                  groups or self.groups, ["stats"], repeats=1000)
+
+    def test_overlapping_groups_share_draws_and_cover_each_mean(self):
+        result = self.estimate()
+        self.assertEqual(result["days"], 18)
+        self.assertEqual(result["draws"], 1000)
+        for group, mask in self.groups.items():
+            mean, lo, hi = result["intervals"][group]["stats"]["text"]
+            self.assertAlmostEqual(mean, np.mean((.7 - self.y[mask]) ** 2 - (.5 - self.y[mask]) ** 2))
+            self.assertLess(lo, mean)
+            self.assertGreater(hi, mean)
+        single = self.estimate({"stats": self.models["stats"], "text": self.models["text"]},
+                               {"quoted": self.groups["quoted"]})
+        self.assertGreaterEqual(result["critical"] + 1e-12, single["critical"])
+
+    def test_same_day_replication_and_duplicate_forecasts(self):
+        result = self.estimate()
+        other = simultaneous_brier(np.repeat(self.y, 2), np.repeat(self.days, 2),
+                                   {k: np.repeat(a, 2) for k, a in self.models.items()},
+                                   {k: np.repeat(a, 2) for k, a in self.groups.items()},
+                                   ["stats"], repeats=1000)
+        self.assertAlmostEqual(result["critical"], other["critical"])
+        duplicate = self.estimate({**self.models, "same": self.models["stats"]})
+        self.assertEqual(duplicate["intervals"]["scouts"]["stats"]["same"], [0.] * 3)
+        self.assertAlmostEqual(duplicate["critical"], result["critical"])
+
+    def test_both_references_use_one_cutoff(self):
+        result = simultaneous_brier(self.y, self.days, self.models, self.groups, ["stats", "text"], repeats=1000)
+        rows = result["intervals"]["quoted"]
+        a, lo, hi = rows["stats"]["text"]
+        np.testing.assert_allclose(rows["text"]["stats"], [-a, -hi, -lo])
+        self.assertNotIn("text", rows["text"])
+
+    def test_rejects_unmatched_prices_or_bad_groups(self):
+        for v in (np.nan, -1e-6, 1.1):
+            wrong = self.models["text"].copy()
+            wrong[-1] = v
+            with self.assertRaisesRegex(ValueError, "probability"):
+                self.estimate({**self.models, "text": wrong})
+        for mask in (self.days == 0, self.days, self.days[:-1] < 4):
+            with self.assertRaisesRegex(ValueError, "mask"):
+                self.estimate(groups={"bad": mask})
 
 
 class LateFusionTest(unittest.TestCase):
@@ -286,6 +340,9 @@ class AvailabilityTest(unittest.TestCase):
         self.assertIn("<td>–</td><td>–</td><td>–</td><td>0.20000</td>", html)
         self.assertIn("-0.01000 [-0.02000, +0.01000]", html)
         self.assertNotIn("Cutoff moneyline", html)
+        self.assertIn("95% interval", html)
+        self.assertNotIn("simultaneous", html)
+        self.assertIn("simultaneous 95% intervals", pilot_panel({**panel, "simultaneous": True}))
         comparison["n"] = 1
         with self.assertRaises(ValueError):
             pilot_panel(panel)

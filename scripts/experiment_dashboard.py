@@ -85,10 +85,11 @@ def pilot_panel(panel, expanded=False, *, archived=False):
     period = f'<span>{escape(" to ".join(dates))}</span>' if dates else ""
     state = " data-archived hidden" if archived else (" open" if expanded else "")
     prefix = "Earlier run · " if archived else ""
+    interval = "simultaneous 95% intervals" if panel.get("simultaneous") else "95% interval"
     return (f'<details class="pilot"{state}>'
             f'<summary>{prefix}{escape(panel["title"])}{period}</summary><p class="lede">{escape(panel["note"])}</p>'
             f'{selector}<div class="wide"><table class="stack"><thead><tr><th>Model</th>{columns}'
-            '<th>Paired DEV change (95% interval)</th></tr></thead>'
+            f'<th>Paired DEV change ({interval})</th></tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div></details>')
 
 

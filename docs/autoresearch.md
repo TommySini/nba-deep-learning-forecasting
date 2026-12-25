@@ -41,6 +41,22 @@ An experiment is kept when it lowers the DEV Brier of the arm it targets by at l
 
 **What changed with the next reports.** On the 23 DEV games added after we froze the numerical control, the original scout adjustment scored 0.17705 and the numerical control scored 0.16724. On the 68 games after the first 95, removing any one team leaves the change against lineups between +0.00229 and +0.00767. Treat these checks as exploratory. The delivery groups share historical seasons.
 
+### How much survives the model search?
+
+Compare the 264 distinct forecasts from 367 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. Games awaiting reports keep the model’s original fallback. The 246 eligible inputs include every game in the report queue.
+
+| DEV group | Games | TRAIN pick on DEV | Lowest on DEV | Lineups | Market | Below market before adjustment |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quoted | 1,789 | 0.20823 | 0.20384 | 0.20422 | 0.20142 | 0 |
+| All scout inputs | 246 | 0.19845 | 0.18782 | 0.19057 | 0.19131 | 116 |
+| No team PDF | 90 | 0.25682 | 0.19652 | 0.19963 | 0.20059 | 122 |
+| One team PDF | 117 | 0.19319 | 0.19121 | 0.19698 | 0.19611 | 38 |
+| Two team PDFs | 39 | 0.15204 | 0.14269 | 0.15042 | 0.15546 | 183 |
+
+For each of 10,000 resamples, draw all 237 game dates with replacement once. Use the same draw across forecasts, both references and the five overlapping groups. Take the 95th percentile of the largest absolute centered change divided by its bootstrap standard deviation. This single simultaneous cutoff (4.24) follows the multiple-comparison principle in [Romano and Wolf](https://www.ssc.wisc.edu/~bhansen/718/RomanoWolf2005.pdf). Repeat over 38 calendar weeks as a sensitivity check.
+
+None of the 264 forecasts had a simultaneous interval entirely below zero against either reference in any group. Grouping by week gave the same conclusion. The lowest score on scout inputs changes Brier by -0.00348 versus the price (simultaneous 95% interval -0.02038, +0.01341). With two team PDFs the market already scores 0.15546. Lower absolute scores there can reflect easier games. The comparison covers the displayed forecasts conditional on their fits. Earlier development choices, hidden checks and future distribution shifts still require an independent evaluation.
+
 ### Corrected source archive
 
 **Use this section for decisions.** The updated collector found modification times after the pregame deadline for 614 FOX editions in the earlier TRAIN archive. Their text may have changed. All were outside the scout packets. Remove the editions, keep every outcome, and accept only sources available by the cutoff. Of the 614 games, 365 have another preview, 196 have team material and 53 revert to numerical inputs. Exclude commercial excerpts. Validate the 696 archived ESPN extracts against their receipts and expose only the pregame passages to models. The corrected snapshot contains text for 13,019 of 13,208 TRAIN games and all 1,794 DEV games.

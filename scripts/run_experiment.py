@@ -193,6 +193,72 @@ def brier(p, y):
     return round(float(np.mean((p - y) ** 2)), 5) if len(y) else None
 
 
+def simultaneous_brier(y, dates, forecasts, groups, references, *, repeats=10_000, seed=230):
+    """Compare a fixed collection of forecasts on overlapping groups of the same games.
+
+    Resample whole dates once per draw, including every group and model. Use
+    the 95th percentile of the largest absolute standardized error to cover
+    all reported differences together, conditional on the fitted forecasts.
+    """
+    y = np.asarray(y)
+    dates = np.asarray(dates)
+    if y.ndim != 1 or dates.shape != y.shape or not np.isin(y, [0, 1]).all():
+        raise ValueError("Expected aligned binary outcomes and dates")
+    if not groups or not references or len(forecasts) < 2 or repeats < 2:
+        raise ValueError("Missing groups, comparisons or resamples")
+    names = list(forecasts)
+    if not set(references) <= set(names) or len(set(references)) != len(references):
+        raise ValueError("Each reference must name a distinct forecast")
+    probabilities = np.stack(list(forecasts.values()), axis=1).astype(float)
+    if probabilities.shape != (len(y), len(names)) or not np.all((probabilities >= 0) & (probabilities <= 1)):
+        raise ValueError("Every forecast must be a probability on every game")
+    losses = (probabilities - y[:, None]) ** 2
+    days, day = np.unique(dates, return_inverse=True)
+    counts = {}
+    for group, mask in groups.items():
+        mask = np.asarray(mask)
+        if mask.shape != y.shape or mask.dtype != bool or len(np.unique(day[mask])) < 2:
+            raise ValueError("Each group needs a Boolean mask covering at least two dates")
+        counts[group] = np.bincount(day[mask], minlength=len(days))
+
+    # A draw with no observations for one group cannot compare the same family.
+    rng = np.random.default_rng(seed)
+    draws = rng.multinomial(len(days), np.full(len(days), 1 / len(days)), size=repeats)
+    sizes = draws @ np.stack(list(counts.values()), axis=1)
+    keep = (sizes > 0).all(axis=1)
+    if keep.sum() < .99 * repeats:
+        raise ValueError("Too few shared bootstrap draws for these groups")
+    draws = draws[keep].astype(float)
+    largest = np.zeros(len(draws))
+    estimates = {}
+    for j, (group, mask) in enumerate(groups.items()):
+        totals = np.zeros((len(days), len(names)))
+        np.add.at(totals, day[mask], losses[mask])
+        score = totals.sum(axis=0) / counts[group].sum()
+        estimates[group] = {}
+        for ref in references:
+            r = names.index(ref)
+            estimates[group][ref] = {}
+            # Bound working memory for large searches.
+            for start in range(0, len(names), 64):
+                columns = slice(start, start + 64)
+                means = score[columns] - score[r]
+                sums = totals[:, columns] - totals[:, r, None]
+                errors = (draws @ sums) / sizes[keep, j, None] - means
+                scale = errors.std(axis=0)
+                standardized = errors / np.where(scale > 1e-14, scale, 1.)
+                largest = np.maximum(largest, np.abs(standardized).max(axis=1))
+                for name, mean, se in zip(names[columns], means, scale):
+                    if name != ref:
+                        estimates[group][ref][name] = (float(mean), float(se))
+    critical = float(np.quantile(largest, .95))
+    for rows in estimates.values():
+        for comparisons in rows.values():
+            for name, (mean, scale) in comparisons.items():
+                comparisons[name] = [mean, mean - critical * scale, mean + critical * scale]
+    return {"days": len(days), "draws": len(draws), "critical": critical, "intervals": estimates}
+
+
 def score(group, y, forecasts, market):
     """Score the full group and match neural forecasts to the quoted games."""
     result = {"games": int(group.sum())}
