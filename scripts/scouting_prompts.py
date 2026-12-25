@@ -132,6 +132,13 @@ def _screened_prose(ask, role, system, prompt):
         system += ("\nWrite a fresh preview. Attribute any earlier comments to a previous game. "
                    "Avoid the words 'postgame', 'recap' and 'final score'. Omit betting language.")
         text = ask(role, system, prompt)
+        # A prior-game quote can trigger both attempts. Only editorial labels
+        # qualify for another independent read. Never forward rejected prose.
+        flags = {m.group().lower() for m in FORBIDDEN_CONTEXT.finditer(text)} if isinstance(text, str) else set()
+        if flags and flags <= {"postgame", "recap"}:
+            system += ("\nFocus on the possessions themselves. Skip coach quotes and descriptions of coverage. "
+                       "Describe what the two sides could try on the floor tonight.")
+            text = ask(role, system, prompt)
     return pregame_prose(text)
 
 

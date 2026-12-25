@@ -99,7 +99,7 @@ On the 1,626 quoted DEV games without completed triples, the joint estimate scor
 
 On the same 163 DEV games used for the scout comparison, imitating the readings from pregame numbers alone scores 0.17113. Training with reassigned readings scores 0.17237. Small gains on this subset may come from the game mix or numerical features. Check whether a model can reconstruct the actual readings before treating these gains as evidence for the text.
 
-**What the agents could read.** Each DEV packet had a matchup preview. Of the 646 TRAIN packets, 456 contained a separate matchup preview. A later sweep supplied standalone articles for 57 more games. The other 133 have team material. The article model can use the later finds. The original Claude cohort keeps its original packets. Counts of PDFs refer to screened prose from team PDFs, with schedules, score tables and unsafe lines excluded. A PDF can contribute very little readable prose.
+**What the agents could read.** Each DEV packet had a matchup preview. Of the 646 TRAIN packets, 456 contained a separate matchup preview. A later sweep supplied standalone articles for 57 more games. The other 133 have team material. The article model can use the later finds. The original Claude cohort keeps its original packets. Counts of PDFs refer to screened prose from team PDFs, with schedules, score tables and unsafe lines excluded. A PDF can contribute very little readable prose. When a draft fails the market or result screen, ask for a fresh preview without forwarding the rejected text. If the second draft triggers only the words “postgame” or “recap”, allow one final independent read focused on possessions. Every accepted draft must pass the same screen.
 
 **Frozen controls after game 140.** Before comparing new reports, save two forecasts built with the first 370 TRAIN triples. One imitates the scouts from 17 pregame measurements. The other reads measurements and text but reassigns the judgments among comparable TRAIN games. Keep their forecasts fixed. Compare the original adjustment fitted on 253 triples with the direct reader fitted on 314 and 370 triples. These are delivery groups drawn from the same seasons.
 
@@ -112,6 +112,15 @@ On the same 163 DEV games used for the scout comparison, imitating the readings 
 Across the 23 games added after the first 140, the original adjustment changed Brier by +0.00981 against the numerical control (simultaneous 95% date interval -0.00758, +0.02720). Against the reassigned judgments the change was +0.00763 (-0.00905, +0.02430).
 
 **One team PDF.** We selected this rule after the first 163 DEV games. On the remaining 83 games, apply the original 253-example adjustment only when exactly one team PDF supplied prose. Otherwise keep the lineup forecast. The primary comparison is the paired Brier change versus lineups on all 83. Compare against the market and applying the same adjustment everywhere, and show the games with one PDF separately. As a secondary check, use the first 431 TRAIN triples to fit separate weights for the scout with the PDF, the other scout and the matchup scout. Compare with ignoring which scout had the PDF and with exchanging the two scouts at evaluation. Keep all choices fixed across later deliveries.
+
+**Separating the document from the scout.** Of the 431 TRAIN games available at the decision, 240 had one team PDF. Fit on just those for the secondary comparison. Matchup stays in the same slot. All signals are oriented toward Home even when the Away scout comes first. The primary column, **Rule**, uses the original fixed 253-game model. The three ordering checks have separate weights fitted on the 240 games. All four methods keep the lineup forecast outside the one-PDF group.
+
+| DEV group | Games | Lineups | All reports | Rule | PDF scout first | Home first | Exchange scouts | Market |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial 163 | 163 | 0.17442 | 0.17265 | 0.17099 | 0.17028 | 0.17169 | 0.17430 | 0.17475 |
+| Exactly one PDF | 82 | 0.18438 | 0.17756 | 0.17756 | 0.17614 | 0.17896 | 0.18414 | 0.18152 |
+
+The primary rule moved Brier by -0.00343 on the initial 163 DEV games (95% date interval -0.00733 to +0.00047). This is the group that suggested the rule. The next 83 have 35 one-PDF games, 18 supplied by Home and 17 by Away. The intervals resample game dates. They do not adjust for searching across earlier experiments.
 
 ### How much of a team PDF helps?
 

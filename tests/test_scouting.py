@@ -491,7 +491,7 @@ class SpecialistTest(unittest.TestCase):
             self.assertEqual(len({r["request"] for r in receipts}), 15)
             self.assertEqual(pilot.read_json(run / "targets.json"), {g: "Watch " + g for g in names})
 
-    def test_flagged_report_gets_one_clean_retry_per_role(self):
+    def test_flagged_report_gets_a_clean_retry_per_role(self):
         seen = []
 
         def generate(role, system, prompt):
@@ -513,6 +513,24 @@ class SpecialistTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "market or postgame"):
             research.specialist_reports(self.packet, bad)
         self.assertEqual(bad.call_count, 2)
+
+    def test_repeated_editorial_labels_allow_one_more_independent_read(self):
+        safe = "Away could send a second defender to the elbow."
+        for last in (safe, "Postgame comments", "Recap and betting odds"):
+            with self.subTest(last=last):
+                ask = unittest.mock.Mock(side_effect=["Postgame SECRET", "RECAP SECRET", last])
+                if last == safe:
+                    self.assertEqual(research._screened_prose(ask, "away", "Scout", "Packet"), safe)
+                else:
+                    with self.assertRaisesRegex(ValueError, "market or postgame"):
+                        research._screened_prose(ask, "away", "Scout", "Packet")
+                self.assertEqual(len({call.args[1] for call in ask.call_args_list}), 3)
+                self.assertTrue(all(call.args[2] == "Packet" for call in ask.call_args_list))
+                self.assertNotIn("SECRET", str(ask.call_args_list))
+        ask = unittest.mock.Mock(side_effect=["postgame", "recap and moneyline"])
+        with self.assertRaisesRegex(ValueError, "market or postgame"):
+            research._screened_prose(ask, "away", "Scout", "Packet")
+        self.assertEqual(ask.call_count, 2)
 
     def test_cached_run_separates_dev_and_train(self):
         dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
