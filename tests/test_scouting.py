@@ -400,6 +400,26 @@ class SpecialistTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             research.forecast_request(dict(reports, home="[Read closely] Watch this action."), values)
 
+    def test_adjustments_share_the_card_and_exclude_the_final_probability(self):
+        report = {role: "Could a deep drop invite pull-ups?" for role in research.SPECIALIST_TASKS}
+        signals = dict.fromkeys(research.DIRECTIONS, .24)
+        system, prompt = research.forecast_request(report, signals, adjustments=True)
+        standard, base = research.forecast_request(report, signals)
+        self.assertEqual(system, standard)
+        self.assertTrue(prompt.startswith(base.split(research.FINAL_REPORT_TASK)[0]))
+        self.assertIn(research.MATCHUP_ADJUSTMENTS, prompt)
+        self.assertNotIn(research.FINAL_REPORT_TASK, prompt)
+        column = "Home can force the switch on the second screen.\n"
+        end = "\n\nHome win probability = 53%"
+        good = column + "**New evidence = H, AA, 0, HHH**" + end
+        self.assertEqual(research.column_probability(good), .53)
+        self.assertEqual(research.adjustment_codes(good), (1, -2, 0, 3))
+        bad = (column + end, "New evidence = H, AA, 0, 0" + end, good.replace("HHH", "HA"),
+               good.replace("HHH", "AAAA"), good.replace("AA,", ""), good.replace("Home can", "Final score"))
+        for text in bad:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                research.adjustment_codes(text)
+
     def test_forecast_replays_scout_receipts_and_keeps_teacher_out(self):
         run = pilot.ROOT / "study"
         packets = {"game1": self.packet, "game2": self.dev}
@@ -440,6 +460,17 @@ class SpecialistTest(unittest.TestCase):
                 self.assertEqual(text.count("Watch the weak side."), 3)
                 self.assertNotRegex(text, r"99|teacher|game1|game2|Read closely")
                 self.assertIn("Overall advantage?", text)
+            api.side_effect = [
+                dict(result="Plain.\nHome win probability = 43%", usage={}, stop_reason="end_turn"),
+                dict(result="Drop.\nNew evidence = 0, H, 0, A\nHome win probability = 51%", usage={}, stop_reason="end_turn"),
+            ]
+            for _ in range(2):
+                adjusted = pilot.forecast_reports(run, signals, stanford=True, adjustments=True)
+                self.assertEqual(adjusted["forecasts"], 1)
+                self.assertNotEqual(adjusted["inputs"], check["inputs"])
+            self.assertEqual(api.call_count, 5)
+            self.assertEqual(pilot.forecast_reports(run, signals, include_dev=True, dry_run=True)["cached"], 2)
+            self.assertEqual(pilot.forecast_reports(run, signals, include_dev=True, dry_run=True, adjustments=True)["cached"], 1)
             changed = copy.deepcopy(signals)
             changed["game1"]["rest"] = 2.
             with self.assertRaisesRegex(ValueError, "context changed"):
@@ -449,7 +480,7 @@ class SpecialistTest(unittest.TestCase):
             pilot.write_json(run / "reports.json", stale)
             with self.assertRaisesRegex(ValueError, "report changed"):
                 pilot.forecast_reports(run, signals, include_dev=True, stanford=True)
-            self.assertEqual(api.call_count, 3)
+            self.assertEqual(api.call_count, 5)
 
     def test_invalid_column_does_not_retry_provider_errors_or_pick_a_winner(self):
         calls = []

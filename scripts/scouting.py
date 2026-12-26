@@ -851,22 +851,24 @@ def _stanford_requests(run, receipts, *, permitted=None):
     return ask, cache
 
 
-def forecast_column(ask, game, system, prompt):
-    """Read a percentage, allowing one fresh attempt for an invalid column."""
+def forecast_column(ask, game, system, prompt, *, adjustments=False):
+    """Read the probability and optional adjustments, allowing one fresh attempt for an invalid column."""
     # Only a formatting or pregame-screen failure permits a retry. A provider
     # failure, an incomplete receipt or unexpected tool use stops the run.
-    attempts = (("forecast", ""), ("forecast_retry", "\nWrite a fresh preview and finish with the single requested percentage line."))
-    for role, suffix in attempts:
-        answer = ask(game, role, system, prompt + suffix)
+    role = "adjustment" if adjustments else "forecast"
+    line = "the evidence codes and the percentage" if adjustments else "the single requested percentage line"
+    for name, suffix in ((role, ""), (role + "_retry", f"\nWrite a fresh preview and finish with {line}.")):
+        answer = ask(game, name, system, prompt + suffix)
         try:
-            return research.column_probability(answer)
+            probability = research.column_probability(answer)
+            return (probability, research.adjustment_codes(answer)) if adjustments else probability
         except ValueError:
             continue
     return None
 
 
 def forecast_reports(run, signals, *, stanford=False, include_dev=False, limit=None,
-                     workers=1, frozen_calendar=None, dry_run=False):
+                     workers=1, frozen_calendar=None, dry_run=False, adjustments=False):
     """Give the base model the local writer’s context and request a column and a probability."""
     from concurrent.futures import ThreadPoolExecutor
     from functools import partial
@@ -878,8 +880,9 @@ def forecast_reports(run, signals, *, stanford=False, include_dev=False, limit=N
     _require(isinstance(signals, dict) and signals and signals.keys() <= reports.keys() <= packets.keys(),
              "Missing reports or pregame packets for selected games")
     check_scout_calendar(packets, frozen_calendar)
-    receipts = run / "forecasts.jsonl"
-    allowed = set() if dry_run else {"forecast", "forecast_retry"}
+    role = "adjustment" if adjustments else "forecast"
+    receipts = run / (role + "s.jsonl")
+    allowed = set() if dry_run else {role, role + "_retry"}
     ask, cache = _stanford_requests(run, receipts, permitted=allowed)
     keys = [g for g in packets if g in signals and (include_dev or packets[g]["split"] == "train")]
     _require(keys, "No eligible games")
@@ -889,17 +892,17 @@ def forecast_reports(run, signals, *, stanford=False, include_dev=False, limit=N
     for g in keys:
         recorded = research.specialist_reports(packets[g], partial(ask, g))
         _require(recorded == reports[g], f"Scouting report changed for {g}")
-        requests[g] = research.forecast_request(recorded, signals[g])
-    request_ids = {g: request_hash(g, "forecast", *prompt) for g, prompt in requests.items()}
+        requests[g] = research.forecast_request(recorded, signals[g], adjustments=adjustments)
+    request_ids = {g: request_hash(g, role, *prompt) for g, prompt in requests.items()}
     for item in cache.values():
-        if item["role"] == "forecast" and item["game"] in request_ids:
+        if item["role"] == role and item["game"] in request_ids:
             _require(item["request"] == request_ids[item["game"]], "Forecast context changed")
     if dry_run:
         return {"games": len(keys), "cached": sum(k in cache for k in request_ids.values()),
                 "inputs": research.value_hash(request_ids)}
 
     def read_column(game):
-        return forecast_column(ask, game, *requests[game])
+        return forecast_column(ask, game, *requests[game], adjustments=adjustments)
 
     selected = keys[:limit]
     missing = 0
@@ -1508,6 +1511,8 @@ def main():
     parser.add_argument("--retry-throttled", action="store_true", help="teacher: retry previously rate-limited calls")
     parser.add_argument("--after-scouting", action="store_true", help="teacher-pack: prepare a controller that can build rows from AWS scouting outputs")
     parser.add_argument("--decisions", type=Path, help="human decisions for export-scouts")
+    parser.add_argument("--matchup-adjustments", action="store_true",
+                        help="forecast-reports: elicit four extra advantages beyond the pregame card")
     parser.add_argument("--signals", type=Path, help="forecast-reports: pregame measurements keyed by game")
     parser.add_argument("--stanford", action="store_true", help="Use the Stanford Claude subscription")
     parser.add_argument("--limit", type=int, help="run the first N eligible games, including cached games")
@@ -1526,7 +1531,8 @@ def main():
             parser.error("forecast-reports requires --signals")
         print(json.dumps(forecast_reports(args.run, read_json(args.signals), stanford=args.stanford,
                                           include_dev=args.include_dev, limit=args.limit, workers=args.workers,
-                                          frozen_calendar=args.frozen_calendar, dry_run=args.dry_run)))
+                                          frozen_calendar=args.frozen_calendar, dry_run=args.dry_run,
+                                          adjustments=args.matchup_adjustments)))
         return
     if args.stage == "specialists":
         if args.dry_run or (args.limit is not None and args.limit < 1):

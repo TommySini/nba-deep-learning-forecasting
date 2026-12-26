@@ -145,7 +145,7 @@ def direction_card(signals):
     return "Pregame. H home, A away. Repeated letters mean a stronger edge. " + ", ".join(terms) + "."
 
 
-def column_context(body, card, scouts=True):
+def column_context(body, card, scouts=True, *, assignment=FINAL_REPORT_TASK):
     if scouts:
         sides = ("home", "away", "matchup")
         _require(isinstance(body, dict) and body.keys() == set(sides), "Expected exactly three scouts")
@@ -154,18 +154,51 @@ def column_context(body, card, scouts=True):
         evidence = "Pregame coverage\n" + (body or "No article available.")
     evidence += "\n\nWhich team benefits from the reporting?"
     full = evidence + "\n\n" + card + "\nOverall advantage?"
-    task = (FINAL_REPORT_TASK + " Work only from the pregame reports and measurements. "
+    task = (assignment + " Work only from the pregame reports and measurements. "
             "Weigh which team benefits. Do not announce the realized result or any price.")
     return evidence, full, [{"role": "system", "content": COLUMN_SYSTEM},
                             {"role": "user", "content": full + "\n\n" + task}]
 
 
-def forecast_request(reports, signals):
-    _, _, messages = column_context(reports, direction_card(signals))
+MATCHUP_ADJUSTMENTS = """Write a 220–320 word pregame column like a coach who has watched the film.
+Which possession keeps coming back to you? Take it apart, down to a screen angle, a help rotation
+or the slow walk back after a missed shot. Play out the other bench's smartest counter and where
+it leaves the fifth player. Chase an odd detail if it changes the matchup. Give the most persuasive
+case that your read could be wrong. Use the three scouts and the pregame card as evidence. Keep
+imagined sequences conditional. Leave prices and remembered results out.
+
+The card already credits each team's underlying strength, injuries and likely rotation. Look for
+new interactions the card misses. Count the same detail only once even if several scouts spot it.
+For each of four areas, indicate the EXTRA evidence beyond the card that favors either team.
+In order, use shooting efficiency, protecting the ball, offensive rebounds, drawing free throws.
+Use H or A for a slight extra edge, HH or AA for a clear one, HHH or AAA for an exceptional one,
+and 0 if the card already captures the edge or there is no convincing new information.
+Finish your column with a line like this, replacing the example codes with your own four.
+New evidence = 0, 0, 0, 0"""
+
+
+def adjustment_codes(answer):
+    """Return signed strengths in shooting, possession, rebounding and foul order."""
+    _require(isinstance(answer, str), "Missing column")
+    body, _, _ = answer.strip().rpartition("\n")
+    prose, _, line = body.rstrip().rpartition("\n")
+    pregame_prose(prose)
+    match = re.fullmatch(r"new evidence\s*[:=]\s*(.*)", line.replace("**", "").strip(), re.I)
+    _require(match, "Missing adjustment line")
+    codes = [word.strip().upper() for word in match[1].split(",")]
+    _require(len(codes) == 4 and all(re.fullmatch("0|H{1,3}|A{1,3}", word) for word in codes),
+             "Expected four basketball adjustments")
+    return tuple(word.count("H") - word.count("A") for word in codes)
+
+
+def forecast_request(reports, signals, *, adjustments=False):
+    assignment = MATCHUP_ADJUSTMENTS if adjustments else FINAL_REPORT_TASK
+    _, _, messages = column_context(reports, direction_card(signals), assignment=assignment)
     for text in reports.values():
         pregame_prose(text)
         _require("[Read closely]" not in text, "Teacher highlights in pregame input")
-    question = ("\n\nAfter your column, give your best probability that Home will win. "
+    last = "the new evidence line" if adjustments else "your column"
+    question = (f"\n\nAfter {last}, give your best probability that Home will win. "
                 "Use a percentage from 0 to 100. End with one line in this format, "
                 "replacing NN with your estimate.\nHome win probability = NN%")
     return messages[0]["content"], messages[1]["content"] + question
