@@ -1330,7 +1330,7 @@
       "Shooting adjustment": 0.19943628,
       "Adjusted + scouts": 0.19851523
     },
-    "notes": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "On the 374 priced report games, Qwen4 with a postmortem teacher scored 0.20905 on its own. Combining it with lineups scored 0.20362. Including a separate reading of the scouts gave 0.20593. Lineups adjusted directly from the scouts scored 0.20187.", "With 646 TRAIN report sets, Qwen4’s calibrated winner question scored 0.24918 before writing and 0.24475 after drafting five columns. This experiment changes only the text before the answer.", "Across 1934 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
+    "notes": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "On the 374 priced report games, Qwen4 with a postmortem teacher scored 0.20905 on its own. Combining it with lineups scored 0.20362. Including a separate reading of the scouts gave 0.20593. Lineups adjusted directly from the scouts scored 0.20187.", "With 646 TRAIN report sets, Qwen4’s calibrated winner question scored 0.24918 before writing and 0.24475 after drafting five columns. This experiment changes only the text before the answer.", "Across 1946 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
     "method": "All final base fits use the 13,208 games from 2012–13 to 2022–23. DEV covers 2023–24 through January 15, 2025. TRAIN OOF shows predictions from earlier seasons. The shared-preview tables start in 2015–16 with 9,519 games. The second-stage checks start in 2018–19 with 5,829 after allowing three seasons to fit the combinations. A dash means a complete series is unavailable. The second and fourth columns apply the same mask to every model. The market is blank where prices are incomplete. Comparisons use 10,000 date bootstrap samples and remain exploratory after trying many settings. The snapshots contain historical publisher timestamps. Name masking cannot establish a clean language-model cutoff.",
     "panels": [
       {
@@ -1369,7 +1369,7 @@
       },
       {
         "title": "After comparing forecasts · all priced games",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 1228, "DEV": 1794, "DEV with reports": 1789},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · quoted", "DEV": "DEV", "DEV with reports": "DEV · quoted"},
@@ -1385,7 +1385,7 @@
       },
       {
         "title": "After comparing forecasts · priced games with reports",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 374},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · priced games with reports", "DEV": "DEV", "DEV with reports": "DEV · priced games with reports"},
@@ -1401,7 +1401,7 @@
       },
       {
         "title": "After comparing forecasts · original reports",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 246},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · original reports", "DEV": "DEV", "DEV with reports": "DEV · original reports"},
@@ -1417,7 +1417,7 @@
       },
       {
         "title": "After comparing forecasts · additional priced reports",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games. The TRAIN selection uses the original 2022–23 report cohort, shared with the original and combined groups.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games. The TRAIN selection uses the original 2022–23 report cohort, shared with the original and combined groups.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 128},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · additional priced reports", "DEV": "DEV", "DEV with reports": "DEV · additional priced reports"},
@@ -1433,7 +1433,7 @@
       },
       {
         "title": "After comparing forecasts · no team PDF",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 57, "DEV": 1794, "DEV with reports": 124},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · no team PDF", "DEV": "DEV", "DEV with reports": "DEV · no team PDF"},
@@ -1449,7 +1449,7 @@
       },
       {
         "title": "After comparing forecasts · one team PDF",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 146, "DEV": 1794, "DEV with reports": 178},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · one team PDF", "DEV": "DEV", "DEV with reports": "DEV · one team PDF"},
@@ -1465,7 +1465,7 @@
       },
       {
         "title": "After comparing forecasts · two team PDFs",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 44, "DEV": 1794, "DEV with reports": 72},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · two team PDFs", "DEV": "DEV", "DEV with reports": "DEV · two team PDFs"},
@@ -1481,7 +1481,7 @@
       },
       {
         "title": "After comparing forecasts · both team PDFs in the wider index",
-        "note": "Screen 1934 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 1946 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 51, "DEV": 1794, "DEV with reports": 90},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · both team PDFs in the wider index", "DEV": "DEV", "DEV with reports": "DEV · both team PDFs in the wider index"},
@@ -5759,6 +5759,35 @@
         }
       },
       {
+        "title": "Does the scout use details beyond the opening?",
+        "note": "Record phrases of four words and decimal numbers found only after token 184 of each screened source. Compare adding all scout readings with requiring matches first. A second comparison uses confidence, document length and availability to weight the scout adjustment. Add match counts or shuffle those counts within earlier TRAIN seasons, preview availability and PDF count. In the final rows, divide the change in Brier loss by the mean squared gap between the two earlier forecasts before adding the penalty. With scaling, the network using real matches changed Brier by +0.00012 (-0.00059 to +0.00083) relative to using just the available sources and their lengths on the 374 priced games with reports.",
+        "archived": false,
+        "games": {"TRAIN": 1230, "TRAIN with reports": 363, "DEV": 1794, "DEV with reports": 374},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · reports and price", "DEV": "DEV", "DEV with reports": "DEV · reports and price"},
+        "controls": {
+          "forecast_delta": "Add all three scouts"
+        },
+        "dates": {"DEV with reports": ["2023-10-24", "2025-01-15"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.22348739, "DEV": 0.20413474, "DEV with reports": 0.20229038, "forecast_delta": {"n": 374, "delta": 0.00395178, "day_ci95": [-0.00086946, 0.00881572]}, "market_delta": {"n": 374, "delta": 0.00314096, "day_ci95": [-0.00280747, 0.00917644]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.22132, "DEV": null, "DEV with reports": 0.19914942, "network_delta": {"n": 374, "delta": -0.00314096, "day_ci95": [-0.00917644, 0.00280747]}, "forecast_delta": {"n": 374, "delta": 0.00081082, "day_ci95": [-0.00630716, 0.00787445]}},
+          "Shooting-adjusted lineups": {"TRAIN": 0.22161165, "TRAIN with reports": 0.22191855, "DEV": 0.20623865, "DEV with reports": 0.19943628, "network_delta": {"n": 374, "delta": -0.0028541, "day_ci95": [-0.00756843, 0.0018558]}, "forecast_delta": {"n": 374, "delta": 0.00109768, "day_ci95": [-0.00044307, 0.00277509]}, "market_delta": {"n": 374, "delta": 0.00028686, "day_ci95": [-0.00655158, 0.0072057]}},
+          "Add all three scouts": {"TRAIN": 0.22146474, "TRAIN with reports": 0.22144263, "DEV": 0.20600988, "DEV with reports": 0.1983386, "network_delta": {"n": 374, "delta": -0.00395178, "day_ci95": [-0.00881572, 0.00086946]}, "market_delta": {"n": 374, "delta": -0.00081082, "day_ci95": [-0.00787445, 0.00630716]}},
+          "Require two scouts with later phrases": {"TRAIN": 0.22151025, "TRAIN with reports": 0.22159681, "DEV": 0.20602413, "DEV with reports": 0.19840694, "network_delta": {"n": 374, "delta": -0.00388344, "day_ci95": [-0.00868199, 0.00084488]}, "forecast_delta": {"n": 374, "delta": 6.834e-05, "day_ci95": [-0.00073801, 0.00085944]}, "market_delta": {"n": 374, "delta": -0.00074248, "day_ci95": [-0.00766795, 0.00627356]}},
+          "Require a later decimal": {"TRAIN": 0.2215139, "TRAIN with reports": 0.22160921, "DEV": 0.20613109, "DEV with reports": 0.19891999, "network_delta": {"n": 374, "delta": -0.00337038, "day_ci95": [-0.00816981, 0.00133672]}, "forecast_delta": {"n": 374, "delta": 0.0005814, "day_ci95": [-0.00051754, 0.00171766]}, "market_delta": {"n": 374, "delta": -0.00022942, "day_ci95": [-0.0072329, 0.00685555]}},
+          "Fixed blend": {"TRAIN": 0.22161165, "TRAIN with reports": 0.22191855, "DEV": 0.20623865, "DEV with reports": 0.19943628, "network_delta": {"n": 374, "delta": -0.0028541, "day_ci95": [-0.00756843, 0.0018558]}, "forecast_delta": {"n": 374, "delta": 0.00109768, "day_ci95": [-0.00044307, 0.00277509]}, "market_delta": {"n": 374, "delta": 0.00028686, "day_ci95": [-0.00655158, 0.0072057]}},
+          "Network · length and availability": {"TRAIN": 0.2216061, "TRAIN with reports": 0.22190052, "DEV": 0.20622569, "DEV with reports": 0.1993741, "network_delta": {"n": 374, "delta": -0.00291628, "day_ci95": [-0.00761158, 0.00179091]}, "forecast_delta": {"n": 374, "delta": 0.0010355, "day_ci95": [-0.0004349, 0.00263558]}, "market_delta": {"n": 374, "delta": 0.00022468, "day_ci95": [-0.00658561, 0.00714338]}},
+          "Network · add actual matches": {"TRAIN": 0.2216061, "TRAIN with reports": 0.22190052, "DEV": 0.20622568, "DEV with reports": 0.19937409, "network_delta": {"n": 374, "delta": -0.00291629, "day_ci95": [-0.00761159, 0.00179089]}, "forecast_delta": {"n": 374, "delta": 0.00103549, "day_ci95": [-0.0004349, 0.00263556]}, "market_delta": {"n": 374, "delta": 0.00022467, "day_ci95": [-0.00658562, 0.00714337]}},
+          "Network · shuffled TRAIN matches": {"TRAIN": 0.2216061, "TRAIN with reports": 0.22190053, "DEV": 0.20622569, "DEV with reports": 0.1993741, "network_delta": {"n": 374, "delta": -0.00291628, "day_ci95": [-0.00761158, 0.00179092]}, "forecast_delta": {"n": 374, "delta": 0.0010355, "day_ci95": [-0.0004349, 0.0026356]}, "market_delta": {"n": 374, "delta": 0.00022469, "day_ci95": [-0.0065856, 0.00714339]}},
+          "Unscaled · sources only": {"TRAIN": 0.22160283, "TRAIN with reports": 0.22188992, "DEV": 0.20622254, "DEV with reports": 0.19935901, "network_delta": {"n": 374, "delta": -0.00293137, "day_ci95": [-0.00762177, 0.00176948]}, "forecast_delta": {"n": 374, "delta": 0.00102041, "day_ci95": [-0.00043235, 0.00260145]}, "market_delta": {"n": 374, "delta": 0.00020959, "day_ci95": [-0.00660904, 0.00712993]}},
+          "Unscaled · sources and matches": {"TRAIN": 0.22160288, "TRAIN with reports": 0.22189006, "DEV": 0.20622252, "DEV with reports": 0.1993589, "network_delta": {"n": 374, "delta": -0.00293148, "day_ci95": [-0.00762168, 0.00176931]}, "forecast_delta": {"n": 374, "delta": 0.00102031, "day_ci95": [-0.0004323, 0.00260111]}, "market_delta": {"n": 374, "delta": 0.00020949, "day_ci95": [-0.00660899, 0.00712974]}},
+          "Unscaled · shuffle matches": {"TRAIN": 0.22160287, "TRAIN with reports": 0.22189003, "DEV": 0.20622251, "DEV with reports": 0.19935888, "network_delta": {"n": 374, "delta": -0.0029315, "day_ci95": [-0.0076222, 0.00176945]}, "forecast_delta": {"n": 374, "delta": 0.00102028, "day_ci95": [-0.0004326, 0.00260122]}, "market_delta": {"n": 374, "delta": 0.00020947, "day_ci95": [-0.00660919, 0.00712971]}},
+          "Scaled by disagreement · sources only": {"TRAIN": 0.22157728, "TRAIN with reports": 0.22180221, "DEV": 0.20612547, "DEV with reports": 0.19889321, "network_delta": {"n": 374, "delta": -0.00339717, "day_ci95": [-0.00816427, 0.00130374]}, "forecast_delta": {"n": 374, "delta": 0.00055461, "day_ci95": [-0.00043584, 0.00164232]}, "market_delta": {"n": 374, "delta": -0.00025621, "day_ci95": [-0.00715087, 0.00673455]}},
+          "Scaled by disagreement · sources and matches": {"TRAIN": 0.22158338, "TRAIN with reports": 0.22182277, "DEV": 0.20615048, "DEV with reports": 0.19901315, "network_delta": {"n": 374, "delta": -0.00327723, "day_ci95": [-0.00801309, 0.00140711]}, "forecast_delta": {"n": 374, "delta": 0.00067455, "day_ci95": [-0.00041352, 0.00185072]}, "market_delta": {"n": 374, "delta": -0.00013627, "day_ci95": [-0.00707696, 0.00685855]}},
+          "Scaled by disagreement · shuffle matches": {"TRAIN": 0.22155296, "TRAIN with reports": 0.22172894, "DEV": 0.20610164, "DEV with reports": 0.19877877, "network_delta": {"n": 374, "delta": -0.00351161, "day_ci95": [-0.00833264, 0.0012911]}, "forecast_delta": {"n": 374, "delta": 0.00044017, "day_ci95": [-0.00047011, 0.00135866]}, "market_delta": {"n": 374, "delta": -0.00037065, "day_ci95": [-0.00734078, 0.00672106]}}
+        }
+      },
+      {
         "title": "Do observations about a specific team travel across seasons?",
         "note": "Read all 13,019 verified TRAIN texts and every DEV text with both team labels exchanged. Four topics cover shooting, turnovers, rebounds and fouls. Two more questions cover availability and overall advantage. Fit the text forecasts on earlier outcomes and the updates on earlier out-of-season forecasts. The quoted columns compare the exact same games with pregame prices.",
         "archived": false,
@@ -9523,11 +9552,11 @@
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     },
     "reasoning": {
-      "panels": ["Statistics, three scouts and Qwen · 646 TRAIN report sets", "After comparing forecasts · all priced games", "After comparing forecasts · priced games with reports", "After comparing forecasts · original reports", "After comparing forecasts · additional priced reports", "After comparing forecasts · no team PDF", "After comparing forecasts · one team PDF", "After comparing forecasts · two team PDFs", "After comparing forecasts · both team PDFs in the wider index", "Compact Qwen · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · medium · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · medium · Reading the final column · 646 TRAIN triples", "Qwen4 · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · medium · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · grounded · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · medium · Does writing first change the answer?", "Qwen4 · postmortem · 646 TRAIN games · Does writing first change the answer?", "Which side had the edge? · 1,072 TRAIN triples", "Which side had the edge? · 646 TRAIN triples", "Which team has the advantage? · Predict four skills from the preview", "Do six statistical models improve on lineups?", "Qwen4 · Should a writer adjust the statistical ensemble? · original training", "Compact Qwen · Should a writer adjust the statistical ensemble? · original training", "What does the preview add to 17 measurements? · 646 TRAIN teachers", "What does the preview add to 17 measurements? · 1072 TRAIN teachers", "Compact Qwen · When should a forecast use team notes? · 646 TRAIN triples", "Qwen4 · When should a forecast use team notes? · 646 TRAIN triples", "Can source quality tell us when to use the skill forecasts? · 646 TRAIN triples", "Can the reader anticipate measurable basketball advantages? · 646 TRAIN triples", "Compact Qwen · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Qwen4 · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Compact Qwen · Learning which of five drafts to keep", "Compact Qwen · medium · Learning which of five drafts to keep", "Qwen4 · Replace previews with three scouts at fixed weights", "Compact Qwen · Replace previews with three scouts at fixed weights", "Can the teacher rank evidence independent of paragraph order? · wider sample", "Can the teacher rank evidence independent of paragraph order?", "Compact Qwen · Three forecasts and a separate network · 646 training triples", "Qwen4 · Three forecasts and a separate network · 646 training triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Does the correct set of scout judgments matter? · more TRAIN games", "Does the correct set of scout judgments matter?", "Does BGE rely on familiar teams? · more TRAIN games", "Does BGE rely on familiar teams?", "Do the three scouts help on the remaining 129 games?", "What changes against the moneyline on the same games?", "All priced DEV games with both teams’ material", "Do more TRAIN triples improve the same scout adjustment?", "What changes after restoring missing team notes?", "Qwen4 · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Qwen4 · more DEV games · should the gate see the three scouts directly?", "Qwen4 · What does training change in the answer?", "Qwen4 · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Qwen4 · can we correct a preference for the Home label?", "Compact Qwen · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Compact Qwen · more DEV games · should the gate see the three scouts directly?", "Compact Qwen · What does training change in the answer?", "Compact Qwen · Should articles and scouts have separate weights?", "Compact Qwen · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Compact Qwen · Can the text head distinguish games?", "Compact Qwen · How far does the language model get on its own?", "Compact Qwen · can we correct a preference for the Home label?", "Compact Qwen · do team names improve the forecast?", "Compact Qwen · what does four more layers of training change?", "New articles and more scouts · forecasts and learned combinations", "MiniLM · Does it help to read each team’s own notes?", "BGE · Does it help to read each team’s own notes?", "Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Numerical controls · all report deliveries", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "One team PDF · later reports", "One team PDF · all reports", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Team and player ratings · all prices", "Team and player ratings · reports and prices", "Rest, clock changes and player workloads", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Qwen2.5 0.5B · article and three reports", "Qwen4 35B · article and three reports", "Qwen2.5 0.5B · what survives each layer?", "Qwen2.5 0.5B · Can the reader recover pregame strength?", "Qwen2.5 0.5B · are the highlights predictable from format alone?", "Qwen2.5 0.5B · 646 TRAIN triples · how much should each paragraph count?", "Qwen4 35B · what survives each layer?", "Qwen4 35B · Can the reader recover pregame strength?", "Qwen4 35B · are the highlights predictable from format alone?", "Qwen4 35B · 646 TRAIN triples · how much should each paragraph count?", "Frozen compact Qwen · original 183", "Frozen compact Qwen · next 63", "Frozen compact Qwen · all 246", "Compact Qwen · can the gate learn to rank similar games?", "Qwen4 · can the gate learn to rank similar games?", "Team phrases · does limiting seasonal losses help?", "Compact Qwen · does limiting seasonal losses help?", "Qwen4 · does limiting seasonal losses help?", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Do teacher highlights teach the reader to find useful paragraphs?", "Combining lineups with a reader trained on teacher highlights", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Can the scouts add to the shooting adjustment? · 646 TRAIN triples", "Compact Qwen · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Qwen4 · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Does the same text help a different statistical forecast? · 646 TRAIN triples", "Which forecast should cover games without three reports? · 646 TRAIN triples", "Can we infer the missing report adjustment? · 646 TRAIN triples", "Does a hot shooting night change team strength too much?", "Who benefits? · Train the last BGE block", "Can BGE identify an advantage that lineups miss?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Do observations about a specific team travel across seasons?", "Qwen4 · when should the network trust the article?", "Compact Qwen · when should the network trust the article?", "The six-question reader · when should the network trust the article?", "Can a reader trained on thousands of articles use Claude’s reports?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Compact Qwen · Should more team PDFs mean more trust?", "Compact Qwen · What the three reports add to fixed numbers", "Compact Qwen · should the gate see the three scouts directly?", "Qwen4 · Should more team PDFs mean more trust?", "Qwen4 · What the three reports add to fixed numbers", "Qwen4 · should the gate see the three scouts directly?", "Does the direct reader transfer to other teams? · additional reports", "Does the direct reader transfer to other teams? · expanded training", "Does the direct reader transfer to other teams?", "Can a statistics network explain its prediction through four skills?", "Can the scouts correct the forecast one skill at a time?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "Large DeBERTa · which passages should count?", "How much can one paragraph change the direct forecast?", "Should a claim favor the team it describes as stronger?", "Does the way we obtained an article change how we should use the scouts?", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · DeBERTa large", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "When scouts disagree with the numbers · Large DeBERTa", "Same games and reader · complete inputs or Claude reports", "Which input helps? · three Claude reports", "Which input helps? · original team notes and matchup article", "Compact Qwen · locked model on additional report games", "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · pregame training · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · what can a second reader recover from the writing?", "Compact Qwen · verified archive · does the forecast improve after writing?", "Compact Qwen · verified archive · medium sampling · does the forecast improve after writing?", "Qwen4 · Article · can the gate learn when to rely on text?", "Qwen4 · does answer training carry over to a direct question?", "Qwen4 · can Qwen express a probability in digits?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · which parts of the joint training recipe help?", "Compact Qwen · does learning from repeated highlights help?", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
-      "findings": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "Before Claude read the additional games, freeze twelve weights from 646 TRAIN report sets. On all 129 additions, lineups scored 0.22416 and lineups with scouts scored 0.22873. The paired change was +0.00458 (95% interval -0.00534 to +0.01449). On the 128 priced games the forecasts with scouts scored 0.22891 versus 0.21422 for the moneyline. Earlier DEV analyses included these outcomes. Prices never appear in the model inputs.", "With the postmortem-trained compact Qwen held fixed, swapping the preview for three reports on the same 129 games moved Brier from 0.21912 to 0.22145. The numerical inputs stayed fixed.", "Across 1934 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 246 DEV games with three reports, the frozen adjustment scored 0.19089 versus 0.19057 for lineups and 0.19131 for the market. The change from lineups has a simultaneous 95% interval from -0.00660 to +0.00724.", "On 151 DEV games added since the first 95, the frozen adjustment scored 0.20219 versus 0.19760 for lineups and 0.20322 for the market. The change from lineups has a simultaneous 95% interval from -0.00452 to +0.01370.", "On the same 246 DEV games, Qwen4 scored 0.22287 for forecasting alone, 0.21281 with blind writing and 0.20572 with guided writing. The network combining guided forecasts with lineups scored 0.19358, compared to 0.19057 for lineups and 0.19131 for the market.", "On the same 246 DEV games, Compact Qwen scored 0.20047 for forecasting alone, 0.20172 with blind writing and 0.20182 with guided writing. The network combining guided forecasts with lineups scored 0.19210, compared to 0.19057 for lineups and 0.19131 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
+      "panels": ["Statistics, three scouts and Qwen · 646 TRAIN report sets", "After comparing forecasts · all priced games", "After comparing forecasts · priced games with reports", "After comparing forecasts · original reports", "After comparing forecasts · additional priced reports", "After comparing forecasts · no team PDF", "After comparing forecasts · one team PDF", "After comparing forecasts · two team PDFs", "After comparing forecasts · both team PDFs in the wider index", "Compact Qwen · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · medium · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · medium · Reading the final column · 646 TRAIN triples", "Qwen4 · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · medium · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · grounded · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · medium · Does writing first change the answer?", "Qwen4 · postmortem · 646 TRAIN games · Does writing first change the answer?", "Which side had the edge? · 1,072 TRAIN triples", "Which side had the edge? · 646 TRAIN triples", "Which team has the advantage? · Predict four skills from the preview", "Do six statistical models improve on lineups?", "Qwen4 · Should a writer adjust the statistical ensemble? · original training", "Compact Qwen · Should a writer adjust the statistical ensemble? · original training", "What does the preview add to 17 measurements? · 646 TRAIN teachers", "What does the preview add to 17 measurements? · 1072 TRAIN teachers", "Compact Qwen · When should a forecast use team notes? · 646 TRAIN triples", "Qwen4 · When should a forecast use team notes? · 646 TRAIN triples", "Can source quality tell us when to use the skill forecasts? · 646 TRAIN triples", "Can the reader anticipate measurable basketball advantages? · 646 TRAIN triples", "Compact Qwen · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Qwen4 · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Compact Qwen · Learning which of five drafts to keep", "Compact Qwen · medium · Learning which of five drafts to keep", "Qwen4 · Replace previews with three scouts at fixed weights", "Compact Qwen · Replace previews with three scouts at fixed weights", "Can the teacher rank evidence independent of paragraph order? · wider sample", "Can the teacher rank evidence independent of paragraph order?", "Compact Qwen · Three forecasts and a separate network · 646 training triples", "Qwen4 · Three forecasts and a separate network · 646 training triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Does the correct set of scout judgments matter? · more TRAIN games", "Does the correct set of scout judgments matter?", "Does BGE rely on familiar teams? · more TRAIN games", "Does BGE rely on familiar teams?", "Do the three scouts help on the remaining 129 games?", "What changes against the moneyline on the same games?", "All priced DEV games with both teams’ material", "Do more TRAIN triples improve the same scout adjustment?", "What changes after restoring missing team notes?", "Qwen4 · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Qwen4 · more DEV games · should the gate see the three scouts directly?", "Qwen4 · What does training change in the answer?", "Qwen4 · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Qwen4 · can we correct a preference for the Home label?", "Compact Qwen · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Compact Qwen · more DEV games · should the gate see the three scouts directly?", "Compact Qwen · What does training change in the answer?", "Compact Qwen · Should articles and scouts have separate weights?", "Compact Qwen · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Compact Qwen · Can the text head distinguish games?", "Compact Qwen · How far does the language model get on its own?", "Compact Qwen · can we correct a preference for the Home label?", "Compact Qwen · do team names improve the forecast?", "Compact Qwen · what does four more layers of training change?", "New articles and more scouts · forecasts and learned combinations", "MiniLM · Does it help to read each team’s own notes?", "BGE · Does it help to read each team’s own notes?", "Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Numerical controls · all report deliveries", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "One team PDF · later reports", "One team PDF · all reports", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Team and player ratings · all prices", "Team and player ratings · reports and prices", "Rest, clock changes and player workloads", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Qwen2.5 0.5B · article and three reports", "Qwen4 35B · article and three reports", "Qwen2.5 0.5B · what survives each layer?", "Qwen2.5 0.5B · Can the reader recover pregame strength?", "Qwen2.5 0.5B · are the highlights predictable from format alone?", "Qwen2.5 0.5B · 646 TRAIN triples · how much should each paragraph count?", "Qwen4 35B · what survives each layer?", "Qwen4 35B · Can the reader recover pregame strength?", "Qwen4 35B · are the highlights predictable from format alone?", "Qwen4 35B · 646 TRAIN triples · how much should each paragraph count?", "Frozen compact Qwen · original 183", "Frozen compact Qwen · next 63", "Frozen compact Qwen · all 246", "Compact Qwen · can the gate learn to rank similar games?", "Qwen4 · can the gate learn to rank similar games?", "Team phrases · does limiting seasonal losses help?", "Compact Qwen · does limiting seasonal losses help?", "Qwen4 · does limiting seasonal losses help?", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Do teacher highlights teach the reader to find useful paragraphs?", "Combining lineups with a reader trained on teacher highlights", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Can the scouts add to the shooting adjustment? · 646 TRAIN triples", "Compact Qwen · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Qwen4 · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Does the same text help a different statistical forecast? · 646 TRAIN triples", "Which forecast should cover games without three reports? · 646 TRAIN triples", "Can we infer the missing report adjustment? · 646 TRAIN triples", "Does a hot shooting night change team strength too much?", "Who benefits? · Train the last BGE block", "Can BGE identify an advantage that lineups miss?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Does the scout use details beyond the opening?", "Do observations about a specific team travel across seasons?", "Qwen4 · when should the network trust the article?", "Compact Qwen · when should the network trust the article?", "The six-question reader · when should the network trust the article?", "Can a reader trained on thousands of articles use Claude’s reports?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Compact Qwen · Should more team PDFs mean more trust?", "Compact Qwen · What the three reports add to fixed numbers", "Compact Qwen · should the gate see the three scouts directly?", "Qwen4 · Should more team PDFs mean more trust?", "Qwen4 · What the three reports add to fixed numbers", "Qwen4 · should the gate see the three scouts directly?", "Does the direct reader transfer to other teams? · additional reports", "Does the direct reader transfer to other teams? · expanded training", "Does the direct reader transfer to other teams?", "Can a statistics network explain its prediction through four skills?", "Can the scouts correct the forecast one skill at a time?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "Large DeBERTa · which passages should count?", "How much can one paragraph change the direct forecast?", "Should a claim favor the team it describes as stronger?", "Does the way we obtained an article change how we should use the scouts?", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · DeBERTa large", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "When scouts disagree with the numbers · Large DeBERTa", "Same games and reader · complete inputs or Claude reports", "Which input helps? · three Claude reports", "Which input helps? · original team notes and matchup article", "Compact Qwen · locked model on additional report games", "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · pregame training · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · what can a second reader recover from the writing?", "Compact Qwen · verified archive · does the forecast improve after writing?", "Compact Qwen · verified archive · medium sampling · does the forecast improve after writing?", "Qwen4 · Article · can the gate learn when to rely on text?", "Qwen4 · does answer training carry over to a direct question?", "Qwen4 · can Qwen express a probability in digits?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · which parts of the joint training recipe help?", "Compact Qwen · does learning from repeated highlights help?", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
+      "findings": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "Before Claude read the additional games, freeze twelve weights from 646 TRAIN report sets. On all 129 additions, lineups scored 0.22416 and lineups with scouts scored 0.22873. The paired change was +0.00458 (95% interval -0.00534 to +0.01449). On the 128 priced games the forecasts with scouts scored 0.22891 versus 0.21422 for the moneyline. Earlier DEV analyses included these outcomes. Prices never appear in the model inputs.", "With the postmortem-trained compact Qwen held fixed, swapping the preview for three reports on the same 129 games moved Brier from 0.21912 to 0.22145. The numerical inputs stayed fixed.", "Across 1946 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 246 DEV games with three reports, the frozen adjustment scored 0.19089 versus 0.19057 for lineups and 0.19131 for the market. The change from lineups has a simultaneous 95% interval from -0.00660 to +0.00724.", "On 151 DEV games added since the first 95, the frozen adjustment scored 0.20219 versus 0.19760 for lineups and 0.20322 for the market. The change from lineups has a simultaneous 95% interval from -0.00452 to +0.01370.", "On the same 246 DEV games, Qwen4 scored 0.22287 for forecasting alone, 0.21281 with blind writing and 0.20572 with guided writing. The network combining guided forecasts with lineups scored 0.19358, compared to 0.19057 for lineups and 0.19131 for the market.", "On the same 246 DEV games, Compact Qwen scored 0.20047 for forecasting alone, 0.20172 with blind writing and 0.20182 with guided writing. The network combining guided forecasts with lineups scored 0.19210, compared to 0.19057 for lineups and 0.19131 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
       "search": {
-        "total": 2466,
-        "distinct": 1934,
+        "total": 2480,
+        "distinct": 1946,
         "dates": 237,
         "weeks": 38,
         "date_critical": 4.64607492,
@@ -9570,10 +9599,10 @@
             "lineups": 0.20229038,
             "market": 0.19914942,
             "better_lineups": 0,
-            "below_lineups": 657,
+            "below_lineups": 669,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 48,
+            "below_price": 54,
             "weekly_price": 0,
             "train_pick": {
               "name": "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing? / Reverse the two teams in Qwen",
@@ -9599,10 +9628,10 @@
             "lineups": 0.19057023,
             "market": 0.191307,
             "better_lineups": 0,
-            "below_lineups": 483,
+            "below_lineups": 495,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 687,
+            "below_price": 699,
             "weekly_price": 0,
             "train_pick": {
               "name": "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing? / Reverse the two teams in Qwen",
@@ -9628,7 +9657,7 @@
             "lineups": 0.22481505,
             "market": 0.21422156,
             "better_lineups": 0,
-            "below_lineups": 1090,
+            "below_lineups": 1102,
             "weekly_lineups": 0,
             "better_price": 0,
             "below_price": 30,
@@ -9686,10 +9715,10 @@
             "lineups": 0.20219669,
             "market": 0.19590228,
             "better_lineups": 0,
-            "below_lineups": 720,
+            "below_lineups": 732,
             "weekly_lineups": 0,
             "better_price": 0,
-            "below_price": 47,
+            "below_price": 48,
             "weekly_price": 0,
             "train_pick": {
               "name": "One team PDF · all reports / Home reader first",
@@ -9715,7 +9744,7 @@
             "lineups": 0.18742956,
             "market": 0.1878471,
             "better_lineups": 0,
-            "below_lineups": 936,
+            "below_lineups": 948,
             "weekly_lineups": 4,
             "flagged": [
               {
@@ -9776,7 +9805,7 @@
               }
             ],
             "better_price": 0,
-            "below_price": 1143,
+            "below_price": 1155,
             "weekly_price": 0,
             "train_pick": {
               "name": "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing? / Reverse the two teams in Qwen",
@@ -9802,7 +9831,7 @@
             "lineups": 0.18388993,
             "market": 0.18092873,
             "better_lineups": 0,
-            "below_lineups": 725,
+            "below_lineups": 737,
             "weekly_lineups": 3,
             "flagged": [
               {
@@ -9849,7 +9878,7 @@
               }
             ],
             "better_price": 0,
-            "below_price": 166,
+            "below_price": 178,
             "weekly_price": 0,
             "train_pick": {
               "name": "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing? / Reverse the two teams in Qwen",
@@ -9900,8 +9929,8 @@
             {
               "weeks": 26,
               "better": 20,
-              "critical": 4.5772456,
-              "ci": [-0.00329307, -0.00691684, 0.0003307]
+              "critical": 4.57891712,
+              "ci": [-0.00329307, -0.00691816, 0.00033202]
             },
             {
               "weeks": 25,
@@ -10052,22 +10081,22 @@
               "wide": {
                 "lineups": [-0.00419403, -0.01003375, 0.00164569],
                 "price": [-0.00123283, -0.02753598, 0.02507032],
-                "week": [[-0.00419403, -0.00911617, 0.00072811], [-0.00419403, -0.0088947, 0.00050665], [-0.00419403, -0.00853412, 0.00014607], [-0.00419403, -0.01000387, 0.00161581], [-0.00419403, -0.00958899, 0.00120094], [-0.00419403, -0.00964292, 0.00125487], [-0.00419403, -0.00886493, 0.00047687]]
+                "week": [[-0.00419403, -0.00911617, 0.00072811], [-0.00419403, -0.0088947, 0.00050665], [-0.00419403, -0.00853412, 0.00014607], [-0.00419403, -0.01000387, 0.00161581], [-0.00419403, -0.00959096, 0.00120291], [-0.00419403, -0.00964292, 0.00125487], [-0.00419403, -0.00886493, 0.00047687]]
               },
               "both": {
                 "lineups": [-0.00402864, -0.01041575, 0.00235847],
                 "price": [-0.00444618, -0.03383232, 0.02493996],
-                "week": [[-0.00402864, -0.00875009, 0.00069281], [-0.00402864, -0.00892737, 0.00087009], [-0.00402864, -0.00903868, 0.0009814], [-0.00402864, -0.01123711, 0.00317983], [-0.00402864, -0.01049182, 0.00243454], [-0.00402864, -0.01012859, 0.00207132], [-0.00402864, -0.00854169, 0.00048442]]
+                "week": [[-0.00402864, -0.00875009, 0.00069281], [-0.00402864, -0.00892737, 0.00087009], [-0.00402864, -0.00903868, 0.0009814], [-0.00402864, -0.01123711, 0.00317983], [-0.00402864, -0.01049418, 0.0024369], [-0.00402864, -0.01012859, 0.00207132], [-0.00402864, -0.00854169, 0.00048442]]
               },
               "eligible": {
                 "lineups": [-0.00117088, -0.00364945, 0.00130768],
                 "price": [0.00197008, -0.01273018, 0.01667034],
-                "week": [[-0.00117088, -0.00323033, 0.00088856], [-0.00117088, -0.00350198, 0.00116022], [-0.00117088, -0.00326999, 0.00092823], [-0.00117088, -0.00361519, 0.00127342], [-0.00117088, -0.00319295, 0.00085119], [-0.00117088, -0.00340055, 0.00105878], [-0.00117088, -0.00325441, 0.00091264]]
+                "week": [[-0.00117088, -0.00323033, 0.00088856], [-0.00117088, -0.00350198, 0.00116022], [-0.00117088, -0.00326999, 0.00092823], [-0.00117088, -0.00361519, 0.00127342], [-0.00117088, -0.00319369, 0.00085193], [-0.00117088, -0.00340055, 0.00105878], [-0.00117088, -0.00325441, 0.00091264]]
               },
               "quoted": {
                 "lineups": [0.00016667, -0.00084407, 0.00117741],
                 "price": [0.00296871, -0.00287973, 0.00881715],
-                "week": [[0.00016667, -0.00074175, 0.00107508], [0.00016667, -0.0006964, 0.00102973], [0.00016667, -0.00073081, 0.00106415], [0.00016667, -0.00075593, 0.00108927], [0.00016667, -0.00071384, 0.00104718], [0.00016667, -0.00078462, 0.00111795], [0.00016667, -0.00077087, 0.00110421]]
+                "week": [[0.00016667, -0.00074175, 0.00107508], [0.00016667, -0.0006964, 0.00102973], [0.00016667, -0.00073081, 0.00106415], [0.00016667, -0.00075593, 0.00108927], [0.00016667, -0.00071416, 0.0010475], [0.00016667, -0.00078462, 0.00111795], [0.00016667, -0.00077087, 0.00110421]]
               }
             }
           },
@@ -157214,6 +157243,634 @@
               "mean": -0.009766006936531735,
               "ci": [-0.035666558269607275, 0.015007620278522038],
               "games": 58
+            }
+          },
+          "coverage": {
+            "totals": {
+              "train_documents": 2901,
+              "train_tokens": 5992755,
+              "train_later": 5498418,
+              "train_answers": 3216,
+              "dev_answers": 1125,
+              "dev_documents": 1122,
+              "dev_tokens": 2660340,
+              "dev_later": 2462344
+            },
+            "fallback": 0,
+            "by_source": {
+              "train/all/notes": {
+                "n": 2711,
+                "phrase": 1452,
+                "numeric": 433,
+                "either": 1554,
+                "control_phrase": 0.32829214312062033,
+                "control_numeric": 0.013353006270748794,
+                "control": 0.33456289192180066,
+                "unfiltered_phrase": 0.35330136481003405,
+                "unfiltered_numeric": 0.2781999262264844
+              },
+              "train/home/notes": {
+                "n": 836,
+                "phrase": 364,
+                "numeric": 112,
+                "either": 397,
+                "control_phrase": 0.24952153110047834,
+                "control_numeric": 0.011961722488038274,
+                "control": 0.2566985645933013,
+                "unfiltered_phrase": 0.2688995215311003,
+                "unfiltered_numeric": 0.2571770334928231
+              },
+              "train/all/either": {
+                "n": 3042,
+                "phrase": 1778,
+                "numeric": 627,
+                "either": 1935,
+                "control_phrase": 0.3362261669953986,
+                "control_numeric": 0.017948717948718006,
+                "control": 0.34437869822485306,
+                "unfiltered_phrase": 0.3535174227481934,
+                "unfiltered_numeric": 0.27718606180144634
+              },
+              "train/home/either": {
+                "n": 993,
+                "phrase": 482,
+                "numeric": 178,
+                "either": 537,
+                "control_phrase": 0.2473313192346422,
+                "control_numeric": 0.016717019133937548,
+                "control": 0.2572004028197379,
+                "unfiltered_phrase": 0.2584088620342393,
+                "unfiltered_numeric": 0.24894259818731113
+              },
+              "train/away/notes": {
+                "n": 843,
+                "phrase": 413,
+                "numeric": 129,
+                "either": 445,
+                "control_phrase": 0.26358244365361777,
+                "control_numeric": 0.007354685646500597,
+                "control": 0.2671411625148277,
+                "unfiltered_phrase": 0.28374851720047417,
+                "unfiltered_numeric": 0.25432977461447215
+              },
+              "train/away/either": {
+                "n": 990,
+                "phrase": 533,
+                "numeric": 200,
+                "either": 591,
+                "control_phrase": 0.2779797979797975,
+                "control_numeric": 0.011717171717171708,
+                "control": 0.2830303030303026,
+                "unfiltered_phrase": 0.29333333333333267,
+                "unfiltered_numeric": 0.24828282828282816
+              },
+              "train/matchup/notes": {
+                "n": 1032,
+                "phrase": 675,
+                "numeric": 192,
+                "either": 712,
+                "control_phrase": 0.4449612403100777,
+                "control_numeric": 0.019379844961240275,
+                "control": 0.4527131782945737,
+                "unfiltered_phrase": 0.4784883720930236,
+                "unfiltered_numeric": 0.3147286821705424
+              },
+              "train/matchup/either": {
+                "n": 1059,
+                "phrase": 763,
+                "numeric": 249,
+                "either": 807,
+                "control_phrase": 0.4740321057601514,
+                "control_numeric": 0.024929178470254908,
+                "control": 0.48347497639282383,
+                "unfiltered_phrase": 0.49896128423040664,
+                "unfiltered_numeric": 0.33068932955618446
+              },
+              "train/all/preview": {
+                "n": 2241,
+                "phrase": 563,
+                "numeric": 194,
+                "either": 677,
+                "control_phrase": 0.054350736278447484,
+                "control_numeric": 0.0014279339580544402,
+                "control": 0.05560017849174514,
+                "unfiltered_phrase": 0.07157518964747882,
+                "unfiltered_numeric": 0.04551539491298554
+              },
+              "train/home/preview": {
+                "n": 747,
+                "phrase": 168,
+                "numeric": 64,
+                "either": 208,
+                "control_phrase": 0.04471218206157961,
+                "control_numeric": 0.0021419009370816596,
+                "control": 0.046318607764390854,
+                "unfiltered_phrase": 0.0535475234270415,
+                "unfiltered_numeric": 0.047121820615796506
+              },
+              "train/away/preview": {
+                "n": 747,
+                "phrase": 187,
+                "numeric": 71,
+                "either": 228,
+                "control_phrase": 0.05997322623828654,
+                "control_numeric": 0.00107095046854083,
+                "control": 0.06104417670682738,
+                "unfiltered_phrase": 0.07951807228915679,
+                "unfiltered_numeric": 0.04605087014725563
+              },
+              "train/matchup/preview": {
+                "n": 747,
+                "phrase": 208,
+                "numeric": 59,
+                "either": 241,
+                "control_phrase": 0.058366800535475265,
+                "control_numeric": 0.00107095046854083,
+                "control": 0.05943775100401609,
+                "unfiltered_phrase": 0.08165997322623848,
+                "unfiltered_numeric": 0.04337349397590356
+              },
+              "dev/all/preview": {
+                "n": 1125,
+                "phrase": 377,
+                "numeric": 121,
+                "either": 444,
+                "control_phrase": 0.06720000000000019,
+                "control_numeric": 0.0007111111111111111,
+                "control": 0.06791111111111132,
+                "unfiltered_phrase": 0.08515555555555585,
+                "unfiltered_numeric": 0.021688888888888848
+              },
+              "dev/home/preview": {
+                "n": 375,
+                "phrase": 108,
+                "numeric": 33,
+                "either": 130,
+                "control_phrase": 0.05919999999999994,
+                "control_numeric": 0.0010666666666666667,
+                "control": 0.06026666666666661,
+                "unfiltered_phrase": 0.07199999999999993,
+                "unfiltered_numeric": 0.025066666666666664
+              },
+              "dev/all/notes": {
+                "n": 981,
+                "phrase": 513,
+                "numeric": 131,
+                "either": 534,
+                "control_phrase": 0.3555555555555551,
+                "control_numeric": 0.014067278287461758,
+                "control": 0.36146788990825635,
+                "unfiltered_phrase": 0.38634046890927626,
+                "unfiltered_numeric": 0.2927624872579005
+              },
+              "dev/home/notes": {
+                "n": 308,
+                "phrase": 132,
+                "numeric": 36,
+                "either": 142,
+                "control_phrase": 0.25974025974026,
+                "control_numeric": 0.007792207792207792,
+                "control": 0.2623376623376626,
+                "unfiltered_phrase": 0.2850649350649354,
+                "unfiltered_numeric": 0.2532467532467532
+              },
+              "dev/all/either": {
+                "n": 1125,
+                "phrase": 739,
+                "numeric": 248,
+                "either": 787,
+                "control_phrase": 0.389511111111111,
+                "control_numeric": 0.020977777777777734,
+                "control": 0.39839999999999964,
+                "unfiltered_phrase": 0.4079999999999997,
+                "unfiltered_numeric": 0.2730666666666667
+              },
+              "dev/home/either": {
+                "n": 375,
+                "phrase": 209,
+                "numeric": 69,
+                "either": 228,
+                "control_phrase": 0.2874666666666671,
+                "control_numeric": 0.01066666666666667,
+                "control": 0.2928000000000004,
+                "unfiltered_phrase": 0.30080000000000034,
+                "unfiltered_numeric": 0.23200000000000015
+              },
+              "dev/away/preview": {
+                "n": 375,
+                "phrase": 143,
+                "numeric": 46,
+                "either": 168,
+                "control_phrase": 0.06826666666666661,
+                "control_numeric": 0.0005333333333333334,
+                "control": 0.06879999999999994,
+                "unfiltered_phrase": 0.08746666666666657,
+                "unfiltered_numeric": 0.019733333333333342
+              },
+              "dev/away/notes": {
+                "n": 306,
+                "phrase": 144,
+                "numeric": 40,
+                "either": 152,
+                "control_phrase": 0.2954248366013074,
+                "control_numeric": 0.013071895424836603,
+                "control": 0.3019607843137257,
+                "unfiltered_phrase": 0.3254901960784314,
+                "unfiltered_numeric": 0.283660130718954
+              },
+              "dev/away/either": {
+                "n": 375,
+                "phrase": 241,
+                "numeric": 85,
+                "either": 262,
+                "control_phrase": 0.32746666666666685,
+                "control_numeric": 0.019733333333333346,
+                "control": 0.3376000000000002,
+                "unfiltered_phrase": 0.3477333333333333,
+                "unfiltered_numeric": 0.24533333333333326
+              },
+              "dev/matchup/preview": {
+                "n": 375,
+                "phrase": 126,
+                "numeric": 42,
+                "either": 146,
+                "control_phrase": 0.07413333333333325,
+                "control_numeric": 0.0005333333333333334,
+                "control": 0.07466666666666658,
+                "unfiltered_phrase": 0.09599999999999992,
+                "unfiltered_numeric": 0.02026666666666668
+              },
+              "dev/matchup/notes": {
+                "n": 367,
+                "phrase": 237,
+                "numeric": 55,
+                "either": 240,
+                "control_phrase": 0.4861035422343319,
+                "control_numeric": 0.02016348773841963,
+                "control": 0.49427792915531304,
+                "unfiltered_phrase": 0.5220708446866483,
+                "unfiltered_numeric": 0.3335149863760216
+              },
+              "dev/matchup/either": {
+                "n": 375,
+                "phrase": 289,
+                "numeric": 94,
+                "either": 297,
+                "control_phrase": 0.5535999999999998,
+                "control_numeric": 0.032533333333333324,
+                "control": 0.5648000000000001,
+                "unfiltered_phrase": 0.5754666666666666,
+                "unfiltered_numeric": 0.3418666666666665
+              }
+            },
+            "blend": {
+              "groups": {
+                "initial": {
+                  "n": 343,
+                  "scores": {
+                    "base": 0.22808282247745942,
+                    "all_scouts": 0.22928188522246198,
+                    "lineups": 0.22501587967423212,
+                    "market": 0.2197885870020924
+                  },
+                  "tests": {
+                    "contrasts": 2,
+                    "max_t": 2.2269111928179304,
+                    "intervals": {
+                      "all_scouts__base": [0.001199062745002569, -0.0002615012210760812, 0.002659626711081219],
+                      "all_scouts__market": [0.009493298220369572, -0.0015151789941256627, 0.020501775434864807]
+                    }
+                  }
+                },
+                "earlier": {
+                  "n": 363,
+                  "scores": {
+                    "base": 0.22191855053502207,
+                    "all_scouts": 0.22144262701515025,
+                    "two_phrases": 0.22159681211539065,
+                    "decimal": 0.22160920767938788,
+                    "scope": 0.22190051700044752,
+                    "fixed": 0.22191855053502207,
+                    "absolute_scope": 0.2218899231910893,
+                    "relative_scope": 0.22180220724877414,
+                    "usage": 0.2219005154786272,
+                    "absolute_usage": 0.22189006072668113,
+                    "relative_usage": 0.22182276574224977,
+                    "control": 0.2219005254780447,
+                    "absolute_control": 0.22189003370511573,
+                    "relative_control": 0.2217289414433922,
+                    "market": 0.22132000106699382,
+                    "lineups": 0.22348739004440676
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.667381024151442,
+                    "intervals": {
+                      "all_scouts__base": [-0.0004759235198718387, -0.001167096973995493, 0.00021524993425181565],
+                      "all_scouts__market": [0.00012262594815639705, -0.01246837190588109, 0.012713623802193883],
+                      "two_phrases__all_scouts": [0.00015418510024040635, -0.00020665439232798907, 0.0005150245928088018],
+                      "decimal__all_scouts": [0.00016658066423765473, -0.000316026596056444, 0.0006491879245317535],
+                      "usage__scope": [-1.52182032936304e-09, -3.6202942380714656e-09, 5.766535793453857e-10],
+                      "usage__control": [-9.999417517859147e-09, -2.375439840397847e-08, 3.7555633682601754e-09],
+                      "usage__fixed": [-1.8035056394863605e-05, -4.2832221986682365e-05, 6.762109196955156e-06],
+                      "usage__base": [-1.8035056394863605e-05, -4.2832221986682365e-05, 6.762109196955156e-06],
+                      "usage__all_scouts": [0.0004578884634769754, -0.00020849129361712984, 0.0011242682205710806],
+                      "usage__market": [0.0005805144116333745, -0.011991252673006032, 0.01315228149627278],
+                      "relative_usage__absolute_usage": [-6.729498443138143e-05, -0.0002623635187020408, 0.00012777354983927795],
+                      "relative_usage__relative_control": [9.382429885756663e-05, -0.00034577314808233227, 0.0005334217457974655],
+                      "relative_usage__relative_scope": [2.0558493475610864e-05, -0.0001954477487760057, 0.0002365647357272274],
+                      "relative_usage__all_scouts": [0.00038013872709952927, -0.00022997323867180093, 0.0009902506928708595],
+                      "relative_usage__market": [0.0005027646752559284, -0.012097838386798915, 0.013103367737310773]
+                    }
+                  }
+                },
+                "dev": {
+                  "n": 374,
+                  "scores": {
+                    "base": 0.19943627524366364,
+                    "all_scouts": 0.19833859749739166,
+                    "two_phrases": 0.1984069364273522,
+                    "decimal": 0.19891999488343834,
+                    "scope": 0.19937409566106903,
+                    "fixed": 0.19943627524366364,
+                    "absolute_scope": 0.19935900916520974,
+                    "relative_scope": 0.19889320965572652,
+                    "usage": 0.19937408753632566,
+                    "absolute_usage": 0.19935890453653884,
+                    "relative_usage": 0.19901314522970717,
+                    "control": 0.1993741021338633,
+                    "absolute_control": 0.19935888221927717,
+                    "relative_control": 0.19877876649174311,
+                    "market": 0.19914941595335442,
+                    "lineups": 0.2022903795759259
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.7047838048899258,
+                    "intervals": {
+                      "all_scouts__base": [-0.0010976777462720203, -0.00329681837993111, 0.0011014628873870693],
+                      "all_scouts__market": [-0.0008108184559628002, -0.0105857033572789, 0.008964066445353299],
+                      "two_phrases__all_scouts": [6.83389299605514e-05, -0.001023512678587519, 0.0011601905385086216],
+                      "decimal__all_scouts": [0.0005813973860466649, -0.0009618999359824179, 0.0021246947080757477],
+                      "usage__scope": [-8.124743401828803e-09, -2.1390491055131197e-08, 5.141004251473591e-09],
+                      "usage__control": [-1.459753762473596e-08, -3.860855323812131e-08, 9.413477988649384e-09],
+                      "usage__fixed": [-6.218770733801012e-05, -0.00016370140411101156, 3.93259894349913e-05],
+                      "usage__base": [-6.218770733801012e-05, -0.00016370140411101156, 3.93259894349913e-05],
+                      "usage__all_scouts": [0.001035490038934011, -0.001062202148251254, 0.003133182226119276],
+                      "usage__market": [0.00022467158297120388, -0.009288319741782677, 0.009737662907725084],
+                      "relative_usage__absolute_usage": [-0.00034575930683165525, -0.0013830685046278398, 0.0006915498909645292],
+                      "relative_usage__relative_control": [0.0002343787379640764, -0.0008537327800130985, 0.0013224902559412512],
+                      "relative_usage__relative_scope": [0.00011993557398065146, -0.0005949477390761643, 0.0008348188870374672],
+                      "relative_usage__all_scouts": [0.0006745477323155275, -0.0008889044245234335, 0.0022379998891544884],
+                      "relative_usage__market": [-0.00013627072364727456, -0.009747515881803519, 0.00947497443450897]
+                    }
+                  }
+                },
+                "extra": {
+                  "n": 128,
+                  "scores": {
+                    "base": 0.22295303951196183,
+                    "all_scouts": 0.2232646370728742,
+                    "two_phrases": 0.22246662984991228,
+                    "decimal": 0.22318968217329083,
+                    "scope": 0.22295666816512383,
+                    "fixed": 0.22295303951196183,
+                    "absolute_scope": 0.2229577232138461,
+                    "relative_scope": 0.22276748504939858,
+                    "usage": 0.2229566685886109,
+                    "absolute_usage": 0.2229579282495204,
+                    "relative_usage": 0.22291106026235424,
+                    "control": 0.22295666767245403,
+                    "absolute_control": 0.222957606353392,
+                    "relative_control": 0.22268398167636633,
+                    "market": 0.2142215615472055,
+                    "lineups": 0.22481504742889447
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.7223263057994194,
+                    "intervals": {
+                      "all_scouts__base": [0.00031159756091237324, -0.0034545868002394307, 0.0040777819220641776],
+                      "all_scouts__market": [0.009043075525668695, -0.008363371067063996, 0.02644952211840139],
+                      "two_phrases__all_scouts": [-0.0007980072229619322, -0.0027622340295441446, 0.0011662195836202802],
+                      "decimal__all_scouts": [-7.495489958337254e-05, -0.0024165452717717674, 0.0022666354726050223],
+                      "usage__scope": [4.2348712024246416e-10, -2.2127464713274476e-08, 2.2974438953759405e-08],
+                      "usage__control": [9.161568839178603e-10, -3.9854646005593635e-08, 4.1686959773429356e-08],
+                      "usage__fixed": [3.629076649085274e-06, -0.00016884129042540302, 0.00017609944372357357],
+                      "usage__base": [3.629076649085274e-06, -0.00016884129042540302, 0.00017609944372357357],
+                      "usage__all_scouts": [-0.00030796848426328804, -0.0039017615583204256, 0.0032858245897938497],
+                      "usage__market": [0.008735107041405395, -0.0084418710004005, 0.02591208508321129],
+                      "relative_usage__absolute_usage": [-4.6867987166168955e-05, -0.002023582167833671, 0.0019298461935013328],
+                      "relative_usage__relative_control": [0.00022707858598792615, -0.0016134584430087652, 0.0020676156149846176],
+                      "relative_usage__relative_scope": [0.00014357521295565038, -0.0011015212767719997, 0.0013886717026833006],
+                      "relative_usage__all_scouts": [-0.0003535768105199825, -0.0028234827205949947, 0.00211632909955503],
+                      "relative_usage__market": [0.008689498715148701, -0.008638316801675719, 0.02601731423197312]
+                    }
+                  }
+                },
+                "at_most_one": {
+                  "n": 95,
+                  "scores": {
+                    "base": 0.22756221845480232,
+                    "all_scouts": 0.22729317887790498,
+                    "two_phrases": 0.22756221845480232,
+                    "decimal": 0.22804422138998554,
+                    "scope": 0.22753828875862822,
+                    "fixed": 0.22756221845480232,
+                    "absolute_scope": 0.2275327661441829,
+                    "relative_scope": 0.22755902246318382,
+                    "usage": 0.2275382856852276,
+                    "absolute_usage": 0.2275328455377166,
+                    "relative_usage": 0.2274869650818543,
+                    "control": 0.22753829123792532,
+                    "absolute_control": 0.22753246136990543,
+                    "relative_control": 0.2276114046955748,
+                    "market": 0.225518722478121,
+                    "lineups": 0.22741964922515756
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.5969628554907436,
+                    "intervals": {
+                      "all_scouts__base": [-0.0002690395768973287, -0.004339079529231839, 0.0038010003754371815],
+                      "all_scouts__market": [0.0017744563997839267, -0.021076751650862795, 0.024625664450430646],
+                      "two_phrases__all_scouts": [0.0002690395768973287, -0.0038010003754371815, 0.004339079529231839],
+                      "decimal__all_scouts": [0.000751042512080585, -0.0029692554732692975, 0.004471340497430467],
+                      "usage__scope": [-3.073400584350049e-09, -2.7407590905949616e-08, 2.1260789737249516e-08],
+                      "usage__control": [-5.552697730361834e-09, -4.979384844951498e-08, 3.8688452988791316e-08],
+                      "usage__fixed": [-2.3932769574649887e-05, -0.00020908380655652127, 0.0001612182674072215],
+                      "usage__base": [-2.3932769574649887e-05, -0.00020908380655652127, 0.0001612182674072215],
+                      "usage__all_scouts": [0.00024510680732267896, -0.003639870494865285, 0.004130084109510643],
+                      "usage__market": [0.0020195632071066064, -0.020133791359648268, 0.024172917773861477],
+                      "relative_usage__absolute_usage": [-4.588045586239075e-05, -0.0019032312463281521, 0.0018114703346033708],
+                      "relative_usage__relative_control": [-0.00012443961372051398, -0.0012529795438331395, 0.0010041003163921117],
+                      "relative_usage__relative_scope": [-7.20573813295577e-05, -0.0013924092571169725, 0.001248294494457857],
+                      "relative_usage__all_scouts": [0.00019378620394933888, -0.002870617869210483, 0.0032581902771091605],
+                      "relative_usage__market": [0.001968242603733266, -0.020572230333969006, 0.02450871554143554]
+                    }
+                  }
+                },
+                "two_or_three": {
+                  "n": 279,
+                  "scores": {
+                    "base": 0.18985934117535483,
+                    "all_scouts": 0.18847951064739607,
+                    "two_phrases": 0.18847951064739607,
+                    "decimal": 0.18900314356400466,
+                    "scope": 0.18978413743788583,
+                    "fixed": 0.18985934117535483,
+                    "absolute_scope": 0.18976579442326547,
+                    "relative_scope": 0.1891324490223629,
+                    "usage": 0.18978412759315114,
+                    "absolute_usage": 0.18976562713470407,
+                    "relative_usage": 0.18931775854170008,
+                    "control": 0.18978414527047296,
+                    "absolute_control": 0.18976572802820302,
+                    "relative_control": 0.1889612015119438,
+                    "market": 0.19017061982484967,
+                    "lineups": 0.19373381822582908
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.6374213322354483,
+                    "intervals": {
+                      "all_scouts__base": [-0.0013798305279587439, -0.0038537423558655144, 0.0010940812999480267],
+                      "all_scouts__market": [-0.0016911091774536237, -0.012069915674338535, 0.008687697319431286],
+                      "two_phrases__all_scouts": [0.0, 0.0, 0.0],
+                      "decimal__all_scouts": [0.000523632916608592, -0.0010021007349944485, 0.0020493665682116326],
+                      "usage__scope": [-9.844734683766013e-09, -2.4792910186531677e-08, 5.10344081899965e-09],
+                      "usage__control": [-1.767732181816084e-08, -4.468434090060791e-08, 9.329697264286225e-09],
+                      "usage__fixed": [-7.521358220367043e-05, -0.00018980143247296921, 3.937426806562835e-05],
+                      "usage__base": [-7.521358220367043e-05, -0.00018980143247296921, 3.937426806562835e-05],
+                      "usage__all_scouts": [0.001304616945755073, -0.0010547871299630427, 0.0036640210214731886],
+                      "usage__market": [-0.00038649223169854994, -0.010629090356247492, 0.009856105892850393],
+                      "relative_usage__absolute_usage": [-0.0004478685930039856, -0.001654832387056946, 0.0007590952010489746],
+                      "relative_usage__relative_control": [0.00035655702975632064, -0.0010365907121028483, 0.0017497047716154895],
+                      "relative_usage__relative_scope": [0.00018530951933717427, -0.0005956634254793431, 0.0009662824641536918],
+                      "relative_usage__all_scouts": [0.0008382478943040138, -0.0009067903992171566, 0.0025832861878251844],
+                      "relative_usage__market": [-0.00085286128314961, -0.011140196209867273, 0.009434473643568054]
+                    }
+                  }
+                },
+                "numbers": {
+                  "n": 172,
+                  "scores": {
+                    "base": 0.19033080212601983,
+                    "all_scouts": 0.18920819250552984,
+                    "two_phrases": 0.18894196995412046,
+                    "decimal": 0.18920819250552984,
+                    "scope": 0.19026819109448567,
+                    "fixed": 0.19033080212601983,
+                    "absolute_scope": 0.19025286667993463,
+                    "relative_scope": 0.18956491998538488,
+                    "usage": 0.1902681829392053,
+                    "absolute_usage": 0.1902527317801013,
+                    "relative_usage": 0.18957075300512735,
+                    "control": 0.19026819764134253,
+                    "absolute_control": 0.19025303981607997,
+                    "relative_control": 0.18962969569557858,
+                    "market": 0.19549395374083778,
+                    "lineups": 0.19455538502760727
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.6438747175620296,
+                    "intervals": {
+                      "all_scouts__base": [-0.001122609620490019, -0.004597816637345874, 0.0023525973963658357],
+                      "all_scouts__market": [-0.006285761235307919, -0.019799141616072796, 0.0072276191454569575],
+                      "two_phrases__all_scouts": [-0.00026622255140935653, -0.0012401563604885618, 0.0007077112576698488],
+                      "decimal__all_scouts": [0.0, 0.0, 0.0],
+                      "usage__scope": [-8.155280295825814e-09, -2.9036513390402644e-08, 1.2725952798751018e-08],
+                      "usage__control": [-1.4702137199438378e-08, -5.239323317966363e-08, 2.298895878078688e-08],
+                      "usage__fixed": [-6.261918681450177e-05, -0.00022247847036023738, 9.724009673123383e-05],
+                      "usage__base": [-6.261918681450177e-05, -0.00022247847036023738, 9.724009673123383e-05],
+                      "usage__all_scouts": [0.0010599904336755174, -0.0022554328779095323, 0.004375413745260567],
+                      "usage__market": [-0.005225770801632403, -0.018229111660283764, 0.007777570057018957],
+                      "relative_usage__absolute_usage": [-0.0006819787749739621, -0.0027694543956713552, 0.0014054968457234312],
+                      "relative_usage__relative_control": [-5.894269045128075e-05, -0.0014023002106537167, 0.0012844148297511552],
+                      "relative_usage__relative_scope": [5.833019742450321e-06, -0.0009833086355418913, 0.0009949746750267919],
+                      "relative_usage__all_scouts": [0.00036256049959748583, -0.001356051523013335, 0.0020811725222083066],
+                      "relative_usage__market": [-0.005923200735710436, -0.019192419385330797, 0.007346017913909926]
+                    }
+                  }
+                },
+                "no_numbers": {
+                  "n": 202,
+                  "scores": {
+                    "base": 0.20718945037353856,
+                    "all_scouts": 0.20611300174788783,
+                    "two_phrases": 0.2064662148105,
+                    "decimal": 0.20718945037353856,
+                    "scope": 0.2071276381633084,
+                    "fixed": 0.20718945037353856,
+                    "absolute_scope": 0.2071127542516816,
+                    "relative_scope": 0.20683610977106692,
+                    "usage": 0.20712763006456672,
+                    "absolute_usage": 0.20711267539845593,
+                    "relative_usage": 0.207053201975389,
+                    "control": 0.20712764457303937,
+                    "absolute_control": 0.2071123717903164,
+                    "relative_control": 0.20656906439738812,
+                    "market": 0.20226198773826964,
+                    "lineups": 0.20887661255766257
+                  },
+                  "tests": {
+                    "contrasts": 15,
+                    "max_t": 2.6289682280019653,
+                    "intervals": {
+                      "all_scouts__base": [-0.0010764486256507558, -0.0038984805993667495, 0.0017455833480652379],
+                      "all_scouts__market": [0.003851014009618191, -0.00977110154555447, 0.017473129564790853],
+                      "two_phrases__all_scouts": [0.0003532130626121563, -0.0014185796927597713, 0.002125005817984084],
+                      "decimal__all_scouts": [0.0010764486256507558, -0.0017455833480652379, 0.0038984805993667495],
+                      "usage__scope": [-8.098741690108577e-09, -2.5165867215895406e-08, 8.968383835678252e-09],
+                      "usage__control": [-1.450847264033588e-08, -4.5507598118600253e-08, 1.649065283792849e-08],
+                      "usage__fixed": [-6.182030897188852e-05, -0.0001924318561991666, 6.879123825538955e-05],
+                      "usage__base": [-6.182030897188852e-05, -0.0001924318561991666, 6.879123825538955e-05],
+                      "usage__all_scouts": [0.0010146283166788668, -0.0016768903589904978, 0.0037061469923482314],
+                      "usage__market": [0.004865642326297054, -0.008541006275693853, 0.01827229092828796],
+                      "relative_usage__absolute_usage": [-5.9473423066918817e-05, -0.0007384882760263853, 0.0006195414298925476],
+                      "relative_usage__relative_control": [0.0004841375780009146, -0.0011376866604428748, 0.002105961816444704],
+                      "relative_usage__relative_scope": [0.00021709220432209, -0.0007273421017584048, 0.0011615265104025847],
+                      "relative_usage__all_scouts": [0.0009402002275011867, -0.0015551317347179635, 0.003435532189720337],
+                      "relative_usage__market": [0.004791214237119379, -0.008664054100077725, 0.018246482574316485]
+                    }
+                  }
+                }
+              },
+              "trace": {
+                "2022": {
+                  "n": 347,
+                  "weights": {
+                    "scope": 0.03569796247637435,
+                    "absolute_scope": 0.05686137866892227,
+                    "relative_scope": 0.3153341316097694,
+                    "usage": 0.03570098921222842,
+                    "absolute_usage": 0.05657255589962006,
+                    "relative_usage": 0.17712497734719215,
+                    "control": 0.035681252922760705,
+                    "absolute_control": 0.056711472928115764,
+                    "relative_control": 0.5392330771980639
+                  },
+                  "slope": -3.717171477458465,
+                  "scale": 0.00013644155533662177
+                },
+                "2023": {
+                  "n": 712,
+                  "weights": {
+                    "scope": 0.045421855586270495,
+                    "absolute_scope": 0.05671338842312495,
+                    "relative_scope": 0.48837326236611506,
+                    "usage": 0.04542771444718043,
+                    "absolute_usage": 0.056801054608821865,
+                    "relative_usage": 0.31005152555819854,
+                    "control": 0.045416953859229885,
+                    "absolute_control": 0.05676425190766653,
+                    "relative_control": 0.595225863051042
+                  },
+                  "slope": -1.370998107040926,
+                  "scale": 8.205870729574028e-05
+                }
+              }
             }
           }
         }
