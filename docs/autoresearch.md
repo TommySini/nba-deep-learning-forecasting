@@ -52,7 +52,7 @@ Adding scouts on the 129 games changed Brier by +0.00458 relative to lineups (si
 
 **What to run next.** Evaluate the lineup model, the article and notes correction and each independent writer on the same pregame information. Report the league-wide result even when the source-rich subset looks promising. Keep the probability head separate from the generated number.
 
-Brier on priced games, lower is better. Counts are 1,228, 245, 1,789, 374 and 90 respectively. TRAIN here uses a common out-of-season window in 2022–23. The final models use all 13,208 training outcomes. Counts beside model names are the numbers of training games with three scouts. The last column requires both PDFs in the wider index.
+Brier on priced games, lower is better. Counts are 1,228, 245, 1,789, 374 and 90 respectively. TRAIN here uses a common out-of-season window in 2022–23, with the original 245 priced report games in the second column for every comparison. The final models use all 13,208 training outcomes. Counts beside model names are the numbers of training games with three scouts. The last column requires both PDFs in the wider index.
 
 | Method | Earlier TRAIN | TRAIN reports | DEV | DEV reports | Two PDFs |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -62,49 +62,50 @@ Brier on priced games, lower is better. Counts are 1,228, 245, 1,789, 374 and 90
 | Compact Qwen forecast only · 646 | 0.22526 | 0.22128 | 0.20990 | 0.20710 | 0.18908 |
 | Compact Qwen guided writer · 646 | 0.22511 | 0.22115 | 0.21008 | 0.20859 | 0.19273 |
 | Lineups + Compact Qwen writer · 646 | 0.22227 | 0.22014 | 0.20421 | 0.20227 | 0.18481 |
+| Qwen4 forecast only · 646 | 0.22469 | 0.22060 | 0.23841 | 0.22660 | 0.19241 |
+| Qwen4 guided writer · 646 | 0.22684 | 0.22229 | 0.21734 | 0.21161 | 0.18551 |
+| Lineups + Qwen4 writer · 646 | 0.22108 | 0.21421 | 0.20467 | 0.20444 | 0.18582 |
 | Lineups + projected skills and text · 646 | 0.22120 | 0.21449 | 0.20438 | 0.20112 | 0.17970 |
 
 The writer rows use Qwen’s own probability head. The two-way combinations learn how much to trust that forecast relative to lineups. The last model in each group uses frozen Qwen4 article features to predict basketball skills and what the teachers would say. That model is a correction to lineups, distinct from the fine-tuned writer.
 
-### When should the model read team notes? 646 TRAIN triples
+### Does the postmortem teach a better forecast?
 
-Keep all 13,208 training outcomes. Learn to estimate the scouts’ four team advantages and the teacher’s revision using the article embedding and 17 measurements. The second reader gives part of the article weight to signed MiniLM team document embeddings. Both adjust the lineup probability. A network chooses the share of the second reader from document length, note count and PDF count. It trains on 1,230 out-of-season predictions for 2022–23. For TRAIN scores, predict each month from earlier months, starting at an even split. The final column before lineups adds independent compact Qwen to lineups and the learned mix, with separately learned weights. Prices are used for evaluation.
+On 374 priced DEV games with all three reports, adjusting the Qwen4 home advantage using only the fit games gives 0.20722 with postmortems and 0.20725 with a pregame teacher. The paired difference is -0.00004 (joint 95% interval -0.00126, +0.00119). The same games give 0.20229 for lineups and 0.19915 for the cutoff price.
 
-Evaluate on priced games. The wider team index has 375 priced DEV games with both sides usable. Five lie outside the scout list and four of the 374 priced scout games lack both usable notes in this index. Compare sources on their 370 shared games. Here PDF count refers to the wider index, including OCR, and can differ from the original packets.
+Home won 57.6% of the 13,208 TRAIN games. The original final heads predicted the home rates in column two on those games. For this diagnostic, shift log odds by one constant per model until its predicted TRAIN rate matches that observed rate. Freeze the shift for every DEV game. This preserves the ordering of games. The 128 newly priced matchups keep the fine-tuned weights and the numerical card fixed, changing only the text. The final column uses the three scouts where available.
 
-| Group | Games | Article | Add notes | Mean share | Learned | Resampled | With writer | Lineups | Market |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Earlier TRAIN | 1,228 | 0.22169 | 0.22241 | 32.9% | 0.22190 | 0.22183 | 0.22271 | 0.22120 | 0.21737 |
-| All DEV | 1,789 | 0.20323 | 0.20373 | 5.6% | 0.20313 | 0.20316 | 0.20540 | 0.20422 | 0.20142 |
-| With scouts | 374 | 0.20052 | 0.20060 | 23.7% | 0.20003 | 0.20006 | 0.20260 | 0.20229 | 0.19915 |
-| Matched | 370 | 0.20143 | 0.20149 | 24.0% | 0.20094 | 0.20097 | 0.20335 | 0.20326 | 0.19963 |
-| Matched, no PDF | 121 | 0.21127 | 0.21257 | 0.6% | 0.21127 | 0.21136 | 0.21365 | 0.21392 | 0.21177 |
-| Matched, one PDF | 159 | 0.20374 | 0.20408 | 0.5% | 0.20374 | 0.20374 | 0.20647 | 0.20611 | 0.20097 |
-| Matched, two PDFs | 90 | 0.18415 | 0.18204 | 96.9% | 0.18210 | 0.18212 | 0.18398 | 0.18389 | 0.18093 |
+| Original fit · 646 triples | Predicted TRAIN rate | 374 raw | 374 adjusted | 128 adjusted · article | 128 adjusted · scouts | 1,789 adjusted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact Qwen · Forecast only | 56.7% | 0.20710 | 0.20717 | 0.21965 | 0.21964 | 0.21027 |
+| Compact Qwen · Pregame | 56.4% | 0.20846 | 0.20803 | 0.21938 | 0.22060 | 0.21049 |
+| Compact Qwen · Postmortem | 56.2% | 0.20859 | 0.20804 | 0.21916 | 0.22062 | 0.21051 |
+| Qwen4 · Forecast only | 72.2% | 0.22660 | 0.20756 | 0.22015 | 0.22062 | 0.21048 |
+| Qwen4 · Pregame | 68.8% | 0.21755 | 0.20725 | 0.22063 | 0.22052 | 0.21033 |
+| Qwen4 · Postmortem | 64.3% | 0.21161 | 0.20722 | 0.22124 | 0.22099 | 0.21033 |
 
-- On the matched games the learned mix changed Brier by -0.00050 versus the article reader (simultaneous 95% date interval -0.00119 to +0.00019). On two PDFs, source layout alone scored 0.18231. Keeping weights fixed and hiding the team evidence gave 0.18263. Reversing it gave 0.18335.
-- Only 70 games with two PDFs trained the gate. The 90 DEV games include 28 clubs across 71 dates. Exclude one club from gate fitting and scoring, holding earlier readers fixed. The change versus the article on the remaining two-PDF games ranges from -0.00239 to -0.00107. Excluding Cleveland leaves 63 games and a change of -0.00239. Removing one DEV week at a time gives -0.00250 to -0.00161.
-- The most influential training month was 2022-12. Without it the mean two-PDF weight falls from 96.9% to 0.9%. [Bootstrap averaging](https://stat-www.berkeley.edu/~breiman/bagging.pdf) estimates a separate bounded weight per PDF count, resampling whole TRAIN dates 2,000 times. Its weight changes from 95.8% to 61.4%. Both the two-PDF-only rule and the conservative variants followed a look at DEV. They remain exploratory.
+For Qwen4 with postmortems, using three reports instead of the article on the additional 128 priced games changes Brier by -0.00026 (-0.00380, +0.00329). The intervals resample game dates and adjust jointly for the contrasts in each row group. The 128 are a subset of the 374. Replaying the original 48-game inference batches reproduced all 1,794 saved Qwen4 probabilities for each fit. Changing batch size introduced small rounding differences.
 
+The exercise adapts [Jajal et al.](https://proceedings.mlr.press/v306/jajal26a.html) to three basketball scouting roles. Only the TRAIN selector sees postgame data. The teacher writes the final column from the pregame reports, with selected paragraphs marked for the guided version. Matching pregame-only columns provide a control. The probability head can use pregame rotation measurements. These models are newer than the games. Removing dates and names reduces recall cues but cannot establish a clean prospective benchmark.
 
 ### How much survives the model search?
 
-Compare the 984 distinct forecasts from 1231 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. All 375 DEV games with two team records in the original snapshot have reports and 374 have a pregame price. For the 128 additional priced games use the same 2022–23 selection as for the original 246. Group PDFs by the material supplied to the scouts on first reading. Models trained on earlier deliveries retain their original fallback outside their recorded coverage.
+Compare the 1179 distinct forecasts from 1504 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. All 375 DEV games with two team records in the original snapshot have reports and 374 have a pregame price. For the 128 additional priced games use the same 2022–23 selection as for the original 246. Group PDFs by the material supplied to the scouts on first reading. Models trained on earlier deliveries retain their original fallback outside their recorded coverage.
 
 | DEV group | Games | TRAIN pick on DEV | Lowest on DEV | Lineups | Market | Below market before adjustment |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Quoted | 1,789 | 0.20647 | 0.20303 | 0.20422 | 0.20142 | 0 |
 | All priced with reports | 374 | 0.20309 | 0.19934 | 0.20229 | 0.19915 | 0 |
-| Original reports | 246 | 0.19178 | 0.18671 | 0.19057 | 0.19131 | 399 |
+| Original reports | 246 | 0.19178 | 0.18643 | 0.19057 | 0.19131 | 415 |
 | Additional priced reports | 128 | 0.22482 | 0.21557 | 0.22482 | 0.21422 | 0 |
-| No team PDF | 124 | 0.25533 | 0.20702 | 0.21105 | 0.21037 | 114 |
-| One team PDF | 178 | 0.20260 | 0.19704 | 0.20220 | 0.19590 | 0 |
-| Two team PDFs | 72 | 0.18845 | 0.17954 | 0.18743 | 0.18785 | 551 |
-| Two in wider index | 90 | 0.18821 | 0.17798 | 0.18389 | 0.18093 | 29 |
+| No team PDF | 124 | 0.25533 | 0.20702 | 0.21105 | 0.21037 | 121 |
+| One team PDF | 178 | 0.20260 | 0.19677 | 0.20220 | 0.19590 | 0 |
+| Two team PDFs | 72 | 0.18845 | 0.17954 | 0.18743 | 0.18785 | 668 |
+| Two in wider index | 90 | 0.18821 | 0.17798 | 0.18389 | 0.18093 | 30 |
 
-For each of 10,000 resamples, draw all 237 game dates with replacement once. Use the same draw across forecasts, both references and the eight overlapping groups. Subtract losses before aggregating by date. A probability changed by at most four units of double-precision machine epsilon counts as identical. This removes two spurious weekly differences from converting the lineup probability to log odds and back. Take the 95th percentile of the largest absolute centered change divided by its bootstrap standard deviation. This single simultaneous cutoff (4.56) follows the multiple-comparison principle in [Romano and Wolf](https://www.ssc.wisc.edu/~bhansen/718/RomanoWolf2005.pdf). Repeat over 38 calendar weeks as a sensitivity check.
+For each of 10,000 resamples, draw all 237 game dates with replacement once. Use the same draw across forecasts, both references and the eight overlapping groups. Subtract losses before aggregating by date. A probability changed by at most four units of double-precision machine epsilon counts as identical. This removes two spurious weekly differences from converting the lineup probability to log odds and back. Take the 95th percentile of the largest absolute centered change divided by its bootstrap standard deviation. This single simultaneous cutoff (4.58) follows the multiple-comparison principle in [Romano and Wolf](https://www.ssc.wisc.edu/~bhansen/718/RomanoWolf2005.pdf). Repeat over 38 calendar weeks as a sensitivity check.
 
-1 difference had a simultaneous interval entirely below zero. Monday-based weeks yielded 7 such differences. The lowest score on priced games with reports changes Brier by +0.00019 versus the price (simultaneous 95% interval -0.01593, +0.01631). With two team PDFs the market already scores 0.18785. Lower absolute scores there can reflect easier games. The comparison covers the displayed forecasts conditional on their fits. Earlier development choices, hidden checks and future distribution shifts still require an independent evaluation.
+1 difference had a simultaneous interval entirely below zero. Monday-based weeks yielded 7 such differences. The lowest score on priced games with reports changes Brier by +0.00019 versus the price (simultaneous 95% interval -0.01601, +0.01639). With two team PDFs the market already scores 0.18785. Lower absolute scores there can reflect easier games. The comparison covers the displayed forecasts conditional on their fits. Earlier development choices, hidden checks and future distribution shifts still require an independent evaluation.
 
 **Is the two-PDF result stable?** A weekly comparison highlighted one model in the first 903-forecast screen. It uses frozen Qwen4 article features and 17 pregame measurements to predict how the TRAIN teacher would describe four basketball advantages. A separate model corrects the lineup forecast. PDF availability defines the subset only. This model does not read the PDFs. Keep that setup and change the teaching target to the column with no postmortem, the three scouts, or the game outcome. The additional 18 games in the wider PDF index are part of DEV. They are a coverage check, not an independent test.
 
@@ -119,13 +120,13 @@ For each of 10,000 resamples, draw all 237 game dates with replacement once. Use
 | All priced with scouts | 374 | 0.20166 | 0.20230 | 0.20186 | 0.20270 | 0.20229 | 0.19915 |
 | All priced DEV | 1,789 | 0.20473 | 0.20409 | 0.20436 | 0.20425 | 0.20422 | 0.20142 |
 
-On the 72 games with both PDFs supplied, the guided forecast changed Brier by -0.00329 against lineups (simultaneous 95% interval -0.00706 to +0.00048) and -0.00371 against the market (-0.03240 to +0.02498). Excluding one of 28 clubs at a time from scoring leaves changes against lineups from -0.00395 to -0.00266.
+On the 72 games with both PDFs supplied, the guided forecast changed Brier by -0.00329 against lineups (simultaneous 95% interval -0.00708 to +0.00049) and -0.00371 against the market (-0.03255 to +0.02513). Excluding one of 28 clubs at a time from scoring leaves changes against lineups from -0.00395 to -0.00266.
 
 The guided forecast reduced total error against lineups in 20 of 24 Monday-based weeks. Moving the week boundary through all seven weekdays gives a simultaneous interval entirely below zero in 1 of seven cases. The date analysis remains primary. The scouts-only target scores 0.18411 versus 0.18414 for the guided target on those 72 games. This comparison cannot attribute the improvement to the postmortem.
 
 **Rows passing the joint date comparison**
 
-- Can source quality tell us when to use the skill forecasts? · 646 TRAIN triples · Lineups · reassign source information on TRAIN on 72 games changed Brier by -0.00371 (-0.00737, -0.00006) against lineups. The change on the other priced games was +0.00051.
+- Can source quality tell us when to use the skill forecasts? · 646 TRAIN triples · Lineups · reassign source information on TRAIN on 72 games changed Brier by -0.00371 (-0.00739, -0.00004) against lineups. The change on the other priced games was +0.00051.
 
 Only reassignment controls cleared the joint date comparison. This provides no evidence that correct source assignments helped.
 
@@ -157,7 +158,7 @@ For DEV, the skill targets cover 13,197 earlier games. Keep every one of the 13,
 
 On the 90 games with both PDFs in the wider index the lineup blend gave 10.1% to lineups, 3.4% to the guided correction and 86.5% to the scout correction. The Brier changes were -0.00419 (-0.00777 to -0.00062) against lineups, -0.00123 (-0.01716 to +0.01470) against price, and -0.00065 (-0.00319 to +0.00189) versus reassigning publication features on TRAIN. These 95% date intervals cover the 45 comparisons within each group. They exclude the broader search that drew attention to these games.
 
-Choosing on 2022–23 selected lineups with confidence and disagreement, scoring 0.20457 on all priced DEV. The full coverage and confidence gate changed Brier by +0.00017 (-0.00051 to +0.00084) against lineups there. A favorable result on the two-PDF group does not establish a market advantage. The wider eight-group scorecard screen gives a simultaneous interval of -0.00993 to +0.00154 against lineups and -0.02705 to +0.02458 against the market on the 90 games. Week blocking gives an interval below zero against lineups with 0 of seven starting weekdays.
+Choosing on 2022–23 selected lineups with confidence and disagreement, scoring 0.20457 on all priced DEV. The full coverage and confidence gate changed Brier by +0.00017 (-0.00051 to +0.00084) against lineups there. A favorable result on the two-PDF group does not establish a market advantage. The wider eight-group scorecard screen gives a simultaneous interval of -0.00996 to +0.00157 against lineups and -0.02718 to +0.02472 against the market on the 90 games. Week blocking gives an interval below zero against lineups with 0 of seven starting weekdays.
 
 **Does the sample explain the gain?** On all 90 two-PDF games, the article model read the shared pregame preview. Of these previews, 88 came from Field Level Media. Match each game to a different game without two PDFs in the wider index, using only the same season, pregame lineup strength, rest, rotation changes, absences and calendar date. Try matching with and without a preference for the same club in the same home or away role. In the last row, also require three scout reports. Every comparison game also has a shared preview.
 
@@ -173,46 +174,232 @@ On the 72 games where both PDFs were supplied to the scouts, matching by club gi
 
 
 
-### Does replacing an article with three scouts help Compact Qwen?
+### Does replacing an article with three scouts help Qwen4?
 
 Change the text for the 129 additional games only, keeping the model and pregame card fixed. Each fit used 13,208 earlier outcomes and 646 sets of reports. Verify all 246 previous DEV report predictions before adding new ones. Count a game in the opening group when either team had played fewer than five games. The PDF groups refer to the material supplied to the scouts. The primary column below compares the postmortem-trained writer’s forecast head with itself.
 
 | Group | Games | Original input | With reports | Lineups | Price | Change and 95% interval |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Additional games | 129 | 0.21912 | 0.22145 | 0.22416 | — | +0.00233 (-0.00328, +0.00794) |
-| Additional priced | 128 | 0.21945 | 0.22159 | 0.22482 | 0.21422 | +0.00214 (-0.00368, +0.00796) |
-| First five games | 25 | 0.20133 | 0.20379 | 0.18584 | 0.17885 | +0.00245 (-0.01287, +0.01777) |
-| After that | 104 | 0.22339 | 0.22570 | 0.23337 | — | +0.00230 (-0.00343, +0.00803) |
-| No team PDF | 34 | 0.22911 | 0.22813 | 0.24128 | 0.23626 | -0.00098 (-0.01172, +0.00977) |
-| One team PDF | 62 | 0.20972 | 0.21410 | 0.21103 | — | +0.00437 (-0.00403, +0.01277) |
-| Two team PDFs | 33 | 0.22648 | 0.22838 | 0.23117 | 0.22612 | +0.00190 (-0.00854, +0.01235) |
-| All priced with reports | 374 | 0.20785 | 0.20859 | 0.20229 | 0.19915 | +0.00073 (-0.00131, +0.00278) |
-| All priced DEV | 1,789 | 0.20992 | 0.21008 | 0.20422 | 0.20142 | +0.00015 (-0.00027, +0.00057) |
+| Additional games | 129 | 0.22221 | 0.22206 | 0.22416 | — | -0.00015 (-0.00333, +0.00303) |
+| Additional priced | 128 | 0.22309 | 0.22294 | 0.22482 | 0.21422 | -0.00014 (-0.00333, +0.00304) |
+| First five games | 25 | 0.19523 | 0.19619 | 0.18584 | 0.17885 | +0.00096 (-0.00483, +0.00675) |
+| After that | 104 | 0.22870 | 0.22828 | 0.23337 | — | -0.00041 (-0.00400, +0.00317) |
+| No team PDF | 34 | 0.24233 | 0.24420 | 0.24128 | 0.23626 | +0.00187 (-0.00565, +0.00939) |
+| One team PDF | 62 | 0.20606 | 0.20628 | 0.21103 | — | +0.00022 (-0.00397, +0.00442) |
+| Two team PDFs | 33 | 0.23182 | 0.22890 | 0.23117 | 0.22612 | -0.00293 (-0.00803, +0.00218) |
+| All priced with reports | 374 | 0.21166 | 0.21161 | 0.20229 | 0.19915 | -0.00005 (-0.00113, +0.00104) |
+| All priced DEV | 1,789 | 0.21735 | 0.21734 | 0.20422 | 0.20142 | -0.00001 (-0.00024, +0.00022) |
 
-For the original 246 games both columns still use the original reports. On the 129 additional games, the writer with the pregame teacher moved from 0.21933 to 0.22122. Using forecast loss alone moved from 0.21955 to 0.21952. The date bootstrap covers the five comparisons within each group jointly, plus a market comparison on groups with complete prices. It does not adjust for searching across groups.
+For the original 246 games both columns still use the original reports. On the 129 additional games, the writer with the pregame teacher moved from 0.22682 to 0.22553. Using forecast loss alone moved from 0.23406 to 0.23242. The date bootstrap covers the five comparisons within each group jointly, plus a market comparison on groups with complete prices. It does not adjust for searching across groups.
 
 
-### Read each team’s own publication
+### Can a separate network combine three independent forecasts? Qwen4 with 646 TRAIN triples
 
-Use the full team index pinned to the corrected article release. The three-scout study keeps its original assignments, so this index can test independent notes on a broader set. Count a game twice in the document total if both teams published something. The cutoff is an hour before scheduled tipoff.
+The three models train separately but use overlapping information. Lineups use player and team statistics. BGE estimates the three scouts’ judgments on four basketball topics. A logistic regression combines those estimates with 17 pregame measurements. Qwen4 uses pregame scouting reports when available and a preview otherwise. Fit the forecasts to all 13,208 TRAIN outcomes. The postmortems supervise writing on TRAIN only.
 
-| Split | Both before screening | One before | Both usable | One usable | Two usable PDFs |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| TRAIN | 3,002 | 6,234 | 2,977 | 6,219 | 202 |
-| DEV | 379 | 918 | 376 | 921 | 90 |
+Train a combination network using the 1,230 predictions for 2022–23 made by earlier fits. Its inputs describe the predictions, how much they disagree, variation in estimated judgments, report availability and article length. Average five starts. On DEV it assigned 42.5% to lineups, 41.4% to the BGE forecast and 16.1% to Qwen. In the earlier check only, learn the weights through December 2022 and score the quoted games from January through April 2023.
 
-Of 13,914 candidate documents, 13,846 yield 19,468,903 words of screened prose. Keep 49 local OCR recoveries with matching source and extraction hashes. Exclude 4 failed screens, 31 empty readings and 33 documents with duplicated text. The broader index uses the same source with a different extraction on 126 of the team documents in the expanded scout packets. It replaces 7 sources and omits 1. Leave these comparisons distinct.
+| Model | Later TRAIN · 682 | Priced DEV · 1,789 | Reports · 246 | Other · 1,543 |
+| --- | ---: | ---: | ---: | ---: |
+| Moneyline | 0.21001 | 0.20142 | 0.19131 | 0.20303 |
+| Lineups | 0.21427 | 0.20422 | 0.19057 | 0.20639 |
+| Imitate scouts from text alone | 0.24630 | 0.24725 | 0.25084 | 0.24668 |
+| 17 measurements alone | 0.21350 | 0.20724 | 0.19724 | 0.20884 |
+| Measurements and imitated judgments | 0.21366 | 0.20650 | 0.19799 | 0.20786 |
+| Measurements and reassigned judgments | 0.21367 | 0.20732 | 0.19680 | 0.20900 |
+| Qwen4 · postmortem teacher | 0.22437 | 0.21735 | 0.20572 | 0.21921 |
+| Lineups and Qwen only | 0.21791 | 0.20933 | 0.19300 | 0.21193 |
+| Fixed weights on three experts | 0.21513 | 0.20555 | 0.19523 | 0.20720 |
+| Learned weights | 0.21759 | 0.20719 | 0.19290 | 0.20947 |
+| Confidence and disagreement only | 0.21634 | 0.20641 | 0.19406 | 0.20838 |
+| Shuffle quality information | 0.21605 | 0.20622 | 0.19639 | 0.20779 |
+| Start with equal weights | 0.21776 | 0.20754 | 0.19350 | 0.20978 |
+| Use pregame teacher | 0.21775 | 0.20874 | 0.19261 | 0.21131 |
+| Forecast without writing | 0.21619 | 0.20487 | 0.19282 | 0.20679 |
+| Adjust lineups using estimated judgments | 0.21507 | 0.20343 | 0.19071 | 0.20546 |
+| Blend with adjusted lineup reader | 0.21822 | 0.20916 | 0.19267 | 0.21179 |
 
-Encode each publication once with its original labels and once with them exchanged. Compare the team that supplied it, the side named in each passage and changes under the label exchange. Estimate win probabilities and four skill differences from earlier seasons. The two-model gate sees the lineup forecast and compact Qwen reading the common preview or its fallback. The three-model gate can also use the team reader. Without a usable publication, the team reader falls back to lineups.
+On matched DEV games the learned blend changed Brier by +0.00163 (-0.00017 to +0.00343) versus fixed weights, +0.00297 (+0.00026 to +0.00568) versus lineups and +0.00577 (+0.00123 to +0.01032) versus the market. Adding BGE estimates to the 17 measurements changed Brier by -0.00074 (-0.00181 to +0.00032). Intervals cover 27 comparisons jointly using resampled game dates. The last two rows reuse lineups inside the reader.
 
-| Encoder | Priced DEV | Games | Team reader | Lineups | Two-model gate | Three-model gate | Market |
+### A stronger statistics model before adding a writer
+
+Combine six price-free predictions from the lineup network, two models of the point margin, a network predicting wins and four basketball skills, and two models of player value. Fit each model on all earlier seasons. Estimate the mixture for DEV from 9,519 forecasts made on later TRAIN seasons than the component fits. Require nonnegative weights summing to one. Compare plain Brier minimization with a penalty for unequal weights, motivated by [Diebold and Shin](https://www.nber.org/papers/w24967). The recalibration uses a [beta-transformed linear pool](https://academic.oup.com/jrsssb/article/72/1/71/7076442). The separate network sees confidence, disagreement and games played before tipoff.
+
+| Statistics | TRAIN 5,829 | TRAIN with reports 646 | DEV 1,794 | With reports 374 | Priced 1,789 | Additional priced 128 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lineups | 0.21808 | 0.21971 | 0.20413 | 0.20229 | 0.20422 | 0.22482 |
+| Equal weights | 0.21664 | 0.21886 | 0.20466 | 0.20231 | 0.20468 | 0.21997 |
+| Learn one set of weights | 0.21695 | 0.21869 | 0.20452 | 0.20217 | 0.20455 | 0.21943 |
+| Shrink towards equal | 0.21693 | 0.21871 | 0.20451 | 0.20217 | 0.20454 | 0.21946 |
+| Also recalibrate | 0.21707 | 0.21875 | 0.20453 | 0.20216 | 0.20456 | 0.21917 |
+| Learn weights per game | 0.21719 | 0.21969 | 0.20458 | 0.20221 | 0.20463 | 0.21890 |
+| Shuffle reliability features | 0.21718 | 0.22070 | 0.20431 | 0.20272 | 0.20434 | 0.22049 |
+
+The last three columns use only games with prices. On the 1,789 games the regularized combination changed Brier by +0.00032 versus lineups (simultaneous 95% date interval -0.00128 to +0.00192). The lowest TRAIN score came from equal weights. A gain on the additional report cohort does not establish improvement across the league.
+
+Keep the regularized statistical predictions fixed. Learn how much to trust a postmortem-trained writer from 5,829 earlier predictions. The reliability model also sees statistical disagreement, report availability and how much the writer’s training objectives change its forecast. The final network penalizes losses in its weakest season.
+
+| Writer | Priced games | Statistics | Fixed blend | Confidence | Reliability | Weak-season penalty | Moneyline |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| MiniLM | Priced DEV | 1,789 | 0.23889 | 0.20422 | 0.20481 | 0.20527 | 0.20142 |
-| MiniLM | One note | 920 | 0.24905 | 0.19971 | 0.20070 | 0.20146 | 0.19580 |
-| MiniLM | Both teams | 375 | 0.24627 | 0.20191 | 0.20123 | 0.20163 | 0.19880 |
-| MiniLM | Two PDFs | 90 | 0.23114 | 0.18389 | 0.18289 | 0.18451 | 0.18093 |
+| Qwen4 | All priced | 0.20454 | 0.20520 | 0.20525 | 0.20560 | 0.20513 | 0.20142 |
+| Qwen4 | With reports | 0.20217 | 0.20240 | 0.20243 | 0.20266 | 0.20241 | 0.19915 |
+| Qwen4 | Additional reports | 0.21946 | 0.21899 | 0.21894 | 0.21877 | 0.21905 | 0.21422 |
+| Compact Qwen | All priced | 0.20454 | 0.20501 | 0.20502 | 0.20489 | 0.20485 | 0.20142 |
+| Compact Qwen | With reports | 0.20217 | 0.20269 | 0.20251 | 0.20197 | 0.20251 | 0.19915 |
+| Compact Qwen | Additional reports | 0.21946 | 0.21929 | 0.21895 | 0.21869 | 0.21932 | 0.21422 |
 
-With MiniLM, adding the team reader changes Brier by +0.00040 on priced games with both notes (simultaneous date interval -0.00311 to +0.00391). Keeping the gate fixed and replacing the notes forecast with lineups gives a contrast of -0.00051 in favor of the original when negative (-0.00434 to +0.00332).
+### Does the writer correct lineup errors?
+
+Use [Tiwari et al.](https://arxiv.org/abs/2609.12101) to separate standalone accuracy from the value of a correction. Define the change as the writer’s probability minus the lineup forecast. **Gain** averages twice the change times the lineup error (outcome minus forecast). **Cost** averages the squared change. Gain minus cost is the Brier improvement from switching entirely to the writer. The same decomposition applies to adjusting lineups with scout judgments. A negative gain argues against moving even a small fixed fraction toward that model on the observed games.
+
+For the **Blend** column, estimate signed weights summing to one on earlier out-of-season probabilities. Refit by season, freeze for DEV and shrink each source group toward the overall coefficients with 50 games of prior weight. Use one group without scouts and three groups with scouts based on how many full team PDFs supplied text. The count refers to the material supplied, independently of other sources collected afterward. Score only games with a pregame price.
+
+| Writer and TRAIN triples | Group | Games | Writer gain | Cost | Scout gain | Cost | Blend | Lineups | Price |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen4 · 646 | Additional DEV | 128 | +0.01205 | 0.01017 | -0.00196 | 0.00214 | 0.22317 | 0.22482 | 0.21422 |
+| Qwen4 · 646 | All DEV reports | 374 | +0.00077 | 0.01010 | +0.00210 | 0.00168 | 0.20324 | 0.20229 | 0.19915 |
+| Qwen4 · 646 | All priced DEV | 1,789 | -0.00357 | 0.00956 | +0.00044 | 0.00035 | 0.20541 | 0.20422 | 0.20142 |
+| Qwen4 · 646 | Earlier TRAIN | 5,811 | +0.00594 | 0.01247 | -0.00006 | 0.00020 | 0.21738 | 0.21799 | 0.21092 |
+| Qwen4 · 646 | TRAIN with reports | 455 | +0.00688 | 0.01672 | -0.00075 | 0.00261 | 0.22232 | 0.22318 | 0.21952 |
+| Qwen4 · 646 | All priced DEV | 1,789 | -0.00360 | 0.00954 | +0.00058 | 0.00020 | 0.20539 | 0.20422 | 0.20142 |
+| Qwen4 · 646 | Reports | 246 | -0.00509 | 0.01006 | +0.00422 | 0.00144 | 0.19288 | 0.19057 | 0.19131 |
+| Qwen4 · 646 | Zero PDFs | 90 | -0.00827 | 0.01043 | +0.00108 | 0.00115 | 0.20488 | 0.19963 | 0.20059 |
+| Qwen4 · 646 | One PDF | 117 | -0.00717 | 0.01043 | +0.00691 | 0.00173 | 0.19820 | 0.19698 | 0.19611 |
+| Qwen4 · 646 | Two PDFs | 39 | +0.00847 | 0.00810 | +0.00337 | 0.00126 | 0.14920 | 0.15042 | 0.15546 |
+| Compact Qwen · 646 | Additional DEV | 128 | +0.00834 | 0.00512 | -0.00196 | 0.00214 | 0.22172 | 0.22482 | 0.21422 |
+| Compact Qwen · 646 | All DEV reports | 374 | -0.00118 | 0.00512 | +0.00210 | 0.00168 | 0.20332 | 0.20229 | 0.19915 |
+| Compact Qwen · 646 | All priced DEV | 1,789 | -0.00134 | 0.00452 | +0.00044 | 0.00035 | 0.20513 | 0.20422 | 0.20142 |
+| Compact Qwen · 646 | Earlier TRAIN | 5,811 | +0.00570 | 0.00916 | -0.00006 | 0.00020 | 0.21722 | 0.21799 | 0.21092 |
+| Compact Qwen · 646 | TRAIN with reports | 455 | +0.00655 | 0.00784 | -0.00075 | 0.00261 | 0.22239 | 0.22318 | 0.21952 |
+| Compact Qwen · 646 | All priced DEV | 1,789 | -0.00123 | 0.00448 | +0.00058 | 0.00020 | 0.20516 | 0.20422 | 0.20142 |
+| Compact Qwen · 646 | Reports | 246 | -0.00613 | 0.00512 | +0.00422 | 0.00144 | 0.19375 | 0.19057 | 0.19131 |
+| Compact Qwen · 646 | Zero PDFs | 90 | -0.00641 | 0.00561 | +0.00108 | 0.00115 | 0.20507 | 0.19963 | 0.20059 |
+| Compact Qwen · 646 | One PDF | 117 | -0.00606 | 0.00523 | +0.00691 | 0.00173 | 0.19863 | 0.19698 | 0.19611 |
+| Compact Qwen · 646 | Two PDFs | 39 | -0.00569 | 0.00367 | +0.00337 | 0.00126 | 0.15296 | 0.15042 | 0.15546 |
+
+Qwen4 · 646 TRAIN triples. The PDF-specific blend changed Brier by +0.00117 against lineups (-0.00012 to +0.00247). Recalibration gave 0.20484. Using one set of weights gave 0.20530. Adding the direct scout adjustment gave 0.20541. Compact Qwen · 646 TRAIN triples. The PDF-specific blend changed Brier by +0.00094 against lineups (-0.00049 to +0.00237). Recalibration gave 0.20589. Using one set of weights gave 0.20508. Adding the direct scout adjustment gave 0.20522. Intervals use a simultaneous 95% date bootstrap for the 30 contrasts in each comparison. Recalibration fits an isotonic curve to earlier out-of-season predictions. The direct adjustment equals lineups until a prior season of reports is available.
+
+### Is there enough information for three scouts?
+
+The enlarged packet list covers 1,072 TRAIN games and 375 DEV games. These are input counts. Keep three changes separate.
+
+- Give the existing reader the other 129 DEV reports without changing its weights.
+- Restore missing team text for 21 of the original TRAIN games and 22 original DEV games. Replay the unchanged scout by request hash. Recompute the other two scouts and, on TRAIN, both teachers. This comparison holds the number of games fixed.
+- Add 426 TRAIN games. Of these, 302 have a shared article and both teams’ notes, while 124 have both teams’ notes. Use all 375 original and follow-up DEV games to check the effect of more training. A supplemental comparison combines both interventions.
+
+Across all packets, OCR recovered 49 team sheets covering 1,502 pages. Verify the source hash, page count, transcription program and pregame timestamp. Four other documents failed the pregame screen and remain excluded. All 30 teams appear in each split. Cleveland appears 54 times on DEV and New York appears once, so league coverage still varies by team.
+
+**Revised documents.** 43 of 43 packets produced complete triples. Keep the original where a replacement was unavailable. The read-only comparison supplies the new DEV text to the original fit. The fit-only comparison uses updated TRAIN reports and original DEV inputs.
+
+| DEV group | Games | Original | Read only | Fit only | Both | Lineups | Market |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scanned sheets | 15 | 0.16262 | 0.15753 | 0.16429 | 0.15793 | 0.15785 | 0.14432 |
+| Revised sources | 7 | 0.24315 | 0.23956 | 0.24223 | 0.24389 | 0.24469 | 0.24577 |
+| All changes | 22 | 0.18825 | 0.18363 | 0.18909 | 0.18528 | 0.18548 | 0.17660 |
+| Original DEV sample | 246 | 0.18780 | 0.18738 | 0.18851 | 0.18817 | 0.19057 | 0.19131 |
+
+Changing both inputs and training moved Brier by -0.00297 on the 22 affected games (simultaneous 95% date interval -0.01918 to +0.01325).
+
+**Compact Qwen with a separate combination network.** For the original fit, insert only the new DEV inputs. Verify that all earlier forecasts are unchanged. The writer learns from postmortem-guided columns. The two-way network combines its probabilities with lineups. The three-way networks also see lineups corrected by the four basketball topics. They compare writers trained on pregame versus guided columns. Train the global network on every earlier forecast and the others on earlier games with scouting reports.
+
+| Training | Priced cases | Games | Writer | Two-way | Three-way pregame | Three-way guided | Guided global | Four topics | Lineups | Market |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original fit | Additional DEV | 128 | 0.22159 | 0.22189 | 0.22211 | 0.22227 | 0.22059 | 0.22891 | 0.22482 | 0.21422 |
+| Original fit | Full paired DEV | 374 | 0.20859 | 0.20227 | 0.20464 | 0.20440 | 0.20390 | 0.20187 | 0.20229 | 0.19915 |
+| Original fit | All priced DEV | 1,789 | 0.21008 | 0.20421 | 0.20471 | 0.20466 | 0.20523 | 0.20413 | 0.20422 | 0.20142 |
+
+With the original fit, the two-way model changed Brier against lineups by -0.00003 (simultaneous 95% date interval -0.00475 to +0.00470). The guided three-way model changed Brier against prices by +0.00526 over 374 paired games (simultaneous 95% date interval -0.00522 to +0.01573).
+
+**Qwen4 with a separate combination network.** For the original fit, insert only the new DEV inputs. Verify that all earlier forecasts are unchanged. The writer learns from postmortem-guided columns. The two-way network combines its probabilities with lineups. The three-way networks also see lineups corrected by the four basketball topics. They compare writers trained on pregame versus guided columns. Train the global network on every earlier forecast and the others on earlier games with scouting reports.
+
+| Training | Priced cases | Games | Writer | Two-way | Three-way pregame | Three-way guided | Guided global | Four topics | Lineups | Market |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original fit | Additional DEV | 128 | 0.22294 | 0.22532 | 0.22089 | 0.22255 | 0.22328 | 0.22891 | 0.22482 | 0.21422 |
+| Original fit | Full paired DEV | 374 | 0.21161 | 0.20444 | 0.20778 | 0.20401 | 0.20325 | 0.20187 | 0.20229 | 0.19915 |
+| Original fit | All priced DEV | 1,789 | 0.21734 | 0.20467 | 0.20537 | 0.20458 | 0.20542 | 0.20413 | 0.20422 | 0.20142 |
+
+With the original fit, the two-way model changed Brier against lineups by +0.00214 (simultaneous 95% date interval -0.00280 to +0.00709). The guided three-way model changed Brier against prices by +0.00486 over 374 paired games (simultaneous 95% date interval -0.00594 to +0.01567).
+
+### Can Qwen4 read team strength from the scouts?
+
+Use [distillation with training-only information](https://arxiv.org/abs/1511.03643) to separate two questions. Can a language representation recover a measured difference in team strength? Can that improve a win forecast? Give the report reader a continuous TRAIN target computed from opponent-adjusted form and rest. The target uses no price and no lineup network forecast. At inference, read the text before the numerical card. The prompt-end control includes the card. Compare earlier-season fits on 247 TRAIN triples and the fit on all 646 TRAIN triples on the original 246 DEV games.
+
+| Reader | Earlier TRAIN | DEV | DEV AUC | Home picks / 246 |
+| --- | ---: | ---: | ---: | ---: |
+| End of reports | 0.24744 | 0.25035 | 0.509 | 223 |
+| End of prompt with numerical card | 0.24677 | 0.24674 | 0.552 | 232 |
+| Teach strength at end of reports | 0.24692 | 0.24542 | 0.574 | 239 |
+| Pool unmarked paragraphs | 0.24971 | 0.24570 | 0.559 | 211 |
+| Teach strength from paragraphs | 0.24562 | 0.24494 | 0.580 | 229 |
+| Reassign strength by season | 0.24336 | 0.25042 | 0.448 | 245 |
+| Learn teacher emphasis as well | 0.24573 | 0.24721 | 0.537 | 244 |
+| Fixed blend with lineups | 0.21578 | 0.19223 | 0.777 | 144 |
+| Separate combination network | 0.21515 | 0.19651 | 0.761 | 148 |
+| Combine after learning emphasis | 0.22106 | 0.19580 | 0.764 | 152 |
+
+On DEV, predicting strength from the paragraphs changed mean squared error by -0.00444 against the training mean (-0.00663 to -0.00225). Switching from binary to continuous targets changed win Brier by -0.00076 using the same paragraphs (-0.00958 to +0.00805). These are separate simultaneous 95% date intervals for the two questions.
+
+### Can a reader tell which side benefits from the articles?
+
+Read 99,381 passages covering 12,247,657 tokens from all 13,019 available TRAIN articles and 1,794 DEV texts. Exchange Home and Away in every passage. Ask which team has the edge in four basketball skills, availability and the game overall. Weight the two readings by the number of relevant tokens. The other 189 TRAIN games stay in the fit with no article signal. Team material supplies a fallback where there is no standalone preview.
+
+| Forecast | Earlier TRAIN (5,829) | Quoted DEV (1,789) | Original DEV triples (246) |
+| --- | ---: | ---: | ---: |
+| Lineups | 0.21808 | 0.20422 | 0.19057 |
+| Include participation news | 0.21815 | 0.20421 | 0.19051 |
+| Article alone, six questions | 0.24543 | 0.24718 | 0.24693 |
+| News and four basketball topics | 0.21836 | 0.20417 | 0.18997 |
+| News and six questions | 0.21835 | 0.20424 | 0.19002 |
+| News and predicted changes in four skills | 0.21829 | 0.20418 | 0.19074 |
+| Compact Qwen blend from the two probabilities | 0.21749 | 0.20485 | 0.19202 |
+| Compact Qwen blend with article evidence | 0.21804 | 0.20529 | 0.19301 |
+| Qwen4 blend from the two probabilities | 0.21741 | 0.20500 | 0.19262 |
+| Qwen4 blend with article evidence | 0.21755 | 0.20548 | 0.19345 |
+| Cutoff moneyline | — | 0.20142 | 0.19131 |
+
+Relative to the forecast with participation news, four topics changed Brier on priced games by -0.00004 (simultaneous 95% date interval -0.00054, +0.00046). The blend learns the text weight on earlier forecasts. Giving it the reader's opinions and the extent of disagreement between passages did not improve Compact Qwen's blend.
+
+**Hold the fitted article reader fixed and change only its input.** Average the three Claude readings before applying the article coefficients. Brier changed from 0.18997 to 0.19083 on 246 DEV games (+0.00086, simultaneous 95% interval -0.00100, +0.00273). The change was -0.00070 on the first 95 and +0.00185 on the next 151. The separate twelve-weight correction keeps the scouts' roles distinct and starts at the lineup forecast, so it changes more than just the source.
+
+### Does Qwen add information after reading the scouts directly?
+
+Combine three opinions. Use the lineup model, its adjustment for shooting, turnovers, rebounding and fouls from each scout, and the independently trained Qwen forecast. The first two share a baseline. The third has its own pregame measurements. Fit the same twelve-signal adjustment to Qwen as a separate check. All Qwen rows use a postmortem teacher unless marked otherwise.
+
+Fit the combination network on predictions made for games in later seasons than each model’s training data. Start with 212 such games and evaluate on 247 in TRAIN. Use all 459 to forecast the 246 paired DEV games (166 and 80 by season). Give the network pregame confidence, forecast differences, document coverage, length and agreement among the scouts. Where reports are missing the paired blends keep lineups. Longer history means 9,519 earlier predictions and includes Qwen’s ordinary forecast on games without the three reports. There are 1,789 quoted DEV games. The TRAIN price column is blank where coverage is incomplete.
+
+**Compact Qwen.** On games with reports the gate assigns average weights of 38.2% to lineups, 0.3% to adjusted lineups and 61.5% to Qwen. Its Brier change against adjusted lineups is +0.00731 (simultaneous 95% date interval -0.00269, +0.01731). Fitting with the longer history gives Qwen 59.0% on these games.
+
+| Forecast | Paired TRAIN 2022–23 | Paired DEV | Paired 2023–24 | Paired 2024–25 through Jan 15 | All quoted DEV |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cutoff moneyline | — | 0.19131 | 0.20158 | 0.16998 | 0.20142 |
+| Lineups | 0.21405 | 0.19057 | 0.20334 | 0.16407 | 0.20422 |
+| Lineups with scout adjustment | 0.22217 | 0.18780 | 0.19927 | 0.16399 | 0.20384 |
+| Independent Qwen | 0.22071 | 0.20182 | 0.21121 | 0.18233 | 0.20992 |
+| Qwen with scout adjustment | 0.22893 | 0.19818 | 0.20604 | 0.18186 | 0.20942 |
+| Learned blend of lineups and Qwen | 0.21969 | 0.19205 | 0.20291 | 0.16952 | 0.20442 |
+| Three forecasts with fixed weights | 0.21879 | 0.19413 | 0.20546 | 0.17064 | 0.20471 |
+| Three forecasts with learned weights | 0.22091 | 0.19511 | 0.20651 | 0.17146 | 0.20484 |
+| Learned weights with pregame teacher | 0.22239 | 0.19555 | 0.20713 | 0.17153 | 0.20490 |
+| Learned weights without writing loss | 0.22096 | 0.19499 | 0.20674 | 0.17058 | 0.20483 |
+| Learned weights with longer history | 0.22173 | 0.19522 | 0.20674 | 0.17131 | 0.20524 |
+| Longer history, protect weak seasons with two forecasts | 0.21405 | 0.19168 | 0.20386 | 0.16640 | 0.20454 |
+
+**Qwen4.** On games with reports the gate assigns average weights of 80.1% to lineups, 0.3% to adjusted lineups and 19.5% to Qwen. Its Brier change against adjusted lineups is +0.00657 (simultaneous 95% date interval -0.00293, +0.01608). Fitting with the longer history gives Qwen 23.4% on these games.
+
+| Forecast | Paired TRAIN 2022–23 | Paired DEV | Paired 2023–24 | Paired 2024–25 through Jan 15 | All quoted DEV |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cutoff moneyline | — | 0.19131 | 0.20158 | 0.16998 | 0.20142 |
+| Lineups | 0.21405 | 0.19057 | 0.20334 | 0.16407 | 0.20422 |
+| Lineups with scout adjustment | 0.22217 | 0.18780 | 0.19927 | 0.16399 | 0.20384 |
+| Independent Qwen | 0.22241 | 0.20572 | 0.22000 | 0.17608 | 0.21735 |
+| Qwen with scout adjustment | 0.23036 | 0.20260 | 0.21540 | 0.17604 | 0.21692 |
+| Learned blend of lineups and Qwen | 0.21349 | 0.19357 | 0.20693 | 0.16585 | 0.20463 |
+| Three forecasts with fixed weights | 0.22001 | 0.19198 | 0.20511 | 0.16473 | 0.20441 |
+| Three forecasts with learned weights | 0.22155 | 0.19437 | 0.20833 | 0.16540 | 0.20474 |
+| Learned weights with pregame teacher | 0.21952 | 0.20096 | 0.21593 | 0.16988 | 0.20565 |
+| Learned weights without writing loss | 0.22322 | 0.20363 | 0.21672 | 0.17646 | 0.20601 |
+| Learned weights with longer history | 0.22197 | 0.19283 | 0.20558 | 0.16637 | 0.20537 |
+| Longer history, protect weak seasons with two forecasts | 0.21363 | 0.19138 | 0.20424 | 0.16469 | 0.20483 |
 
 ### Corrected source archive
 
@@ -240,6 +427,152 @@ The paired columns here mean eligible inputs, regardless of whether Claude has f
 
 **Deciding when to use participation news.** Fit the weight on earlier player-level forecasts. Across the 12,207 named DEV player-games a fixed weight scored 0.03984, a small network scored 0.03951 and separate weights by status coverage scored 0.03945. On the 1,789 quoted games the network moved win Brier by −0.00001 versus lineups. Restricting the adjustment to missing statuses moved it by −0.00006 (simultaneous date interval −0.00024 to +0.00011). This is evidence for predicting availability. An improvement in game forecasts remains uncertain.
 
+### Can the combination network limit losses in difficult seasons?
+
+Adapt [group-robust training](https://arxiv.org/abs/1911.08731) to the difference in Brier score against lineups. A difficult season can be hard for both models. Penalize the harm from adding text within each season. The objective gives 25% weight to average excess loss and 75% to a smooth maximum of seasonal excess losses (temperature 0.0005). Fit the same four-unit network across five seeds, using 9,519 earlier forecasts. Year affects only the training loss. The control randomly reassigns TRAIN season labels while preserving group sizes.
+
+On 1,789 DEV games with a pregame moneyline, lineups score 0.20422 and the market scores 0.20142. The confidence columns see both forecasts’ certainty and disagreement. The source columns also see the pregame source types, document length and rotation context. The last column uses these same features with the reassigned years.
+
+| Text model | Fixed weight | Confidence | Confidence with seasonal loss | Source details | Sources with seasonal loss | Reassigned years |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phrases near teams | 0.20504 | 0.20510 | 0.20457 | 0.20658 | 0.20546 | 0.20653 |
+| Compact Qwen | 0.20500 | 0.20494 | 0.20454 | 0.20523 | 0.20485 | 0.20502 |
+| Qwen4 | 0.20517 | 0.20520 | 0.20483 | 0.20630 | 0.20564 | 0.20579 |
+
+For phrases, the seasonal loss reduced average text weight from 22.5% to 17.3% when source details were available. The paired change was -0.00112 (simultaneous 95% date interval -0.00217, -0.00007). The resulting forecast still trailed lineups. This interval covers comparisons in this model family only.
+
+### Should more team documents earn more weight?
+
+The no-PDF result above motivated this exploratory DEV check. For each reader, use all 646 TRAIN triples in the final fit. Learn the combination from earlier out-of-fold forecasts. Compare confidence alone with an added offset for each count of team PDFs. After each update [project the offsets](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.isotonic_regression.html) to favor more PDFs, favor fewer PDFs or leave them unconstrained. This compares weights at fixed forecast probabilities. A separate rule reverts to lineups on scout packets without a PDF.
+
+Bold marks the lowest Brier on the combined 459 earlier-season TRAIN triples for each writer. The two TRAIN seasons contain 212 and 247 triples. The DEV references on the same 246 games are 0.19057 for lineups and 0.19131 for the moneyline.
+
+| Writer | Rule | TRAIN 2021–22 | TRAIN 2022–23 | DEV triples | DEV quoted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Compact Qwen · pregame | Confidence only | 0.23082 | 0.21508 | 0.19248 | 0.20484 |
+| Compact Qwen · pregame | No constraint | 0.23074 | 0.21532 | 0.19270 | 0.20488 |
+| Compact Qwen · pregame | Prefer more PDFs | 0.23083 | 0.21541 | 0.19249 | 0.20485 |
+| Compact Qwen · pregame | **Prefer fewer PDFs** | 0.23074 | 0.21511 | 0.19272 | 0.20488 |
+| Compact Qwen · pregame | Skip zero PDFs | 0.23179 | 0.21576 | 0.19142 | 0.20470 |
+| Compact Qwen · postmortem | Confidence only | 0.23067 | 0.21488 | 0.19241 | 0.20484 |
+| Compact Qwen · postmortem | No constraint | 0.23059 | 0.21510 | 0.19266 | 0.20489 |
+| Compact Qwen · postmortem | Prefer more PDFs | 0.23068 | 0.21524 | 0.19241 | 0.20486 |
+| Compact Qwen · postmortem | **Prefer fewer PDFs** | 0.23059 | 0.21487 | 0.19270 | 0.20490 |
+| Compact Qwen · postmortem | Skip zero PDFs | 0.23157 | 0.21573 | 0.19128 | 0.20470 |
+| Qwen4 · pregame | Confidence only | 0.23186 | 0.21393 | 0.19337 | 0.20723 |
+| Qwen4 · pregame | **No constraint** | 0.23165 | 0.21389 | 0.19388 | 0.20728 |
+| Qwen4 · pregame | Prefer more PDFs | 0.23171 | 0.21408 | 0.19344 | 0.20724 |
+| Qwen4 · pregame | Prefer fewer PDFs | 0.23178 | 0.21394 | 0.19393 | 0.20728 |
+| Qwen4 · pregame | Skip zero PDFs | 0.23289 | 0.21512 | 0.19199 | 0.20704 |
+| Qwen4 · postmortem | Confidence only | 0.23255 | 0.21393 | 0.19206 | 0.20523 |
+| Qwen4 · postmortem | No constraint | 0.23241 | 0.21389 | 0.19237 | 0.20530 |
+| Qwen4 · postmortem | Prefer more PDFs | 0.23254 | 0.21401 | 0.19221 | 0.20528 |
+| Qwen4 · postmortem | **Prefer fewer PDFs** | 0.23242 | 0.21386 | 0.19242 | 0.20530 |
+| Qwen4 · postmortem | Skip zero PDFs | 0.23369 | 0.21470 | 0.19160 | 0.20519 |
+
+Compact Qwen with the pregame teacher changed Brier by -0.00022 (-0.00083 to +0.00040) on 246 DEV triples when requiring the weight to stay flat or rise with PDF count. Compact Qwen with the postmortem teacher changed Brier by -0.00026 (-0.00091 to +0.00040) on 246 DEV triples when requiring the weight to stay flat or rise with PDF count. Qwen4 with the pregame teacher changed Brier by -0.00044 (-0.00149 to +0.00060) on 246 DEV triples when requiring the weight to stay flat or rise with PDF count. Qwen4 with the postmortem teacher changed Brier by -0.00016 (-0.00074 to +0.00042) on 246 DEV triples when requiring the weight to stay flat or rise with PDF count. Intervals cover the ten comparisons within each writer simultaneously by date.
+
+### What do Qwen’s passage rankings learn?
+
+**Qwen2.5-0.5B.** On 459 earlier-season TRAIN games over 242 dates, rank a teacher highlight above an unselected passage from the same scout. Give each game equal weight. Hidden states succeed 74.2% of the time and position plus length succeeds 76.0% of the time. After removing a linear prediction of the hidden states from layout, the rate is 62.7%, compared with 55.9% with reassigned marks. The simultaneous interval for the difference is +0.04529, +0.09086. For forecasting on 246 DEV triples, adjusting lineups with teacher-weighted paragraphs scores 0.19170, averaging paragraphs scores 0.19348 and keeping lineups scores 0.19057.
+
+**Qwen4.** On 459 earlier-season TRAIN games over 242 dates, rank a teacher highlight above an unselected passage from the same scout. Give each game equal weight. Hidden states succeed 77.8% of the time and position plus length succeeds 76.0% of the time. After removing a linear prediction of the hidden states from layout, the rate is 64.1%, compared with 58.0% with reassigned marks. The simultaneous interval for the difference is +0.03515, +0.08742. For forecasting on 246 DEV triples, adjusting lineups with teacher-weighted paragraphs scores 0.18935, averaging paragraphs scores 0.19180 and keeping lineups scores 0.19057.
+
+### Is calibration the main obstacle?
+
+On the 1,789 quoted DEV games, the lineup network has lower ten-bin calibration error (0.00076) than the moneyline (0.00140). The market ranks outcomes better (AUC 0.7501 versus 0.7417). A strictly increasing rescaling preserves those rankings.
+
+This table uses all 374 quoted DEV games with three scouts. Each training count refers to sets of reports. The outcome loss uses all 13,208 TRAIN games. Compare the pregame teacher with the same teacher after feedback from TRAIN outcomes. Lower calibration error and higher AUC are better. Correlation with the market is descriptive. Only the balanced Brier column gives home wins and losses equal total weight.
+
+| Model and number of TRAIN triples | Brier | Balanced | Calibration, 5 bins | 10 bins | 20 bins | AUC | Market correlation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lineups | 0.20229 | 0.20538 | 0.00187 | 0.00508 | 0.01111 | 0.7451 | 0.962 |
+| Moneyline | 0.19915 | 0.20232 | 0.00300 | 0.00638 | 0.00822 | 0.7553 | 1.000 |
+| Compact Qwen / 646 / forecast only | 0.20710 | 0.21060 | 0.00784 | 0.01134 | 0.01447 | 0.7347 | 0.933 |
+| Compact Qwen / 646 / pregame | 0.20846 | 0.20989 | 0.00544 | 0.00931 | 0.01383 | 0.7331 | 0.933 |
+| Compact Qwen / 646 / postmortem | 0.20859 | 0.20972 | 0.00496 | 0.00854 | 0.01189 | 0.7330 | 0.933 |
+| Compact Qwen / 646 / postmortem with lineups | 0.20227 | 0.20455 | 0.00351 | 0.00879 | 0.01216 | 0.7442 | 0.956 |
+| Qwen4 / 646 / forecast only | 0.22660 | 0.24268 | 0.02077 | 0.02807 | 0.03192 | 0.7361 | 0.921 |
+| Qwen4 / 646 / pregame | 0.21755 | 0.23031 | 0.01330 | 0.01646 | 0.02088 | 0.7366 | 0.926 |
+| Qwen4 / 646 / postmortem | 0.21161 | 0.22120 | 0.00921 | 0.01309 | 0.02064 | 0.7371 | 0.931 |
+| Qwen4 / 646 / postmortem with lineups | 0.20444 | 0.20881 | 0.00330 | 0.00615 | 0.01217 | 0.7409 | 0.957 |
+
+**Compact Qwen · 646.** Changing only the teacher changed Brier by +0.00013 (-0.00048 to +0.00073), ten-bin calibration error by -0.00077 (-0.00565 to +0.00410) and AUC by -0.00014 (-0.00150 to +0.00122).
+
+**Qwen4 · 646.** Changing only the teacher changed Brier by -0.00593 (-0.01163 to -0.00024), ten-bin calibration error by -0.00337 (-0.01730 to +0.01057) and AUC by +0.00052 (-0.00234 to +0.00338).
+
+Use [Jajal et al.](https://arxiv.org/pdf/2607.09921) as a guide to ten-bin diagnostics. We choose equal-width bins. For continuous forecasts, Brier equals base uncertainty plus calibration error minus resolution plus [the within-bin correction](https://empslocal.ex.ac.uk/people/staff/dbs202/publications/2008/stephenson-brier.pdf). The scorecard recomputes all four terms with both sets of weights. Resample entire dates in the paired group 10,000 times and recompute all three differences. The approximate 95% intervals cover 30 simultaneous comparisons in this diagnostic, conditional on the fitted forecasts. Sparse bins can inflate both calibration error and resolution. No probabilities were fitted to DEV.
+
+### Where does the market have an advantage?
+
+Divide each squared error into the contributions from decisions at five probability ranges. Use the [Murphy diagram](https://arxiv.org/abs/2301.10803) identity. At threshold t, a false home call costs 2t and a missed home win costs 2(1−t). Integrating from zero to one gives Brier exactly. Each threshold uses the same 1,789 priced DEV games. The scorecard lets you compare each pair of models on these decisions.
+
+| Home-win threshold | 0–20% | 20–40% | 40–60% | 60–80% | 80–100% | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lineups minus market | -0.00003 | +0.00050 | +0.00162 | +0.00074 | -0.00004 | +0.00280 |
+
+Decisions between 40% and 60% account for 58% of the gap. The market also ranks home wins above losses more often (AUC 0.7501 versus 0.7417). A monotone adjustment can improve the probability scale while leaving this ranking unchanged.
+
+Freeze each forecast and fit the same combination network to earlier held-out predictions. Weight thresholds inside 40–60% four times as heavily, or do the reverse. Another loss adds comparisons between one home win and one home loss in the same season. Nearby comparisons also require the lineup forecasts to fall in the same probability tenth. These experiments were motivated by DEV and remain exploratory.
+
+| Model and group | Brier loss | Middle emphasized | Outer emphasized | Ranking | Nearby ranking | Selected on TRAIN |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact Qwen · pregame · 1,789 priced games | 0.20505 | 0.20516 | 0.20501 | 0.20509 | 0.20506 | 0.20500 |
+| Compact Qwen · postmortem · 1,789 priced games | 0.20511 | 0.20531 | 0.20506 | 0.20510 | 0.20504 | 0.20500 |
+| Compact Qwen · pregame · 246 with three scouts | 0.19209 | 0.19243 | 0.19240 | 0.19235 | 0.19228 | 0.19285 |
+| Compact Qwen · postmortem · 246 with three scouts | 0.19248 | 0.19352 | 0.19213 | 0.19255 | 0.19216 | 0.19291 |
+| Qwen4 · pregame · 1,789 priced games | 0.20652 | 0.20718 | 0.20595 | 0.20710 | 0.20724 | 0.20660 |
+| Qwen4 · postmortem · 1,789 priced games | 0.20575 | 0.20613 | 0.20567 | 0.20637 | 0.20617 | 0.20517 |
+| Qwen4 · pregame · 246 with three scouts | 0.19447 | 0.19506 | 0.19183 | 0.19473 | 0.19496 | 0.19306 |
+| Qwen4 · postmortem · 246 with three scouts | 0.19379 | 0.19384 | 0.19233 | 0.19499 | 0.19358 | 0.19180 |
+
+For Compact Qwen with a postmortem teacher, adding the nearby ranking loss on 246 DEV triples changes Brier by -0.00032 (simultaneous 95% date interval -0.00175, +0.00112). For Qwen4 with a postmortem teacher, adding the nearby ranking loss on 246 DEV triples changes Brier by -0.00021 (simultaneous 95% date interval -0.00212, +0.00170).
+
+### Compact Qwen training choices
+
+Adapt three elements from [Jajal et al.](https://arxiv.org/pdf/2607.09921) to NBA wins. Compare pregame and postmortem teachers, class balancing and soft labels in the same joint writing and forecasting objective. The smoothed TRAIN label uses 70% of the observed outcome and 30% of the pregame price where available. Neither prices nor postmortem labels appear in prediction inputs. Weighted training balances the two outcomes and reweights columns in each batch. Repeated training retains every unique game and duplicates the rarer outcome separately for articles and report triples until counts match. The matched control duplicates random games within each route for the same number of extra steps.
+
+| Teacher and recipe | DEV · 1,789 priced | DEV · 374 with reports | Equal class weight on those 374 | AUC on those 374 |
+| --- | ---: | ---: | ---: | ---: |
+| Moneyline | 0.20142 | 0.19915 | 0.20232 | 0.7553 |
+| Lineups | 0.20422 | 0.20229 | 0.20538 | 0.7451 |
+| Forecast only | 0.20990 | 0.20710 | 0.21060 | 0.7347 |
+| Pregame · outcome | 0.21011 | 0.20846 | 0.20989 | 0.7331 |
+| Pregame · smooth | 0.21061 | 0.20775 | 0.21152 | 0.7346 |
+| Pregame · weighted | 0.21258 | 0.21415 | 0.21063 | 0.7332 |
+| Pregame · weighted and smooth | 0.20974 | 0.20940 | 0.20944 | 0.7342 |
+| Pregame · repeat | 0.21031 | 0.20806 | 0.20954 | 0.7359 |
+| Pregame · random repeats | 0.21413 | 0.20926 | 0.21586 | 0.7331 |
+| Pregame · repeat and smooth | 0.20934 | 0.20744 | 0.21028 | 0.7357 |
+| Pregame · random repeats and smooth | 0.21337 | 0.20886 | 0.21525 | 0.7341 |
+| Postmortem · outcome | 0.21008 | 0.20859 | 0.20972 | 0.7330 |
+| Postmortem · smooth | 0.21085 | 0.20761 | 0.21139 | 0.7345 |
+| Postmortem · weighted | 0.21256 | 0.21459 | 0.21081 | 0.7331 |
+| Postmortem · weighted and smooth | 0.20970 | 0.20938 | 0.20923 | 0.7343 |
+| Postmortem · repeat | 0.20995 | 0.20797 | 0.20954 | 0.7357 |
+| Postmortem · random repeats | 0.21409 | 0.20957 | 0.21682 | 0.7339 |
+| Postmortem · repeat and smooth | 0.20926 | 0.20748 | 0.21062 | 0.7357 |
+| Postmortem · random repeats and smooth | 0.21346 | 0.20918 | 0.21616 | 0.7349 |
+| Selected model plus lineups | 0.20523 | 0.20273 | 0.20600 | 0.7438 |
+
+Ordinary Brier is the primary metric. The class-balanced column gives home wins and away wins equal weight for comparison with the paper. With the ordinary outcome loss, the postmortem teacher changes Brier by +0.00013 versus the pregame teacher (simultaneous date interval -0.00043, +0.00068). For the postmortem writer, smoothing and weighting together change Brier by +0.00080 (-0.00153, +0.00312). Selection on 459 held-out TRAIN triples chose postmortem · smooth. The gate learned from earlier-season forecasts and put 28.2% on the chosen reader on average across DEV.
+
+Use all 375 DEV report triples, including one without a price. For the postmortem teacher, compare the outcome target with the combined changes on the original sample (246 games, 0.20182 to 0.20212), the other priced games (128 games, 0.22159 to 0.22335) and every game with reports (375 games, 0.20857 to 0.20940). The table keeps the price comparison on matched games. For the other 1,419 DEV games the reader uses pregame inputs without the three reports.
+
+Oversampling the rarer outcome with the smoothed target scored 0.20748 with the postmortem teacher. The equal-step random repeat control scored 0.20918. The difference was -0.00170 (simultaneous interval -0.00820, +0.00479). The forecast-only control scored 0.20710.
+
+**Can a second reading teach Qwen to pick better evidence?** Move the paragraphs in one or two of the three reports. Claude reread every TRAIN triple. It retained 56.2% of the marked content that moved and selected 19.8% of the old slots. Train Qwen to anticipate the marks while keeping the target column and win label fixed. Compare the first reading, both readings matched by content and both matched by position. The last comparison deliberately assigns the second reading to the wrong text. No game receives marks at inference.
+
+| Postmortem supervision | No selector | First pass | Two passes | Same slots | Two passes minus slots, simultaneous 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier TRAIN · 247 | 0.22071 | 0.22051 | 0.22077 | 0.22072 | +0.00005 (-0.00044, +0.00053) |
+| Original DEV · 246 | 0.20182 | 0.20250 | 0.20259 | 0.20219 | +0.00040 (-0.00028, +0.00108) |
+| Additional priced DEV · 128 | 0.22159 | 0.22251 | 0.22263 | 0.22196 | +0.00067 (-0.00044, +0.00177) |
+| All priced with reports · 374 | 0.20859 | 0.20935 | 0.20945 | 0.20896 | +0.00049 (-0.00008, +0.00106) |
+| All priced DEV · 1,789 | 0.21008 | 0.21037 | 0.21036 | 0.21024 | +0.00012 (-0.00001, +0.00024) |
+
+The two readings changed Brier by +0.00087 (-0.00080, +0.00253) versus no selector on the 374 priced games with reports. Choosing among the nine forecasts on 459 earlier TRAIN triples selected forecasting alone. Its Brier on those 374 DEV games was 0.20710 alone and 0.20249 in the learned blend with lineups.
+
 ### Can Compact Qwen answer before writing?
 
 Give the model exactly the same unmarked home, away and matchup reports. Ask who will win before drafting the column. Average the log odds across four ways to ask using letters, words, digits and yes or no. Reverse both the option order and, where applicable, which answer denotes Home. Fit a new slope and intercept on 459 earlier-season TRAIN forecasts per row. The recalibrated answers only use the model’s own responses on the 375 matched DEV games.
@@ -264,44 +597,16 @@ Ask for the first digit following the decimal point, once for the home team and 
 | Writing alone | 17.0% | 3.3% | 0.24949 | 0.24723 | 0.20857 | 0.20863 |
 | Practice first | 2.8% | 1.6% | 0.24847 | 0.24733 | 0.20848 | 0.20902 |
 | Practice last | 2.2% | 1.7% | 0.24830 | 0.24732 | 0.20847 | 0.20913 |
+| Predict digit · fixed target | 2.3% | 1.3% | 0.24793 | 0.24733 | 0.20837 | 0.20866 |
+| Predict digit · smoothed target | 9.5% | 1.2% | 0.24850 | 0.24733 | 0.20820 | 0.20779 |
+
+Practice first and last optimize the win likelihood of the expected probability, before or after the TRAIN column. The last two rows instead maximize the likelihood of the target digit after the column. Compare 70% outcome plus 30% of 0.5 with the same mixture using the earlier game’s pregame price when available. Only the digit target uses the price. The forecast head still trains on actual outcomes. Changing the digit target moved numeric Brier by +0.00057 versus fixed shrinkage (simultaneous 95% interval -0.00047 to +0.00162).
 
 On 374 priced games, practicing after the column yielded 0.24838 for the numeric response, 0.20849 for its separate forecast head and 0.20911 using the response to adjust the head. Consistency between the two directions can improve even when the model gives nearly every game the same probability.
 
-### Does writing before answering help?
-
-For each adapter, write five columns on each of 459 earlier TRAIN games and all 246 paired DEV games. The model for each TRAIN game predates its season. Generate from unmarked scout reports. The training teachers differ in who selects the important passages. The postmortem teacher can use TRAIN outcomes. Both final writers see only pregame information. Replayed 1,410 pregame forecasts. 1 required another pass at training precision after the faster decoder differed by at least 0.4 percentage points. The largest initial gap was 0.410 points and the largest verified gap was 0.398. The forecast used for scoring stays fixed.
-
-**Writing quality.** Stop at 520 tokens. Count finished attempts out of 1,230. Count games with at least one finished and screened column out of 246. For screened text, measure the share of eight-word sequences from the source, the fraction of repeated four-word sequences, whether both sides are named and the mean count of distinct numbers absent from the scouts. A new number warrants checking and need not be wrong.
-
-| Training and sampling | Finished | Usable games | Copied | Repeated | Both sides | New numbers |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Compact Qwen · 0.2 · postmortem | 32.8% | 180 | 61.1% | 18.7% | 55.3% | 0.2 |
-| Compact Qwen · 0.2 · pregame | 53.3% | 221 | 55.2% | 17.9% | 50.2% | 0.2 |
-
-**Brier after writing.** Ask which side wins in both label orders before and after writing. Compare recalibrating the answer alone with adding it to the independent forecast head. Fit both readouts on earlier TRAIN forecasts. The median uses all five attempts, including capped text. A failed screen falls back to the direct answer. The finished-only check uses the direct answer when none finish. The last column combines the adjusted forecast with lineups using agreement and draft quality. On the same games lineups score 0.19057 and the moneyline scores 0.19131.
-
-| Model | Forecast head | Ask now | After five | Finished only | Adjust now | Adjust after five | Learned blend |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Compact Qwen · 0.2 · postmortem | 0.20159 | 0.25050 | 0.25078 | 0.25003 | 0.20203 | 0.20186 | 0.19116 |
-| Compact Qwen · 0.2 · pregame | 0.20179 | 0.25758 | 0.25632 | 0.26294 | 0.20443 | 0.20408 | 0.19326 |
-
-**Does choosing one draft work better?** Give priority to finished, screened drafts. When none finish, consider all screened drafts. Choose one without seeing its forecast. The agreement rule takes the draft with the highest mean word similarity to the others, inspired by [minimum Bayes risk decoding](https://arxiv.org/abs/2111.09388). The editor uses the predicted probability of a teacher highlight to weight paragraph similarities above each scout’s average. Contrast with a position and length model, the opposite choice and minimizing copying and repetition. All six adjust the head from the same letter and decimal questions. The rightmost column measures how much closer the editor gets to teacher picks than the first usable draft does, on earlier TRAIN games. It is a difference in cosine similarity gaps between chosen and skipped paragraphs. Positive favors the editor.
-
-| Model | First usable | Agreement | Editor | Format | Opposite | Original wording | TRAIN alignment change |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Compact Qwen · 0.2 · postmortem | 0.20180 | 0.20153 | 0.20149 | 0.20110 | 0.20124 | 0.20136 | +0.0115 |
-| Compact Qwen · 0.2 · pregame | 0.20856 | 0.20920 | 0.20752 | 0.20613 | 0.20673 | 0.20763 | +0.0206 |
-
-**What survives the rewrite?** A second reader compares both team assignments to extract the same four basketball advantages from Qwen’s columns as from the scouts. Adjust lineups from 459 earlier out-of-season games when comparing averaged readings. Also fit on all 646 sets of scouts or postmortem teacher columns before applying the same adjustment to student writing. This checks for a [difference between training and generated text](https://arxiv.org/abs/2306.13649). The last column tests an additional adjustment on top of all 12 direct scout signals.
-
-| Model | Scout mean | Draft mean | First usable | Editor | Fit on scouts | Fit on teacher | Add to direct |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Compact Qwen · 0.2 · postmortem | 0.19031 | 0.19203 | 0.19043 | 0.19059 | 0.19280 | 0.19127 | 0.18887 |
-| Compact Qwen · 0.2 · pregame | 0.19031 | 0.19227 | 0.19271 | 0.19125 | 0.19118 | 0.19020 | 0.18981 |
-
 ### Earlier archive and baseline results
 
-The [first 646-teacher study](https://github.com/TommySini/nba-deep-learning-forecasting/blob/c3cf99c242c79b40da9bc0f827b580c813a50d05/docs/autoresearch.md#full-training-split-on-the-mac) preserves the original 246-game report analysis, source and team controls, Brier decomposition, margin and participation experiments, writing objectives and 63-game follow-up. The scorecard retains the paired comparisons. The [646-game replication](https://github.com/TommySini/nba-deep-learning-forecasting/blob/2cb6017a90b5b9aa28bb23a9336c50a2feb3be89/docs/autoresearch.md#full-training-split-on-the-mac) records the frozen rule for the other 129 DEV games, the six statistical models, team exclusions, repeated teacher readings, calibration, source quality and draft selection. Earlier score tables describe the coverage available at the time.
+The [first 646-teacher study](https://github.com/TommySini/nba-deep-learning-forecasting/blob/c3cf99c242c79b40da9bc0f827b580c813a50d05/docs/autoresearch.md#full-training-split-on-the-mac) preserves the original 246-game report analysis, source and team controls, Brier decomposition, margin and participation experiments, writing objectives and 63-game follow-up. The scorecard retains the paired comparisons. The [646-game replication](https://github.com/TommySini/nba-deep-learning-forecasting/blob/2cb6017a90b5b9aa28bb23a9336c50a2feb3be89/docs/autoresearch.md#full-training-split-on-the-mac) records the frozen rule for the other 129 DEV games, the six statistical models, team exclusions, repeated teacher readings, calibration, source quality and draft selection. The [document study](https://github.com/TommySini/nba-deep-learning-forecasting/blob/0940be6ff3ab2368ed5550d4d66e16a0b2a60245/docs/autoresearch.md#full-training-split-on-the-mac) includes the first team publication encoder, the fixed-weight preview replacement for Compact Qwen, and five-way sampling at temperature 0.2. Earlier score tables describe the coverage available at the time.
 
 Render the [aggregate results](../results/local_forecasting.json) without loading private evidence or model weights.
 
