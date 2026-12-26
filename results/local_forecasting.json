@@ -1330,7 +1330,7 @@
       "Shooting adjustment": 0.19943628,
       "Adjusted + scouts": 0.19851523
     },
-    "notes": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "On the 374 priced report games, Qwen4 with a postmortem teacher scored 0.20905 on its own. Combining it with lineups scored 0.20362. Including a separate reading of the scouts gave 0.20593. Lineups adjusted directly from the scouts scored 0.20187.", "With 646 TRAIN report sets, Qwen4’s calibrated winner question scored 0.24918 before writing and 0.24475 after drafting five columns. This experiment changes only the text before the answer.", "Across 2051 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
+    "notes": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "On the 374 priced report games, Qwen4 with a postmortem teacher scored 0.20905 on its own. Combining it with lineups scored 0.20362. Including a separate reading of the scouts gave 0.20593. Lineups adjusted directly from the scouts scored 0.20187.", "With 646 TRAIN report sets, Qwen4’s calibrated winner question scored 0.24918 before writing and 0.24475 after drafting five columns. This experiment changes only the text before the answer.", "Across 2061 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
     "method": "All final base fits use the 13,208 games from 2012–13 to 2022–23. DEV covers 2023–24 through January 15, 2025. TRAIN OOF shows predictions from earlier seasons. The shared-preview tables start in 2015–16 with 9,519 games. The second-stage checks start in 2018–19 with 5,829 after allowing three seasons to fit the combinations. A dash means a complete series is unavailable. The second and fourth columns apply the same mask to every model. The market is blank where prices are incomplete. Comparisons use 10,000 date bootstrap samples and remain exploratory after trying many settings. The snapshots contain historical publisher timestamps. Name masking cannot establish a clean language-model cutoff.",
     "panels": [
       {
@@ -1369,7 +1369,7 @@
       },
       {
         "title": "After comparing forecasts · all priced games",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 1228, "DEV": 1794, "DEV with reports": 1789},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · quoted", "DEV": "DEV", "DEV with reports": "DEV · quoted"},
@@ -1385,7 +1385,7 @@
       },
       {
         "title": "After comparing forecasts · priced games with reports",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 374},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · priced games with reports", "DEV": "DEV", "DEV with reports": "DEV · priced games with reports"},
@@ -1401,7 +1401,7 @@
       },
       {
         "title": "After comparing forecasts · original reports",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 246},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · original reports", "DEV": "DEV", "DEV with reports": "DEV · original reports"},
@@ -1417,7 +1417,7 @@
       },
       {
         "title": "After comparing forecasts · additional priced reports",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games. The TRAIN selection uses the original 2022–23 report cohort, shared with the original and combined groups.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games. The TRAIN selection uses the original 2022–23 report cohort, shared with the original and combined groups.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 247, "DEV": 1794, "DEV with reports": 128},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · additional priced reports", "DEV": "DEV", "DEV with reports": "DEV · additional priced reports"},
@@ -1433,7 +1433,7 @@
       },
       {
         "title": "After comparing forecasts · no team PDF",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 57, "DEV": 1794, "DEV with reports": 124},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · no team PDF", "DEV": "DEV", "DEV with reports": "DEV · no team PDF"},
@@ -1449,7 +1449,7 @@
       },
       {
         "title": "After comparing forecasts · one team PDF",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 146, "DEV": 1794, "DEV with reports": 178},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · one team PDF", "DEV": "DEV", "DEV with reports": "DEV · one team PDF"},
@@ -1465,7 +1465,7 @@
       },
       {
         "title": "After comparing forecasts · two team PDFs",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 44, "DEV": 1794, "DEV with reports": 72},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · two team PDFs", "DEV": "DEV", "DEV with reports": "DEV · two team PDFs"},
@@ -1481,7 +1481,7 @@
       },
       {
         "title": "After comparing forecasts · both team PDFs in the wider index",
-        "note": "Screen 2051 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
+        "note": "Screen 2061 distinct forecasts, including controls, on identical games. The first is selected using 2022–23 predictions, the second by inspecting this DEV group. The lowest DEV score describes the search and is optimistic. The intervals jointly cover all forecasts against lineups and the moneyline across all eight groups. Each of 10,000 resamples draws game dates once for all comparisons. This accounts for the current rows. Other decisions informed by DEV remain exploratory. PDF counts refer to the documents supplied in the scout packet. Models without the full set of reports keep their own fallback for missing games.",
         "archived": false,
         "games": {"TRAIN": 1230, "TRAIN with reports": 51, "DEV": 1794, "DEV with reports": 90},
         "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · both team PDFs in the wider index", "DEV": "DEV", "DEV with reports": "DEV · both team PDFs in the wider index"},
@@ -7112,6 +7112,36 @@
         }
       },
       {
+        "title": "Qwen4 · which parts of the joint training recipe help?",
+        "note": "Compare the same three scouts with and without a postmortem for the TRAIN writer. Class weighting gives home and away wins equal total weight during forecasting and adjusts the column weights within each batch. The soft target mixes in 30% of the pregame quote on TRAIN wherever available. No quote enters a prompt or a prediction. Select using earlier games with reports. For DEV the selected model used blind · both changes. Recalibration and the combination network learn separately from earlier forecasts. Keep the 646 training triples fixed. Replace the 129 additional DEV previews with their scout reports, after replaying all 246 original forecasts. One of the 375 lacks a price.",
+        "archived": false,
+        "games": {"TRAIN": 1230, "TRAIN with reports": 245, "DEV": 1794, "DEV with reports": 374},
+        "labels": {"TRAIN": "TRAIN OOF", "TRAIN with reports": "TRAIN · priced with scouts", "DEV": "DEV", "DEV with reports": "DEV · priced with scouts"},
+        "controls": {
+          "baseline_delta": "Guided · outcome",
+          "choice_delta": "Selected on TRAIN",
+          "fixed_delta": "Lineups and selection · fixed"
+        },
+        "dates": {"DEV with reports": ["2023-10-24", "2025-01-15"]},
+        "models": {
+          "Lineup network · no prices": {"TRAIN": 0.22103979, "TRAIN with reports": 0.21477436, "DEV": 0.20413474, "DEV with reports": 0.20229038, "baseline_delta": {"n": 374, "delta": -0.00932459, "day_ci95": [-0.01882468, -9.726e-05]}, "choice_delta": {"n": 374, "delta": -0.00612859, "day_ci95": [-0.01361233, 0.00089187]}, "fixed_delta": {"n": 374, "delta": -0.00038938, "day_ci95": [-0.00194574, 0.00108511]}, "market_delta": {"n": 374, "delta": 0.00314096, "day_ci95": [-0.00280747, 0.00917644]}},
+          "Cutoff moneyline": {"TRAIN": null, "TRAIN with reports": 0.21454154, "DEV": null, "DEV with reports": 0.19914942, "network_delta": {"n": 374, "delta": -0.00314096, "day_ci95": [-0.00917644, 0.00280747]}, "baseline_delta": {"n": 374, "delta": -0.01246555, "day_ci95": [-0.02369457, -0.00157584]}, "choice_delta": {"n": 374, "delta": -0.00926955, "day_ci95": [-0.01865579, -0.00036594]}, "fixed_delta": {"n": 374, "delta": -0.00353034, "day_ci95": [-0.00971728, 0.00253406]}},
+          "Forecast only": {"TRAIN": 0.22461106, "TRAIN with reports": 0.22059829, "DEV": 0.238262, "DEV with reports": 0.22660097, "network_delta": {"n": 374, "delta": 0.02431059, "day_ci95": [0.00973005, 0.03925796]}, "baseline_delta": {"n": 374, "delta": 0.01498601, "day_ci95": [0.007877, 0.02210382]}, "choice_delta": {"n": 374, "delta": 0.01818201, "day_ci95": [0.00741456, 0.02905059]}, "fixed_delta": {"n": 374, "delta": 0.02392122, "day_ci95": [0.01031588, 0.03781999]}, "market_delta": {"n": 374, "delta": 0.02745156, "day_ci95": [0.01151293, 0.04367823]}},
+          "Guided · outcome": {"TRAIN": 0.22685636, "TRAIN with reports": 0.2222881, "DEV": 0.21726364, "DEV with reports": 0.21161497, "network_delta": {"n": 374, "delta": 0.00932459, "day_ci95": [9.726e-05, 0.01882468]}, "choice_delta": {"n": 374, "delta": 0.003196, "day_ci95": [-0.00057535, 0.00710797]}, "fixed_delta": {"n": 374, "delta": 0.00893521, "day_ci95": [0.00106796, 0.01703772]}, "market_delta": {"n": 374, "delta": 0.01246555, "day_ci95": [0.00157584, 0.02369457]}},
+          "Guided · 30% market target": {"TRAIN": 0.22388695, "TRAIN with reports": 0.21875364, "DEV": 0.21512831, "DEV with reports": 0.21025203, "network_delta": {"n": 374, "delta": 0.00796165, "day_ci95": [-3.717e-05, 0.01630476]}, "baseline_delta": {"n": 374, "delta": -0.00136294, "day_ci95": [-0.00320314, 0.00044697]}, "choice_delta": {"n": 374, "delta": 0.00183306, "day_ci95": [-0.00028284, 0.00398714]}, "fixed_delta": {"n": 374, "delta": 0.00757227, "day_ci95": [0.00096425, 0.014423]}, "market_delta": {"n": 374, "delta": 0.01110261, "day_ci95": [0.00134708, 0.02112]}},
+          "Guided · equal class weight": {"TRAIN": 0.22494837, "TRAIN with reports": 0.22006061, "DEV": 0.21086965, "DEV with reports": 0.20809567, "network_delta": {"n": 374, "delta": 0.00580529, "day_ci95": [-0.00137705, 0.01342999]}, "baseline_delta": {"n": 374, "delta": -0.0035193, "day_ci95": [-0.00813553, 0.00099891]}, "choice_delta": {"n": 374, "delta": -0.0003233, "day_ci95": [-0.00151504, 0.00083616]}, "fixed_delta": {"n": 374, "delta": 0.00541591, "day_ci95": [-0.00034065, 0.01153746]}, "market_delta": {"n": 374, "delta": 0.00894625, "day_ci95": [-0.00015802, 0.01836471]}},
+          "Guided · both changes": {"TRAIN": 0.22527955, "TRAIN with reports": 0.22057203, "DEV": 0.21365203, "DEV with reports": 0.20884014, "network_delta": {"n": 374, "delta": 0.00654976, "day_ci95": [-0.00076118, 0.01424642]}, "baseline_delta": {"n": 374, "delta": -0.00277483, "day_ci95": [-0.00596148, 0.00037613]}, "choice_delta": {"n": 374, "delta": 0.00042117, "day_ci95": [-0.00043857, 0.00131761]}, "fixed_delta": {"n": 374, "delta": 0.00616038, "day_ci95": [0.00028069, 0.01231067]}, "market_delta": {"n": 374, "delta": 0.00969073, "day_ci95": [0.00050917, 0.01922605]}},
+          "Blind · outcome": {"TRAIN": 0.22600995, "TRAIN with reports": 0.22116113, "DEV": 0.22660656, "DEV with reports": 0.21754945, "network_delta": {"n": 374, "delta": 0.01525907, "day_ci95": [0.00354973, 0.02728755]}, "baseline_delta": {"n": 374, "delta": 0.00593449, "day_ci95": [0.00248534, 0.00942295]}, "choice_delta": {"n": 374, "delta": 0.00913049, "day_ci95": [0.00201244, 0.01643278]}, "fixed_delta": {"n": 374, "delta": 0.0148697, "day_ci95": [0.00440098, 0.02565576]}, "market_delta": {"n": 374, "delta": 0.01840004, "day_ci95": [0.005224, 0.03190794]}},
+          "Blind · 30% market target": {"TRAIN": 0.22413993, "TRAIN with reports": 0.2192026, "DEV": 0.21886628, "DEV with reports": 0.21225725, "network_delta": {"n": 374, "delta": 0.00996687, "day_ci95": [0.00075779, 0.01950969]}, "baseline_delta": {"n": 374, "delta": 0.00064228, "day_ci95": [-0.00013153, 0.0014416]}, "choice_delta": {"n": 374, "delta": 0.00383829, "day_ci95": [-0.00016186, 0.00796035]}, "fixed_delta": {"n": 374, "delta": 0.00957749, "day_ci95": [0.00170612, 0.01768617]}, "market_delta": {"n": 374, "delta": 0.01310784, "day_ci95": [0.00222524, 0.02435116]}},
+          "Blind · equal class weight": {"TRAIN": 0.22496818, "TRAIN with reports": 0.2200206, "DEV": 0.21126201, "DEV with reports": 0.20829881, "network_delta": {"n": 374, "delta": 0.00600843, "day_ci95": [-0.0012756, 0.01376857]}, "baseline_delta": {"n": 374, "delta": -0.00331615, "day_ci95": [-0.00783023, 0.00112833]}, "choice_delta": {"n": 374, "delta": -0.00012015, "day_ci95": [-0.00121468, 0.00096829]}, "fixed_delta": {"n": 374, "delta": 0.00561906, "day_ci95": [-0.0002439, 0.01182698]}, "market_delta": {"n": 374, "delta": 0.0091494, "day_ci95": [-2.492e-05, 0.01874484]}},
+          "Blind · both changes": {"TRAIN": 0.22458986, "TRAIN with reports": 0.21979295, "DEV": 0.21290943, "DEV with reports": 0.20841897, "network_delta": {"n": 374, "delta": 0.00612859, "day_ci95": [-0.00089187, 0.01361233]}, "baseline_delta": {"n": 374, "delta": -0.003196, "day_ci95": [-0.00710797, 0.00057535]}, "choice_delta": {"n": 374, "delta": 0.0, "day_ci95": [0.0, 0.0]}, "fixed_delta": {"n": 374, "delta": 0.00573921, "day_ci95": [0.00021671, 0.01166452]}, "market_delta": {"n": 374, "delta": 0.00926955, "day_ci95": [0.00036594, 0.01865579]}},
+          "Selected on TRAIN": {"TRAIN": 0.22527955, "TRAIN with reports": 0.22057203, "DEV": 0.21290943, "DEV with reports": 0.20841897, "network_delta": {"n": 374, "delta": 0.00612859, "day_ci95": [-0.00089187, 0.01361233]}, "baseline_delta": {"n": 374, "delta": -0.003196, "day_ci95": [-0.00710797, 0.00057535]}, "fixed_delta": {"n": 374, "delta": 0.00573921, "day_ci95": [0.00021671, 0.01166452]}, "market_delta": {"n": 374, "delta": 0.00926955, "day_ci95": [0.00036594, 0.01865579]}},
+          "Selected and recalibrated": {"TRAIN": 0.2231096, "TRAIN with reports": 0.21952869, "DEV": 0.21840515, "DEV with reports": 0.21069882, "network_delta": {"n": 374, "delta": 0.00840844, "day_ci95": [-0.00073647, 0.01783525]}, "baseline_delta": {"n": 374, "delta": -0.00091615, "day_ci95": [-0.00426712, 0.00248301]}, "choice_delta": {"n": 374, "delta": 0.00227985, "day_ci95": [-0.00303381, 0.00765022]}, "fixed_delta": {"n": 374, "delta": 0.00801906, "day_ci95": [2.085e-05, 0.01632291]}, "market_delta": {"n": 374, "delta": 0.0115494, "day_ci95": [0.00138223, 0.02211631]}},
+          "Lineups and selection · fixed": {"TRAIN": 0.22067372, "TRAIN with reports": 0.21483296, "DEV": 0.20503316, "DEV with reports": 0.20267976, "network_delta": {"n": 374, "delta": 0.00038938, "day_ci95": [-0.00108511, 0.00194574]}, "baseline_delta": {"n": 374, "delta": -0.00893521, "day_ci95": [-0.01703772, -0.00106796]}, "choice_delta": {"n": 374, "delta": -0.00573921, "day_ci95": [-0.01166452, -0.00021671]}, "market_delta": {"n": 374, "delta": 0.00353034, "day_ci95": [-0.00253406, 0.00971728]}},
+          "Lineups and selection · network": {"TRAIN": 0.22110311, "TRAIN with reports": 0.21529455, "DEV": 0.2049548, "DEV with reports": 0.20208478, "network_delta": {"n": 374, "delta": -0.0002056, "day_ci95": [-0.00144099, 0.00105207]}, "baseline_delta": {"n": 374, "delta": -0.00953019, "day_ci95": [-0.01802321, -0.0012383]}, "choice_delta": {"n": 374, "delta": -0.00633419, "day_ci95": [-0.012685, -0.00035841]}, "fixed_delta": {"n": 374, "delta": -0.00059498, "day_ci95": [-0.0013257, 0.0001471]}, "market_delta": {"n": 374, "delta": 0.00293536, "day_ci95": [-0.0030173, 0.0089728]}}
+        }
+      },
+      {
         "title": "Qwen4 · Article · can the gate learn when to rely on text?",
         "note": "The gate can adjust a global blend by source type, confidence, availability, disagreement with a phrase reader and variation across lineup models. Shrinkage pulls noisy adjustments back toward a fixed blend. The shuffle changes cues within prior seasons and lineup strength bands, keeping the same forecasts. All combination weights learn from earlier out-of-fold forecasts.",
         "archived": true,
@@ -9704,11 +9734,11 @@
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     },
     "reasoning": {
-      "panels": ["Statistics, three scouts and Qwen · 646 TRAIN report sets", "After comparing forecasts · all priced games", "After comparing forecasts · priced games with reports", "After comparing forecasts · original reports", "After comparing forecasts · additional priced reports", "After comparing forecasts · no team PDF", "After comparing forecasts · one team PDF", "After comparing forecasts · two team PDFs", "After comparing forecasts · both team PDFs in the wider index", "Compact Qwen · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · medium · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · grounded · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · medium · Reading the final column · 646 TRAIN triples", "Qwen4 · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · medium · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · grounded · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · medium · Does writing first change the answer?", "Qwen4 · postmortem · 646 TRAIN games · Does writing first change the answer?", "Which side had the edge? · 1,072 TRAIN triples", "Which side had the edge? · 646 TRAIN triples", "Which team has the advantage? · Predict four skills from the preview", "Do six statistical models improve on lineups?", "Qwen4 · Should a writer adjust the statistical ensemble? · original training", "Compact Qwen · Should a writer adjust the statistical ensemble? · original training", "What does the preview add to 17 measurements? · 646 TRAIN teachers", "What does the preview add to 17 measurements? · 1072 TRAIN teachers", "Compact Qwen · When should a forecast use team notes? · 646 TRAIN triples", "Qwen4 · When should a forecast use team notes? · 646 TRAIN triples", "Can source quality tell us when to use the skill forecasts? · 646 TRAIN triples", "Can the reader anticipate measurable basketball advantages? · 646 TRAIN triples", "Compact Qwen · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Qwen4 · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Compact Qwen · Learning which of five drafts to keep", "Compact Qwen · medium · Learning which of five drafts to keep", "Qwen4 · Replace previews with three scouts at fixed weights", "Compact Qwen · Replace previews with three scouts at fixed weights", "Can the teacher rank evidence independent of paragraph order? · wider sample", "Can the teacher rank evidence independent of paragraph order?", "Compact Qwen · Three forecasts and a separate network · 646 training triples", "Qwen4 · Three forecasts and a separate network · 646 training triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Does the correct set of scout judgments matter? · more TRAIN games", "Does the correct set of scout judgments matter?", "Does BGE rely on familiar teams? · more TRAIN games", "Does BGE rely on familiar teams?", "Do the three scouts help on the remaining 129 games?", "What changes against the moneyline on the same games?", "All priced DEV games with both teams’ material", "Do more TRAIN triples improve the same scout adjustment?", "What changes after restoring missing team notes?", "Qwen4 · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Qwen4 · more DEV games · should the gate see the three scouts directly?", "Qwen4 · What does training change in the answer?", "Qwen4 · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Qwen4 · can we correct a preference for the Home label?", "Compact Qwen · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Compact Qwen · more DEV games · should the gate see the three scouts directly?", "Compact Qwen · What does training change in the answer?", "Compact Qwen · Should articles and scouts have separate weights?", "Compact Qwen · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Compact Qwen · Can the text head distinguish games?", "Compact Qwen · How far does the language model get on its own?", "Compact Qwen · can we correct a preference for the Home label?", "Compact Qwen · do team names improve the forecast?", "Compact Qwen · what does four more layers of training change?", "New articles and more scouts · forecasts and learned combinations", "MiniLM · Does it help to read each team’s own notes?", "BGE · Does it help to read each team’s own notes?", "Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Numerical controls · all report deliveries", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "One team PDF · later reports", "One team PDF · all reports", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Team and player ratings · all prices", "Team and player ratings · reports and prices", "Rest, clock changes and player workloads", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Qwen2.5 0.5B · article and three reports", "Qwen4 35B · article and three reports", "Qwen2.5 0.5B · what survives each layer?", "Qwen2.5 0.5B · Can the reader recover pregame strength?", "Qwen2.5 0.5B · are the highlights predictable from format alone?", "Qwen2.5 0.5B · 646 TRAIN triples · how much should each paragraph count?", "Qwen4 35B · what survives each layer?", "Qwen4 35B · Can the reader recover pregame strength?", "Qwen4 35B · are the highlights predictable from format alone?", "Qwen4 35B · 646 TRAIN triples · how much should each paragraph count?", "Frozen compact Qwen · original 183", "Frozen compact Qwen · next 63", "Frozen compact Qwen · all 246", "Compact Qwen · can the gate learn to rank similar games?", "Qwen4 · can the gate learn to rank similar games?", "Team phrases · does limiting seasonal losses help?", "Compact Qwen · does limiting seasonal losses help?", "Qwen4 · does limiting seasonal losses help?", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Do teacher highlights teach the reader to find useful paragraphs?", "Combining lineups with a reader trained on teacher highlights", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Can the scouts add to the shooting adjustment? · 646 TRAIN triples", "Compact Qwen · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Qwen4 · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Does the same text help a different statistical forecast? · 646 TRAIN triples", "Which forecast should cover games without three reports? · 646 TRAIN triples", "Can we infer the missing report adjustment? · 646 TRAIN triples", "Does a hot shooting night change team strength too much?", "Who benefits? · Train the last BGE block", "Can BGE identify an advantage that lineups miss?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Does the scout use details beyond the opening?", "Do observations about a specific team travel across seasons?", "Qwen4 · when should the network trust the article?", "Compact Qwen · when should the network trust the article?", "The six-question reader · when should the network trust the article?", "Can a reader trained on thousands of articles use Claude’s reports?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Compact Qwen · Should more team PDFs mean more trust?", "Compact Qwen · What the three reports add to fixed numbers", "Compact Qwen · should the gate see the three scouts directly?", "Qwen4 · Should more team PDFs mean more trust?", "Qwen4 · What the three reports add to fixed numbers", "Qwen4 · should the gate see the three scouts directly?", "Does the direct reader transfer to other teams? · additional reports", "Does the direct reader transfer to other teams? · expanded training", "Does the direct reader transfer to other teams?", "Can a statistics network explain its prediction through four skills?", "Can the scouts correct the forecast one skill at a time?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "Large DeBERTa · which passages should count?", "How much can one paragraph change the direct forecast?", "Should a claim favor the team it describes as stronger?", "Does the way we obtained an article change how we should use the scouts?", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · DeBERTa large", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "When scouts disagree with the numbers · Large DeBERTa", "Same games and reader · complete inputs or Claude reports", "Which input helps? · three Claude reports", "Which input helps? · original team notes and matchup article", "Compact Qwen · locked model on additional report games", "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · pregame training · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · grounded sampling · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · what can a second reader recover from the writing?", "Compact Qwen · verified archive · does the forecast improve after writing?", "Compact Qwen · verified archive · medium sampling · does the forecast improve after writing?", "Qwen4 · Article · can the gate learn when to rely on text?", "Qwen4 · does answer training carry over to a direct question?", "Qwen4 · can Qwen express a probability in digits?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · which parts of the joint training recipe help?", "Compact Qwen · does learning from repeated highlights help?", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
-      "findings": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "Before Claude read the additional games, freeze twelve weights from 646 TRAIN report sets. On all 129 additions, lineups scored 0.22416 and lineups with scouts scored 0.22873. The paired change was +0.00458 (95% interval -0.00534 to +0.01449). On the 128 priced games the forecasts with scouts scored 0.22891 versus 0.21422 for the moneyline. Earlier DEV analyses included these outcomes. Prices never appear in the model inputs.", "With the postmortem-trained compact Qwen held fixed, swapping the preview for three reports on the same 129 games moved Brier from 0.21912 to 0.22145. The numerical inputs stayed fixed.", "Across 2051 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 246 DEV games with three reports, the frozen adjustment scored 0.19089 versus 0.19057 for lineups and 0.19131 for the market. The change from lineups has a simultaneous 95% interval from -0.00660 to +0.00724.", "On 151 DEV games added since the first 95, the frozen adjustment scored 0.20219 versus 0.19760 for lineups and 0.20322 for the market. The change from lineups has a simultaneous 95% interval from -0.00452 to +0.01370.", "On the same 246 DEV games, Qwen4 scored 0.22287 for forecasting alone, 0.21281 with blind writing and 0.20572 with guided writing. The network combining guided forecasts with lineups scored 0.19358, compared to 0.19057 for lineups and 0.19131 for the market.", "On the same 246 DEV games, Compact Qwen scored 0.20047 for forecasting alone, 0.20172 with blind writing and 0.20182 with guided writing. The network combining guided forecasts with lineups scored 0.19210, compared to 0.19057 for lineups and 0.19131 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
+      "panels": ["Statistics, three scouts and Qwen · 646 TRAIN report sets", "After comparing forecasts · all priced games", "After comparing forecasts · priced games with reports", "After comparing forecasts · original reports", "After comparing forecasts · additional priced reports", "After comparing forecasts · no team PDF", "After comparing forecasts · one team PDF", "After comparing forecasts · two team PDFs", "After comparing forecasts · both team PDFs in the wider index", "Compact Qwen · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · medium · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · grounded · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · Reading the final column · 646 TRAIN triples", "Compact Qwen · pregame · medium · Reading the final column · 646 TRAIN triples", "Qwen4 · postmortem · Reading the final column · 646 TRAIN triples", "Compact Qwen · postmortem · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · medium · Does writing first change the answer?", "Compact Qwen · postmortem · 646 TRAIN games · grounded · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · Does writing first change the answer?", "Compact Qwen · pregame · 646 TRAIN games · medium · Does writing first change the answer?", "Qwen4 · postmortem · 646 TRAIN games · Does writing first change the answer?", "Which side had the edge? · 1,072 TRAIN triples", "Which side had the edge? · 646 TRAIN triples", "Which team has the advantage? · Predict four skills from the preview", "Do six statistical models improve on lineups?", "Qwen4 · Should a writer adjust the statistical ensemble? · original training", "Compact Qwen · Should a writer adjust the statistical ensemble? · original training", "What does the preview add to 17 measurements? · 646 TRAIN teachers", "What does the preview add to 17 measurements? · 1072 TRAIN teachers", "Compact Qwen · When should a forecast use team notes? · 646 TRAIN triples", "Qwen4 · When should a forecast use team notes? · 646 TRAIN triples", "Can source quality tell us when to use the skill forecasts? · 646 TRAIN triples", "Can the reader anticipate measurable basketball advantages? · 646 TRAIN triples", "Compact Qwen · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Qwen4 · Can a preview predict what the postmortem changed? · 646 TRAIN teachers", "Compact Qwen · Learning which of five drafts to keep", "Compact Qwen · medium · Learning which of five drafts to keep", "Qwen4 · Replace previews with three scouts at fixed weights", "Compact Qwen · Replace previews with three scouts at fixed weights", "Can the teacher rank evidence independent of paragraph order? · wider sample", "Can the teacher rank evidence independent of paragraph order?", "Compact Qwen · Three forecasts and a separate network · 646 training triples", "Qwen4 · Three forecasts and a separate network · 646 training triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Compact Qwen · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 246 DEV triples", "Qwen4 · When does disagreement help? · 646 TRAIN and 375 DEV triples", "Does the correct set of scout judgments matter? · more TRAIN games", "Does the correct set of scout judgments matter?", "Does BGE rely on familiar teams? · more TRAIN games", "Does BGE rely on familiar teams?", "Do the three scouts help on the remaining 129 games?", "What changes against the moneyline on the same games?", "All priced DEV games with both teams’ material", "Do more TRAIN triples improve the same scout adjustment?", "What changes after restoring missing team notes?", "Qwen4 · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Qwen4 · more DEV games · should the gate see the three scouts directly?", "Qwen4 · What does training change in the answer?", "Qwen4 · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Qwen4 · can we correct a preference for the Home label?", "Compact Qwen · more DEV games · Adjusted Qwen · should the gate see the three scouts directly?", "Compact Qwen · more DEV games · should the gate see the three scouts directly?", "Compact Qwen · What does training change in the answer?", "Compact Qwen · Should articles and scouts have separate weights?", "Compact Qwen · Does the home advantage drift during fine-tuning? · 646 TRAIN triples", "Compact Qwen · Can the text head distinguish games?", "Compact Qwen · How far does the language model get on its own?", "Compact Qwen · can we correct a preference for the Home label?", "Compact Qwen · do team names improve the forecast?", "Compact Qwen · what does four more layers of training change?", "New articles and more scouts · forecasts and learned combinations", "MiniLM · Does it help to read each team’s own notes?", "BGE · Does it help to read each team’s own notes?", "Three scouts added to lineups", "Three scouts on later deliveries", "Three scouts on the original deliveries", "Frozen directional reader · all deliveries", "Frozen directional reader · after game 118", "Numerical controls · all report deliveries", "Do the new reports beat the numerical controls?", "One team PDF · initial 163 games", "One team PDF · later reports", "One team PDF · all reports", "Can a preview stand in for the scouts?", "Which scouts contribute?", "Which scouts transfer to later games?", "Verified articles · independent text and learned blends", "Verified articles · who will play?", "Verified articles · when is participation news useful?", "Daily player ratings · projected minutes", "Who gets the minutes? · change this game only", "Daily player ratings and lineup network · scout inputs", "Daily player ratings and lineup network · matched prices", "Team and player ratings · all prices", "Team and player ratings · reports and prices", "Rest, clock changes and player workloads", "Does learning the point margin help? · eligible report inputs", "Does learning the point margin help? · matched prices", "Point margins · same inputs, training duration and seeds", "How much PDF text to read · all eligible games", "How much PDF text to read · team PDF supplied", "Raw packet or Claude’s interpretation?", "Team-specific phrases · original and wider pdf packet", "Team-specific phrases · raw packet and claude reports", "Qwen2.5 0.5B · article and three reports", "Qwen4 35B · article and three reports", "Qwen2.5 0.5B · what survives each layer?", "Qwen2.5 0.5B · Can the reader recover pregame strength?", "Qwen2.5 0.5B · are the highlights predictable from format alone?", "Qwen2.5 0.5B · 646 TRAIN triples · how much should each paragraph count?", "Qwen4 35B · what survives each layer?", "Qwen4 35B · Can the reader recover pregame strength?", "Qwen4 35B · are the highlights predictable from format alone?", "Qwen4 35B · 646 TRAIN triples · how much should each paragraph count?", "Frozen compact Qwen · original 183", "Frozen compact Qwen · next 63", "Frozen compact Qwen · all 246", "Compact Qwen · can the gate learn to rank similar games?", "Qwen4 · can the gate learn to rank similar games?", "Team phrases · does limiting seasonal losses help?", "Compact Qwen · does limiting seasonal losses help?", "Qwen4 · does limiting seasonal losses help?", "Three scouts · forecasts and learned combinations", "Qwen4 · Article · train on pregame facts", "Compact Qwen · Article · train on pregame facts", "Fixed writer and trust network · additional games", "Compact Qwen · who gets more weight?", "Do teacher highlights teach the reader to find useful paragraphs?", "Combining lineups with a reader trained on teacher highlights", "Team references · train on words and relative position", "Team references · combine with lineups", "MPNet · 238 additional TRAIN inputs", "MPNet · 140 additional TRAIN inputs", "Can examples teach the reader which side gains?", "Does the frozen reader transfer to new reports?", "What happens across both sets of reports?", "Can recalibration close the gap on all priced games?", "Does recalibration carry over to games with reports?", "Should the calibration depend on report coverage?", "Can the scouts add to the shooting adjustment? · 646 TRAIN triples", "Compact Qwen · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Qwen4 · can reading the paragraphs improve on the three scout judgments? · 646 TRAIN triples", "Does the same text help a different statistical forecast? · 646 TRAIN triples", "Which forecast should cover games without three reports? · 646 TRAIN triples", "Can we infer the missing report adjustment? · 646 TRAIN triples", "Does a hot shooting night change team strength too much?", "Who benefits? · Train the last BGE block", "Can BGE identify an advantage that lineups miss?", "Which pregame facts can a text model recover?", "Do the recovered facts improve lineup probabilities?", "Compact Qwen · can the reports convey team strengths?", "Does the scout use details beyond the opening?", "Do observations about a specific team travel across seasons?", "Qwen4 · when should the network trust the article?", "Compact Qwen · when should the network trust the article?", "The six-question reader · when should the network trust the article?", "Can a reader trained on thousands of articles use Claude’s reports?", "Compact Qwen · additional writing practice", "Which three passages matter to a forecast?", "Compact Qwen · Should more team PDFs mean more trust?", "Compact Qwen · What the three reports add to fixed numbers", "Compact Qwen · should the gate see the three scouts directly?", "Qwen4 · Should more team PDFs mean more trust?", "Qwen4 · What the three reports add to fixed numbers", "Qwen4 · should the gate see the three scouts directly?", "Does the direct reader transfer to other teams? · additional reports", "Does the direct reader transfer to other teams? · expanded training", "Does the direct reader transfer to other teams?", "Can a statistics network explain its prediction through four skills?", "Can the scouts correct the forecast one skill at a time?", "Can the scouts identify who wins each matchup?", "Does the reader need to know who the scout follows?", "Small DeBERTa · which passages should count?", "Large DeBERTa · which passages should count?", "How much can one paragraph change the direct forecast?", "Should a claim favor the team it describes as stronger?", "Does the way we obtained an article change how we should use the scouts?", "Do the four reported advantages help on later deliveries?", "Which side has a measurable advantage? · Compact Qwen", "Which side has a measurable advantage? · DeBERTa large", "Which side has a measurable advantage? · Whole paragraph", "Which side has a measurable advantage? · Relevant sentences", "Which side has a measurable advantage? · Other sentences", "When scouts disagree with the numbers · DeBERTa", "When scouts disagree with the numbers · Large DeBERTa", "Same games and reader · complete inputs or Claude reports", "Which input helps? · three Claude reports", "Which input helps? · original team notes and matchup article", "Compact Qwen · locked model on additional report games", "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · pregame training · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · grounded sampling · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · medium sampling · what can a second reader recover from the writing?", "Compact Qwen · postmortem training · what can a second reader recover from the writing?", "Compact Qwen · verified archive · does the forecast improve after writing?", "Compact Qwen · verified archive · medium sampling · does the forecast improve after writing?", "Qwen4 · which parts of the joint training recipe help?", "Qwen4 · Article · can the gate learn when to rely on text?", "Qwen4 · does answer training carry over to a direct question?", "Qwen4 · can Qwen express a probability in digits?", "Compact Qwen · what changes when the writer has a teacher?", "Compact Qwen · how should the model learn from the postmortem?", "Compact Qwen · do the writing updates compete with the forecast?", "Compact Qwen · ask what each team does better", "Compact Qwen · teaching the writer which team wins each comparison", "Compact Qwen · which parts of the joint training recipe help?", "Compact Qwen · does learning from repeated highlights help?", "Compact Qwen · reading the hidden states of opposing questions", "Compact Qwen · what can the numbers already explain?", "Compact Qwen · preview · how much is known before writing?", "Compact Qwen · three scouts · how much is known before writing?", "Compact Qwen · what changes when the same writer sees different text?", "Compact Qwen · when should the scouts change the forecast?", "Compact Qwen · remove only the prose from team PDFs", "Compact Qwen · three reports with PDF prose", "Compact Qwen · three reports without PDF prose", "Compact Qwen · Article · can the gate learn when to rely on text?", "Compact Qwen · Three scouts · can the gate learn when to rely on text?", "Compact Qwen · let the combiner see player news", "Compact Qwen · does answer training carry over to a direct question?", "Compact Qwen · can Qwen express a probability in digits?", "Compact Qwen · what changes when the model rereads a key passage?", "Compact Qwen · 866 additional pregame readings", "Compact Qwen · Article · can the network preserve lineup calibration?", "Compact Qwen · Three scouts · can the network preserve lineup calibration?", "Learning how much to delegate · three scouts", "Learning how much to delegate · preview", "Learning from point margins · three scouts", "Learning from point margins · preview", "Does it matter whose minutes change?", "Are the scouts more useful than their sources?", "Can pregame language predict which passages the teacher would mark?", "What did the PDF filter leave out?", "Which mentions of each team carry the most information?", "What do the mentions add beyond player availability?", "Which team benefits from the scouts’ observations?", "Does the article imply an advantage for one team?", "Can preview language improve the expected rotation?", "Do revised rotation forecasts help the lineup model?", "How much does each absence matter?", "Do the full lineup networks learn to use the new rotations?", "Does the network use the right player’s information?", "Qwen4 · how should the model learn from close games?", "Qwen4 · can the combiner limit losses in difficult seasons?", "Qwen4-35B-A3B before the scouts", "Qwen4 · which additional training targets help?", "Qwen4 · can model disagreement identify when to trust text?", "Compact Qwen · how should the model learn from close games?", "Compact Qwen · train on how a game unfolds", "Compact Qwen · do explicit injury links help the full reading?", "Compact Qwen · can the reader learn the direction of an absence?", "Compact Qwen · can the combiner limit losses in difficult seasons?", "Compact Qwen · which additional training targets help?", "Compact Qwen · can model disagreement identify when to trust text?", "Can the reader connect an anonymous person to the right team?", "What does giving one reader the full packet change?", "Can the model tell which absence matters?", "Can previews anticipate which factors matter?", "Does the gate help against the market?", "Does the gate help on two-PDF games?", "Which team benefits from the preview?", "Do the text readings add to statistics?", "When should the network trust Qwen4?", "Qwen2.5-0.5B before the scouts", "More previews and the importance of an absence"],
+      "findings": ["With 646 sets of TRAIN reports, adjusting for shooting and adding three scouts scores 0.19852. Across 1,000 matched shuffles of the DEV readings, 88 match or beat the real reports. On the 128 additional priced matchups the combination scores 0.22277 versus 0.21422 for the market. Keeping the original lineups on games without reports gives 0.20343 across 1,789 priced games versus 0.20142.", "Before Claude read the additional games, freeze twelve weights from 646 TRAIN report sets. On all 129 additions, lineups scored 0.22416 and lineups with scouts scored 0.22873. The paired change was +0.00458 (95% interval -0.00534 to +0.01449). On the 128 priced games the forecasts with scouts scored 0.22891 versus 0.21422 for the moneyline. Earlier DEV analyses included these outcomes. Prices never appear in the model inputs.", "With the postmortem-trained compact Qwen held fixed, swapping the preview for three reports on the same 129 games moved Brier from 0.21912 to 0.22145. The numerical inputs stayed fixed.", "Across 2061 distinct forecasts and eight groups, no gain over either lineups or the market survives the joint date intervals. The lowest Brier on 1,789 priced games is 0.20232. On 374 priced games with reports the lowest is 0.19644. These minima were selected on DEV and can flatter performance.", "The corrected snapshot supplies text for 13,019 TRAIN games and every DEV game. Of the 614 affected games, 365 now have another preview, 196 use a team source and 53 retain only numerical inputs. No retired edition belongs to the three-scout cohort.", "Two injury counts changed under the earlier schedule. Refit all 18 price-free lineup variants on the affected folds. The same five made the ensemble. The lineup score moved from 0.20419 to 0.20422 on 1,789 quoted DEV games. One pending scout packet changed before generation. Earlier runs retain their original clocks and source editions.", "On 246 DEV games with three reports, the frozen adjustment scored 0.19089 versus 0.19057 for lineups and 0.19131 for the market. The change from lineups has a simultaneous 95% interval from -0.00660 to +0.00724.", "On 151 DEV games added since the first 95, the frozen adjustment scored 0.20219 versus 0.19760 for lineups and 0.20322 for the market. The change from lineups has a simultaneous 95% interval from -0.00452 to +0.01370.", "On the same 246 DEV games, Qwen4 scored 0.22287 for forecasting alone, 0.21281 with blind writing and 0.20572 with guided writing. The network combining guided forecasts with lineups scored 0.19358, compared to 0.19057 for lineups and 0.19131 for the market.", "On the same 246 DEV games, Compact Qwen scored 0.20047 for forecasting alone, 0.20172 with blind writing and 0.20182 with guided writing. The network combining guided forecasts with lineups scored 0.19210, compared to 0.19057 for lineups and 0.19131 for the market.", "The default tables use the corrected source and injury deadlines. Select Include earlier runs to inspect prior estimates. All DEV findings are exploratory."],
       "search": {
-        "total": 2601,
-        "distinct": 2051,
+        "total": 2614,
+        "distinct": 2061,
         "dates": 237,
         "weeks": 38,
         "date_critical": 4.66494792,
@@ -9751,7 +9781,7 @@
             "lineups": 0.20229038,
             "market": 0.19914942,
             "better_lineups": 0,
-            "below_lineups": 730,
+            "below_lineups": 731,
             "weekly_lineups": 0,
             "better_price": 0,
             "below_price": 64,
@@ -9809,7 +9839,7 @@
             "lineups": 0.22481505,
             "market": 0.21422156,
             "better_lineups": 0,
-            "below_lineups": 1168,
+            "below_lineups": 1178,
             "weekly_lineups": 0,
             "better_price": 0,
             "below_price": 30,
@@ -9867,7 +9897,7 @@
             "lineups": 0.20219669,
             "market": 0.19590228,
             "better_lineups": 0,
-            "below_lineups": 793,
+            "below_lineups": 794,
             "weekly_lineups": 0,
             "better_price": 0,
             "below_price": 59,
@@ -9896,7 +9926,7 @@
             "lineups": 0.18742956,
             "market": 0.1878471,
             "better_lineups": 0,
-            "below_lineups": 1029,
+            "below_lineups": 1034,
             "weekly_lineups": 4,
             "flagged": [
               {
@@ -9957,7 +9987,7 @@
               }
             ],
             "better_price": 0,
-            "below_price": 1237,
+            "below_price": 1243,
             "weekly_price": 0,
             "train_pick": {
               "name": "Compact Qwen · pregame training · medium sampling · what can a second reader recover from the writing? / Reverse the two teams in Qwen",
@@ -9983,7 +10013,7 @@
             "lineups": 0.18388993,
             "market": 0.18092873,
             "better_lineups": 0,
-            "below_lineups": 809,
+            "below_lineups": 810,
             "weekly_lineups": 3,
             "flagged": [
               {
@@ -141959,6 +141989,2274 @@
                 "small-guided-medium__bag__bag_repeat": [-0.00017479443066249152, -0.0036379361086213407, 0.0032883472472963575],
                 "small-guided-medium__market": [0.0027156144864401476, -0.009389215960684746, 0.01482044493356504],
                 "small-guided-medium__bag__market": [0.0017371783395092148, -0.009105354013281788, 0.012579710692300218]
+              }
+            }
+          },
+          "handoff": {
+            "646": {
+              "n": 459,
+              "questions": 508,
+              "games": 327,
+              "measured": 459,
+              "gap": {
+                "teacher": 0.04464365134088217,
+                "control": 0.029427052938637035,
+                "q4-guided": 0.015211760209971472,
+                "small-blind": 0.029491443990413094,
+                "small-blind-medium": 0.011292385849920048,
+                "small-guided": 0.02925004121600607,
+                "small-guided-grounded": 0.008771423088427838,
+                "small-guided-medium": 0.008550211651374236
+              },
+              "fraction": {
+                "q4-guided": 0.503440366972477,
+                "small-blind": 0.5175840978593272,
+                "small-blind-medium": 0.48241590214067276,
+                "small-guided": 0.4912079510703364,
+                "small-guided-grounded": 0.4908256880733945,
+                "small-guided-medium": 0.4822884811416921
+              },
+              "words": {
+                "contrasts": 3,
+                "max_t": 2.391720593901735,
+                "intervals": {
+                  "teachers": [0.015216598402245136, 0.011619352821931377, 0.018813843982558896],
+                  "wording__small-guided": [-0.00024140277440702312, -0.0064839062629576324, 0.006001100714143587],
+                  "wording__small-guided-medium": [-0.0027421741985458113, -0.005096557521595412, -0.00038779087549621095]
+                }
+              },
+              "skill": {
+                "contrasts": 2,
+                "max_t": 2.248561268899387,
+                "intervals": {
+                  "small-guided": [-0.02637614678899082, -0.09113124214872628, 0.03837894857074464],
+                  "small-guided-medium": [-0.00012742099898063394, -0.08196790255632744, 0.08171306055836616]
+                }
+              }
+            }
+          }
+        },
+        "rule-q4-recipes": {
+          "writing": {
+            "n": 459,
+            "loss": {
+              "guided_ordinary": 1.627271740364722,
+              "guided_ordinary_blind": 1.6368076885008052,
+              "guided_ordinary_guided": 1.6177357922286388,
+              "blind_ordinary": 1.6379516049981477,
+              "blind_ordinary_blind": 1.647130871649155,
+              "blind_ordinary_guided": 1.6287723383471397,
+              "guided_smooth": 1.6262539538305902,
+              "guided_smooth_blind": 1.6360341731073398,
+              "guided_smooth_guided": 1.6164737345538405,
+              "blind_smooth": 1.633294097779935,
+              "blind_smooth_blind": 1.642724120946019,
+              "blind_smooth_guided": 1.623864074613851,
+              "guided_balanced-joint": 1.628431812742728,
+              "guided_balanced-joint_blind": 1.637990897267507,
+              "guided_balanced-joint_guided": 1.6188727282179485,
+              "blind_balanced-joint": 1.6348456514607934,
+              "blind_balanced-joint_blind": 1.6440431953913826,
+              "blind_balanced-joint_guided": 1.6256481075302047,
+              "guided_balanced-joint-smooth": 1.6270979973685258,
+              "guided_balanced-joint-smooth_blind": 1.6366775718278075,
+              "guided_balanced-joint-smooth_guided": 1.6175184229092443,
+              "blind_balanced-joint-smooth": 1.6339312123816112,
+              "blind_balanced-joint-smooth_blind": 1.6432755734235216,
+              "blind_balanced-joint-smooth_guided": 1.6245868513397004
+            },
+            "bands": {
+              "contrasts": 28,
+              "max_t": 3.064327613229895,
+              "intervals": {
+                "guided_smooth__guided_ordinary_blind": [-0.0007735153934653307, -0.0017725730494396567, 0.00022554226250899535],
+                "guided_smooth__guided_ordinary_guided": [-0.0012620576747984188, -0.0022200254475487693, -0.0003040899020480681],
+                "guided_balanced-joint__guided_ordinary_blind": [0.0011832087667019396, 0.00023641551066442233, 0.0021300020227394568],
+                "guided_balanced-joint__guided_ordinary_guided": [0.0011369359893095667, 7.310822235558241e-06, 0.002266561156383575],
+                "guided_balanced-joint-smooth__guided_ordinary_blind": [-0.00013011667299800726, -0.001348909406588651, 0.0010886760605926362],
+                "guided_balanced-joint-smooth__guided_ordinary_guided": [-0.00021736931939475085, -0.0013965661878889415, 0.0009618275490994397],
+                "blind_smooth__blind_ordinary_blind": [-0.004406750703136216, -0.005475246520086862, -0.00333825488618557],
+                "blind_smooth__blind_ordinary_guided": [-0.004908263733288798, -0.005959656216889471, -0.0038568712496881256],
+                "blind_balanced-joint__blind_ordinary_blind": [-0.003087676257772787, -0.0039182685615359375, -0.0022570839540096365],
+                "blind_balanced-joint__blind_ordinary_guided": [-0.0031242308169350517, -0.003989092333745801, -0.002259369300124303],
+                "blind_balanced-joint-smooth__blind_ordinary_blind": [-0.003855298225633715, -0.004712177008400488, -0.002998419442866941],
+                "blind_balanced-joint-smooth__blind_ordinary_guided": [-0.004185487007439352, -0.00513449593115701, -0.0032364780837216933],
+                "guided_ordinary__blind_ordinary_blind": [-0.01032318314834994, -0.012738268586263497, -0.007908097710436383],
+                "guided_ordinary__blind_ordinary_guided": [-0.011036546118500754, -0.013411793783231925, -0.008661298453769582],
+                "guided_smooth__blind_smooth_blind": [-0.006689947838679059, -0.008996662377072005, -0.004383233300286114],
+                "guided_smooth__blind_smooth_guided": [-0.0073903400600103565, -0.009680257800536732, -0.005100422319483981],
+                "guided_balanced-joint__blind_balanced-joint_blind": [-0.00605229812387522, -0.008405967011018325, -0.003698629236732114],
+                "guided_balanced-joint__blind_balanced-joint_guided": [-0.006775379312256138, -0.009135913304204971, -0.0044148453203073056],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth_blind": [-0.006598001595714234, -0.009030042836091101, -0.004165960355337367],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth_guided": [-0.0070684284304561385, -0.009443758174542804, -0.004693098686369473],
+                "guided_balanced-joint-smooth__guided_balanced-joint_blind": [-0.001313325439699947, -0.002583455402347641, -4.319547705225295e-05],
+                "guided_balanced-joint-smooth__guided_balanced-joint_guided": [-0.0013543053087043176, -0.002637685125478927, -7.092549192970823e-05],
+                "guided_balanced-joint-smooth__guided_smooth_blind": [0.0006433987204673235, -0.00026466845397006816, 0.0015514658949047151],
+                "guided_balanced-joint-smooth__guided_smooth_guided": [0.0010446883554036679, 8.27090673389668e-05, 0.002006667643468369],
+                "blind_balanced-joint-smooth__blind_balanced-joint_blind": [-0.0007676219678609276, -0.0017098180392756284, 0.00017457410355377324],
+                "blind_balanced-joint-smooth__blind_balanced-joint_guided": [-0.0010612561905043, -0.0018856617258877482, -0.00023685065512085192],
+                "blind_balanced-joint-smooth__blind_smooth_blind": [0.0005514524775024989, -0.0003708072555003659, 0.0014737122105053639],
+                "blind_balanced-joint-smooth__blind_smooth_guided": [0.0007227767258494479, -0.0002159464186855712, 0.001661499870384467]
+              }
+            }
+          },
+          "admissions": {
+            "2022": {
+              "selected": "guided_balanced-joint-smooth",
+              "n": 212,
+              "weight": 0.2778932457643847,
+              "slope": 0.7643597851933788,
+              "bias": 0.1342301434777381,
+              "gate": 0.2337926922729466
+            },
+            "2023": {
+              "selected": "blind_balanced-joint-smooth",
+              "n": 459,
+              "weight": 0.21326076592830992,
+              "slope": 0.7884507009982179,
+              "bias": 0.24718026301589924,
+              "gate": 0.14701314411492583
+            }
+          },
+          "schedule": ["ordinary", "smooth", "balanced-joint", "balanced-joint-smooth"],
+          "oof": {
+            "n": 9519,
+            "scores": {
+              "plain": 0.2232337655581177,
+              "guided_ordinary": 0.2239361344799231,
+              "blind_ordinary": 0.2200147449555539,
+              "guided_smooth": 0.21987449208134188,
+              "blind_smooth": 0.22201387427920607,
+              "guided_balanced-joint": 0.21767414100300966,
+              "blind_balanced-joint": 0.21807485755606829,
+              "guided_balanced-joint-smooth": 0.21919439464036655,
+              "blind_balanced-joint-smooth": 0.22093690178149597,
+              "lineup": 0.21496491600047504,
+              "player": 0.21500830805949867
+            },
+            "bands": {
+              "contrasts": 20,
+              "max_t": 2.7421348657565665,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.00406164239858125, -0.004946527069359802, -0.003176757727802699],
+                "guided_balanced-joint__guided_ordinary": [-0.0062619934769134996, -0.009301599348505357, -0.003222387605321643],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.0047417398395566655, -0.007671709801096582, -0.0018117698780167491],
+                "blind_smooth__blind_ordinary": [0.0019991293236521082, -0.0010424289496002936, 0.0050406875969045105],
+                "blind_balanced-joint__blind_ordinary": [-0.0019398873994856524, -0.0034962520862058446, -0.00038352271276546],
+                "blind_balanced-joint-smooth__blind_ordinary": [0.00092215682594205, -0.0021862298067635345, 0.004030543458647635],
+                "guided_ordinary__blind_ordinary": [0.003921389524369221, 0.003083117040006632, 0.00475966200873181],
+                "guided_smooth__blind_smooth": [-0.002139382197864125, -0.004996337294099559, 0.0007175728983713089],
+                "guided_balanced-joint__blind_balanced-joint": [-0.00040071655305862154, -0.001644641607529228, 0.0008432085014119848],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [-0.0017425071411294709, -0.0032488452823183278, -0.00023616899994061396],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0015202536373568384, 0.0004290697445394618, 0.0026114375301742147],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0006800974409754025, -0.0027935885836580447, 0.0014333937017072394],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.002862044225427672, 0.0010061922347989402, 0.004717896216056404],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.001076972497710059, -0.0025073854241164286, 0.00035344042869631044],
+                "guided_ordinary__plain": [0.0007023689218054519, 1.9308329083733244e-05, 0.0013854295145271705],
+                "guided_smooth__plain": [-0.003359273476775796, -0.004199000242768503, -0.002519546710783089],
+                "guided_balanced-joint__plain": [-0.005559624555108041, -0.008485300707665068, -0.002633948402551014],
+                "guided_balanced-joint-smooth__plain": [-0.004039370917751226, -0.00682540419655762, -0.0012533376389448321],
+                "guided_ordinary__lineup": [0.008971218479448088, 0.005840739619000203, 0.012101697339895974],
+                "guided_balanced-joint-smooth__lineup": [0.004229478639891488, 0.001685709322725762, 0.006773247957057214]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.6943675662348379,
+                "log": 0.6404605667194964,
+                "bias": 0.06932126523967752,
+                "dispersion": 0.1932956623672341,
+                "balanced": 0.23998379764492572,
+                "n": 9519
+              },
+              "guided_ordinary": {
+                "auc": 0.6965979604965956,
+                "log": 0.6422252663301056,
+                "bias": 0.0798965426251309,
+                "dispersion": 0.1892507934289515,
+                "balanced": 0.2420786786119767,
+                "n": 9519
+              },
+              "blind_ordinary": {
+                "auc": 0.6988100388603429,
+                "log": 0.632088186672786,
+                "bias": 0.05617441336454765,
+                "dispersion": 0.19296282874198614,
+                "balanced": 0.23502697888283178,
+                "n": 9519
+              },
+              "guided_smooth": {
+                "auc": 0.6971452972028177,
+                "log": 0.6315416167056117,
+                "bias": 0.04933879193228097,
+                "dispersion": 0.19488273041094234,
+                "balanced": 0.2340140785522048,
+                "n": 9519
+              },
+              "blind_smooth": {
+                "auc": 0.6863949689810243,
+                "log": 0.6355114513484359,
+                "bias": -0.024657178974640703,
+                "dispersion": 0.20577212352497268,
+                "balanced": 0.2267678142822938,
+                "n": 9519
+              },
+              "guided_balanced-joint": {
+                "auc": 0.6988210554336849,
+                "log": 0.625387061402438,
+                "bias": -0.026293995368989798,
+                "dispersion": 0.20188504933574547,
+                "balanced": 0.22209669450834002,
+                "n": 9519
+              },
+              "blind_balanced-joint": {
+                "auc": 0.6963608901463352,
+                "log": 0.6268297871896396,
+                "bias": 0.0023408432883748054,
+                "dispersion": 0.20299183918349506,
+                "balanced": 0.22613122948931297,
+                "n": 9519
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.694923666636418,
+                "log": 0.6291600682619426,
+                "bias": -0.022195807559808434,
+                "dispersion": 0.20587563182598193,
+                "balanced": 0.22412845007997062,
+                "n": 9519
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.6951845048494101,
+                "log": 0.6328934767421546,
+                "bias": -0.0508236324465291,
+                "dispersion": 0.2033128777862337,
+                "balanced": 0.22227105275227227,
+                "n": 9519
+              },
+              "lineup": {
+                "auc": 0.7033032237692686,
+                "log": 0.6194139391137131,
+                "bias": 0.0015554227262786213,
+                "dispersion": 0.19872971064949108,
+                "balanced": 0.2228904735952273,
+                "n": 9519
+              },
+              "player": {
+                "auc": 0.7032081072607824,
+                "log": 0.6195192879606305,
+                "bias": 0.001693648950656046,
+                "dispersion": 0.19877807026951008,
+                "balanced": 0.22294882900935056,
+                "n": 9519
+              }
+            }
+          },
+          "early": {
+            "n": 1230,
+            "scores": {
+              "plain": 0.22461105725169542,
+              "guided_ordinary": 0.22685635899100062,
+              "blind_ordinary": 0.22600995007730834,
+              "guided_smooth": 0.2238869541229807,
+              "blind_smooth": 0.22413992548568648,
+              "guided_balanced-joint": 0.22494837278688204,
+              "blind_balanced-joint": 0.22496818450414088,
+              "guided_balanced-joint-smooth": 0.22527954843432932,
+              "blind_balanced-joint-smooth": 0.2245898594893366,
+              "choice": 0.22527954843432932,
+              "rescaled": 0.22310960432188776,
+              "fixed": 0.22067372102475763,
+              "gate": 0.2211031099081395,
+              "lineup": 0.22103979340648194,
+              "player": 0.22102240795638192
+            },
+            "bands": {
+              "contrasts": 27,
+              "max_t": 2.7517982658751134,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.0029694048680199174, -0.005742029635490076, -0.00019678010054975876],
+                "guided_balanced-joint__guided_ordinary": [-0.0019079862041186148, -0.007030679613856472, 0.003214707205619243],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.0015768105566713354, -0.008231932550208754, 0.005078311436866084],
+                "blind_smooth__blind_ordinary": [-0.0018700245916218284, -0.0033928359776208726, -0.0003472132056227843],
+                "blind_balanced-joint__blind_ordinary": [-0.0010417655731673765, -0.005965818366421141, 0.0038822872200863882],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.001420090587971727, -0.006730409932463105, 0.0038902287565196502],
+                "guided_ordinary__blind_ordinary": [0.0008464089136923006, 6.717779723062231e-05, 0.001625640030153979],
+                "guided_smooth__blind_smooth": [-0.0002529713627057886, -0.0010186497445233587, 0.0005127070191117817],
+                "guided_balanced-joint__blind_balanced-joint": [-1.981171725893659e-05, -0.0005825726806726299, 0.0005429492461547567],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.0006896889449926933, -9.018440182222674e-05, 0.0014695622918076134],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.00033117564744727923, -0.0013036769690339869, 0.001966028263928545],
+                "guided_balanced-joint-smooth__guided_smooth": [0.0013925943113485817, -0.002544661114961582, 0.005329849737658746],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [-0.0003783250148043506, -0.0010362502820810819, 0.0002796002524723806],
+                "blind_balanced-joint-smooth__blind_smooth": [0.00044993400365010017, -0.0034225375972650003, 0.0043224056045652005],
+                "guided_ordinary__plain": [0.0022453017393051808, -0.0015424624851112282, 0.006033065963721589],
+                "guided_smooth__plain": [-0.0007241031287147374, -0.002089639220030786, 0.0006414329626013114],
+                "guided_balanced-joint__plain": [0.00033731553518656605, -0.001373089876012353, 0.002047720946385485],
+                "guided_balanced-joint-smooth__plain": [0.0006684911826338453, -0.0024461328072181124, 0.003783115172485803],
+                "choice__guided_ordinary": [-0.0015768105566713354, -0.008231932550208754, 0.005078311436866084],
+                "rescaled__choice": [-0.0021699441124414885, -0.005334649075564364, 0.0009947608506813872],
+                "gate__fixed": [0.00042938888338187893, -0.0003455659991902984, 0.0012043437659540563],
+                "gate__lineup": [6.331650165758237e-05, -0.0017625442929425914, 0.001889177296257756],
+                "gate__player": [8.07019517576143e-05, -0.0017320667743529422, 0.0018934706778681706],
+                "guided_ordinary__lineup": [0.005816565584518693, -0.0031253908331032067, 0.014758522002140593],
+                "guided_balanced-joint-smooth__lineup": [0.004239755027847352, -0.001850673869834109, 0.010330183925528813],
+                "choice__lineup": [0.004239755027847352, -0.001850673869834109, 0.010330183925528813],
+                "rescaled__lineup": [0.002069810915405867, -0.004469474443451919, 0.008609096274263652]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.6644708270905261,
+                "log": 0.6418261650006748,
+                "bias": 0.004797548364575355,
+                "dispersion": 0.17468585832727382,
+                "balanced": 0.2361699234444944,
+                "n": 1230
+              },
+              "guided_ordinary": {
+                "auc": 0.665282392026578,
+                "log": 0.6482519587602893,
+                "bias": 0.05336145068087228,
+                "dispersion": 0.16902649301035863,
+                "balanced": 0.24563713833780157,
+                "n": 1230
+              },
+              "blind_ordinary": {
+                "auc": 0.6658496732026143,
+                "log": 0.6459761937806334,
+                "bias": 0.04489192113401452,
+                "dispersion": 0.17012155687247,
+                "balanced": 0.24350686110038713,
+                "n": 1230
+              },
+              "guided_smooth": {
+                "auc": 0.6678175146027403,
+                "log": 0.6404252986297992,
+                "bias": 0.01728848516335335,
+                "dispersion": 0.1735067303569317,
+                "balanced": 0.23724552360809711,
+                "n": 1230
+              },
+              "blind_smooth": {
+                "auc": 0.6682762252187697,
+                "log": 0.6412130893430799,
+                "bias": 0.02597059777718258,
+                "dispersion": 0.172418517809341,
+                "balanced": 0.23878289144823406,
+                "n": 1230
+              },
+              "guided_balanced-joint": {
+                "auc": 0.6649892515145593,
+                "log": 0.6422681694939989,
+                "bias": -0.015517679383841965,
+                "dispersion": 0.17745510170047193,
+                "balanced": 0.23345171012714394,
+                "n": 1230
+              },
+              "blind_balanced-joint": {
+                "auc": 0.6659297439906195,
+                "log": 0.6422287879109759,
+                "bias": -0.021005215471595284,
+                "dispersion": 0.17751171220507653,
+                "balanced": 0.23264723849639607,
+                "n": 1230
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.6675773022387249,
+                "log": 0.6426691593740774,
+                "bias": -0.03574676247147035,
+                "dispersion": 0.17730124946476358,
+                "balanced": 0.23078024683247977,
+                "n": 1230
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.6676573730267301,
+                "log": 0.6412116314657028,
+                "bias": -0.02625082571332049,
+                "dispersion": 0.17616505968792917,
+                "balanced": 0.23150271533296785,
+                "n": 1230
+              },
+              "choice": {
+                "auc": 0.6675773022387249,
+                "log": 0.6426691593740774,
+                "bias": -0.03574676247147035,
+                "dispersion": 0.17730124946476358,
+                "balanced": 0.23078024683247977,
+                "n": 1230
+              },
+              "rescaled": {
+                "auc": 0.6675773022387249,
+                "log": 0.6372512694611638,
+                "bias": -0.014081380722287151,
+                "dispersion": 0.14129683984412508,
+                "balanced": 0.23211869655295347,
+                "n": 1230
+              },
+              "fixed": {
+                "auc": 0.6820646863396521,
+                "log": 0.6318169424941633,
+                "bias": -0.02237911442677576,
+                "dispersion": 0.18178602372789443,
+                "balanced": 0.22788644973952565,
+                "n": 1230
+              },
+              "gate": {
+                "auc": 0.680061559507524,
+                "log": 0.6328553163154271,
+                "bias": -0.023480655888960866,
+                "dispersion": 0.17654338974937092,
+                "balanced": 0.22824042512303863,
+                "n": 1230
+              },
+              "lineup": {
+                "auc": 0.6815734045556208,
+                "log": 0.6325528891361643,
+                "bias": -0.01723475165550059,
+                "dispersion": 0.18896888916169163,
+                "balanced": 0.2288990799318375,
+                "n": 1230
+              },
+              "player": {
+                "auc": 0.681687403643628,
+                "log": 0.6324919184791996,
+                "bias": -0.017250490629643234,
+                "dispersion": 0.1889594653514014,
+                "balanced": 0.22887934784620478,
+                "n": 1230
+              }
+            }
+          },
+          "paired_early": {
+            "n": 247,
+            "scores": {
+              "plain": 0.22024235993822308,
+              "guided_ordinary": 0.22241480998529703,
+              "blind_ordinary": 0.2212246827948063,
+              "guided_smooth": 0.21851387578731407,
+              "blind_smooth": 0.2190702197619216,
+              "guided_balanced-joint": 0.2196245069430423,
+              "blind_balanced-joint": 0.2195490782583078,
+              "guided_balanced-joint-smooth": 0.21994298088649286,
+              "blind_balanced-joint-smooth": 0.21923681110354404,
+              "choice": 0.21994298088649286,
+              "rescaled": 0.2193067288694071,
+              "fixed": 0.21413793719538637,
+              "gate": 0.2146106960808336,
+              "lineup": 0.21404599375707836,
+              "player": 0.21396625266676805
+            },
+            "bands": {
+              "contrasts": 27,
+              "max_t": 2.744292608501757,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.0039009341979829555, -0.011407854401043919, 0.0036059860050780077],
+                "guided_balanced-joint__guided_ordinary": [-0.002790303042254739, -0.014474028804325136, 0.008893422719815658],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.002471829098804147, -0.018806000040017784, 0.01386234184240949],
+                "blind_smooth__blind_ordinary": [-0.0021544630328846877, -0.006264360316768147, 0.001955434250998772],
+                "blind_balanced-joint__blind_ordinary": [-0.0016756045364984672, -0.012961937205790476, 0.00961072813279354],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.0019878716912622146, -0.014955688369379763, 0.010979944986855334],
+                "guided_ordinary__blind_ordinary": [0.001190127190490756, -0.0005115004334002899, 0.002891754814381802],
+                "guided_smooth__blind_smooth": [-0.0005563439746075117, -0.0027698531561034644, 0.0016571652068884408],
+                "guided_balanced-joint__blind_balanced-joint": [7.542868473448455e-05, -0.0011772393461357098, 0.001328096715604679],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.000706169782948823, -0.0013396230783535683, 0.002751962644251214],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.00031847394345059136, -0.00447532358323978, 0.005112271470140963],
+                "guided_balanced-joint-smooth__guided_smooth": [0.001429105099178808, -0.007473086554283253, 0.010331296752640868],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [-0.00031226715476374714, -0.0023451647162767712, 0.001720630406749277],
+                "blind_balanced-joint-smooth__blind_smooth": [0.00016659134162247323, -0.008862600779001552, 0.0091957834622465],
+                "guided_ordinary__plain": [0.002172450047073945, -0.00629230057797976, 0.01063720067212765],
+                "guided_smooth__plain": [-0.0017284841509090105, -0.0037628159710335358, 0.00030584766921551453],
+                "guided_balanced-joint__plain": [-0.0006178529951807938, -0.004314204218598013, 0.0030784982282364252],
+                "guided_balanced-joint-smooth__plain": [-0.00029937905173020243, -0.008475971446879494, 0.00787721334341909],
+                "choice__guided_ordinary": [-0.002471829098804147, -0.018806000040017784, 0.01386234184240949],
+                "rescaled__choice": [-0.000636252017085768, -0.0075100342732705525, 0.0062375302390990164],
+                "gate__fixed": [0.00047275888544721635, -0.00144412282754278, 0.0023896405984372127],
+                "gate__lineup": [0.0005647023237552364, -0.0041132600776493155, 0.005242664725159788],
+                "gate__player": [0.0006444434140655268, -0.004023911435198086, 0.0053127982633291385],
+                "guided_ordinary__lineup": [0.00836881622821867, -0.010830954992351479, 0.02756858744878882],
+                "guided_balanced-joint-smooth__lineup": [0.0058969871294145245, -0.008205241305911257, 0.019999215564740307],
+                "choice__lineup": [0.0058969871294145245, -0.008205241305911257, 0.019999215564740307],
+                "rescaled__lineup": [0.005260735112328759, -0.008592151618509746, 0.019113621843167262]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.6754315535929346,
+                "log": 0.6336076220044831,
+                "bias": 0.015619062400057282,
+                "dispersion": 0.17093086727917473,
+                "balanced": 0.23103106770360174,
+                "n": 247
+              },
+              "guided_ordinary": {
+                "auc": 0.6802488960256925,
+                "log": 0.6409314914242363,
+                "bias": 0.06674044950288327,
+                "dispersion": 0.16607938364242114,
+                "balanced": 0.2397189757919833,
+                "n": 247
+              },
+              "blind_ordinary": {
+                "auc": 0.6815201391676704,
+                "log": 0.6376743027041988,
+                "bias": 0.05785160406157075,
+                "dispersion": 0.16681080213610402,
+                "balanced": 0.2373660895525726,
+                "n": 247
+              },
+              "guided_smooth": {
+                "auc": 0.6826575672420714,
+                "log": 0.6301730532348466,
+                "bias": 0.023757597273177944,
+                "dispersion": 0.17089387049842472,
+                "balanced": 0.2302580766967821,
+                "n": 247
+              },
+              "blind_smooth": {
+                "auc": 0.6819215843704002,
+                "log": 0.6319901581683365,
+                "bias": 0.035891075546924944,
+                "dispersion": 0.16948935754642083,
+                "balanced": 0.23238111056484528,
+                "n": 247
+              },
+              "guided_balanced-joint": {
+                "auc": 0.6791114679512914,
+                "log": 0.6313031193847862,
+                "bias": -0.002185076052843238,
+                "dispersion": 0.17408394633461563,
+                "balanced": 0.22806020381823394,
+                "n": 247
+              },
+              "blind_balanced-joint": {
+                "auc": 0.6787769302823498,
+                "log": 0.6309487534845097,
+                "bias": -0.008342226326224278,
+                "dispersion": 0.1740994147288307,
+                "balanced": 0.22719825288644382,
+                "n": 247
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.6824568446407066,
+                "log": 0.6311239512669288,
+                "bias": -0.029224067504106666,
+                "dispersion": 0.17419500049066727,
+                "balanced": 0.22490389248726791,
+                "n": 247
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.6809848788973638,
+                "log": 0.6299669675657229,
+                "bias": -0.017716748692728657,
+                "dispersion": 0.17295335888387348,
+                "balanced": 0.22567582187634788,
+                "n": 247
+              },
+              "choice": {
+                "auc": 0.6824568446407066,
+                "log": 0.6311239512669288,
+                "bias": -0.029224067504106666,
+                "dispersion": 0.17419500049066727,
+                "balanced": 0.22490389248726791,
+                "n": 247
+              },
+              "rescaled": {
+                "auc": 0.6824568446407066,
+                "log": 0.6300178486673016,
+                "bias": -0.0070313156771961705,
+                "dispersion": 0.13848316961998264,
+                "balanced": 0.22722746430497354,
+                "n": 247
+              },
+              "fixed": {
+                "auc": 0.6985815602836879,
+                "log": 0.6184063874322453,
+                "bias": -0.013316177957128472,
+                "dispersion": 0.1821355113627721,
+                "balanced": 0.22106451620437279,
+                "n": 247
+              },
+              "gate": {
+                "auc": 0.6951023685266962,
+                "log": 0.6190397226092526,
+                "bias": -0.01492996957025261,
+                "dispersion": 0.1756361826821976,
+                "balanced": 0.2213794894277779,
+                "n": 247
+              },
+              "lineup": {
+                "auc": 0.6989830054864178,
+                "log": 0.6191440703729202,
+                "bias": -0.007194236798787501,
+                "dispersion": 0.19044528125332194,
+                "balanced": 0.22169502435998067,
+                "n": 247
+              },
+              "player": {
+                "auc": 0.6991168205539943,
+                "log": 0.6188802928168035,
+                "bias": -0.007153595246523925,
+                "dispersion": 0.19038612886077583,
+                "balanced": 0.22161856071192726,
+                "n": 247
+              }
+            }
+          },
+          "dev": {
+            "n": 1794,
+            "scores": {
+              "plain": 0.23826199871025597,
+              "guided_ordinary": 0.21726363945618388,
+              "blind_ordinary": 0.2266065611529836,
+              "guided_smooth": 0.21512830646612402,
+              "blind_smooth": 0.2188662777037237,
+              "guided_balanced-joint": 0.21086965279916323,
+              "blind_balanced-joint": 0.21126200813855808,
+              "guided_balanced-joint-smooth": 0.21365202802468014,
+              "blind_balanced-joint-smooth": 0.21290942518013337,
+              "choice": 0.21290942518013337,
+              "rescaled": 0.21840515050795253,
+              "fixed": 0.20503316038206815,
+              "gate": 0.20495480029839291,
+              "lineup": 0.20413474393763595,
+              "player": 0.2041259770985294
+            },
+            "bands": {
+              "contrasts": 27,
+              "max_t": 2.697706235316455,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.002135332990059894, -0.0030838006238137396, -0.0011868653563060485],
+                "guided_balanced-joint__guided_ordinary": [-0.006393986657020682, -0.010070591033301267, -0.002717382280740097],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.0036116114315037527, -0.00520496984524144, -0.0020182530177660658],
+                "blind_smooth__blind_ordinary": [-0.007740283449259901, -0.009929841555030088, -0.0055507253434897135],
+                "blind_balanced-joint__blind_ordinary": [-0.015344553014425555, -0.021352307716048055, -0.009336798312803055],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.013697135972850244, -0.018334851484709997, -0.009059420460990491],
+                "guided_ordinary__blind_ordinary": [-0.009342921696799707, -0.0121294016282811, -0.006556441765318314],
+                "guided_smooth__blind_smooth": [-0.003737971237599683, -0.005208513322487749, -0.0022674291527116173],
+                "guided_balanced-joint__blind_balanced-joint": [-0.0003923553393948494, -0.0009114327916191722, 0.00012672211282947342],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.0007426028445467791, 0.00022088467326551774, 0.0012643210158280404],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.002782375225516919, 0.00047394547646147827, 0.0050908049745723594],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0014762784414438577, -0.002272631671748601, -0.0006799252111391143],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.00164741704157529, 0.00010518143288845727, 0.003189652650262123],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.005956852523590325, -0.00847849057036449, -0.00343521447681616],
+                "guided_ordinary__plain": [-0.020998359254072063, -0.02633368380955054, -0.015663034698593585],
+                "guided_smooth__plain": [-0.023133692244131927, -0.029249914042170012, -0.017017470446093842],
+                "guided_balanced-joint__plain": [-0.027392345911092762, -0.03635667443930672, -0.018428017382878806],
+                "guided_balanced-joint-smooth__plain": [-0.024609970685575844, -0.03141784528802158, -0.01780209608313011],
+                "choice__guided_ordinary": [-0.004354214276050532, -0.006300177868726171, -0.002408250683374892],
+                "rescaled__choice": [0.005495725327819151, 0.002270345526283996, 0.008721105129354307],
+                "gate__fixed": [-7.836008367528136e-05, -0.0005593895024538257, 0.00040266933510326304],
+                "gate__lineup": [0.0008200563607569767, -5.512088324312889e-05, 0.0016952336047570823],
+                "gate__player": [0.0008288231998634858, -4.3336855263610414e-05, 0.0017009832549905821],
+                "guided_ordinary__lineup": [0.013128895518548006, 0.0071715346387756325, 0.01908625639832038],
+                "guided_balanced-joint-smooth__lineup": [0.009517284087044218, 0.004711290954787564, 0.014323277219300871],
+                "choice__lineup": [0.008774681242497443, 0.004203584997060814, 0.013345777487934073],
+                "rescaled__lineup": [0.014270406570316611, 0.008070414172988094, 0.020470398967645128]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7257280611126766,
+                "log": 0.6808299906096483,
+                "bias": 0.16580952747144562,
+                "dispersion": 0.1914210038687987,
+                "balanced": 0.25397173028840375,
+                "n": 1794
+              },
+              "guided_ordinary": {
+                "auc": 0.7254462916001376,
+                "log": 0.6245682011900427,
+                "bias": 0.08579043032125955,
+                "dispersion": 0.20942584921791263,
+                "balanced": 0.22664767330430308,
+                "n": 1794
+              },
+              "blind_ordinary": {
+                "auc": 0.72532481763251,
+                "log": 0.6490653931760795,
+                "bias": 0.1277480811968762,
+                "dispersion": 0.20101190234125071,
+                "balanced": 0.23928560570527968,
+                "n": 1794
+              },
+              "guided_smooth": {
+                "auc": 0.725579036348267,
+                "log": 0.6191133063828173,
+                "bias": 0.07323449218818046,
+                "dispersion": 0.21138557539007966,
+                "balanced": 0.22353184446174612,
+                "n": 1794
+              },
+              "blind_smooth": {
+                "auc": 0.72617388309696,
+                "log": 0.6288749213688447,
+                "bias": 0.09514945641226458,
+                "dispersion": 0.20868185037131873,
+                "balanced": 0.22896810506493123,
+                "n": 1794
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7252271375348298,
+                "log": 0.6081656668747192,
+                "bias": 0.02948354714557344,
+                "dispersion": 0.21770920773177624,
+                "balanced": 0.21589616311446247,
+                "n": 1794
+              },
+              "blind_balanced-joint": {
+                "auc": 0.725513916283147,
+                "log": 0.6092100384611664,
+                "bias": 0.03583803657679063,
+                "dispersion": 0.21757294342932135,
+                "balanced": 0.2167764681542098,
+                "n": 1794
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7255640086409318,
+                "log": 0.6152871380322491,
+                "bias": 0.06210236240763933,
+                "dispersion": 0.21176959551715946,
+                "balanced": 0.2211999402994121,
+                "n": 1794
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7260586706740554,
+                "log": 0.6134152597435867,
+                "bias": 0.05678873845773735,
+                "dispersion": 0.2129590549053273,
+                "balanced": 0.22004470474573587,
+                "n": 1794
+              },
+              "choice": {
+                "auc": 0.7260586706740554,
+                "log": 0.6134152597435867,
+                "bias": 0.05678873845773735,
+                "dispersion": 0.2129590549053273,
+                "balanced": 0.22004470474573587,
+                "n": 1794
+              },
+              "rescaled": {
+                "auc": 0.7260586706740554,
+                "log": 0.6253436473651556,
+                "bias": 0.09215093822392495,
+                "dispersion": 0.17338631983070085,
+                "balanced": 0.22846329712345573,
+                "n": 1794
+              },
+              "fixed": {
+                "auc": 0.7401221001221001,
+                "log": 0.5949286245095704,
+                "bias": 0.02348042711432352,
+                "dispersion": 0.20907338324458621,
+                "balanced": 0.20958019535383782,
+                "n": 1794
+              },
+              "gate": {
+                "auc": 0.7403537772768543,
+                "log": 0.5948837565154208,
+                "bias": 0.02162962261780388,
+                "dispersion": 0.2074371259745323,
+                "balanced": 0.20932035321219072,
+                "n": 1794
+              },
+              "lineup": {
+                "auc": 0.7418152218152217,
+                "log": 0.5929500979152942,
+                "bias": 0.014451570180225803,
+                "dispersion": 0.21005118140360352,
+                "balanced": 0.20799811487396375,
+                "n": 1794
+              },
+              "player": {
+                "auc": 0.7418415203030587,
+                "log": 0.5929259666919234,
+                "bias": 0.014450408358649192,
+                "dispersion": 0.21008273175399242,
+                "balanced": 0.20798716436247583,
+                "n": 1794
+              }
+            }
+          },
+          "quote": {
+            "n": 1789,
+            "scores": {
+              "plain": 0.2384114058622172,
+              "guided_ordinary": 0.2173440128347263,
+              "blind_ordinary": 0.22671847948685206,
+              "guided_smooth": 0.2152007020979415,
+              "blind_smooth": 0.2189528999194666,
+              "guided_balanced-joint": 0.21091685789436937,
+              "blind_balanced-joint": 0.211305394329244,
+              "guided_balanced-joint-smooth": 0.2137137145218356,
+              "blind_balanced-joint-smooth": 0.21296706984419742,
+              "choice": 0.21296706984419742,
+              "rescaled": 0.21850029342463104,
+              "fixed": 0.20510984150358594,
+              "gate": 0.20503235253379223,
+              "lineup": 0.2042183141590596,
+              "player": 0.2042095315857121,
+              "price": 0.2014162750366806
+            },
+            "bands": {
+              "contrasts": 32,
+              "max_t": 2.7613616346175087,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.002143310736784768, -0.0030993315564232767, -0.0011872899171462593],
+                "guided_balanced-joint__guided_ordinary": [-0.006427154940356938, -0.010167223743133176, -0.002687086137580701],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.003630298312890704, -0.0052454369772525185, -0.0020151596485288893],
+                "blind_smooth__blind_ordinary": [-0.0077655795673854285, -0.009977556274577547, -0.00555360286019331],
+                "blind_balanced-joint__blind_ordinary": [-0.015413085157608083, -0.021513343617006974, -0.009312826698209192],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.013751409642654656, -0.018443386676273293, -0.00905943260903602],
+                "guided_ordinary__blind_ordinary": [-0.009374466652125756, -0.012196913991169437, -0.006552019313082075],
+                "guided_smooth__blind_smooth": [-0.0037521978215250785, -0.005241393576036786, -0.00226300206701337],
+                "guided_balanced-joint__blind_balanced-joint": [-0.0003885364348746294, -0.0009163440264001563, 0.00013927115665089755],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.000746644677638191, 0.00022079578029061974, 0.001272493574985762],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0027968566274662243, 0.0004387462601889106, 0.005154966994743538],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0014869875761059346, -0.0023045060512224677, -0.0006694691009894016],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.0016616755149534033, 7.896799092513241e-05, 0.003244383038981674],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.005985830075269209, -0.008542771908532728, -0.0034288882420056913],
+                "guided_ordinary__plain": [-0.02106739302749091, -0.026478421220739307, -0.01565636483424251],
+                "guided_smooth__plain": [-0.02321070376427564, -0.02940524975965317, -0.017016157768898105],
+                "guided_balanced-joint__plain": [-0.02749454796784787, -0.03659760844621682, -0.01839148748947892],
+                "guided_balanced-joint-smooth__plain": [-0.02469769134038163, -0.03160074147807538, -0.017794641202687884],
+                "choice__guided_ordinary": [-0.004376942990528895, -0.006342859646231036, -0.002411026334826754],
+                "rescaled__choice": [0.005533223580433618, 0.002252386213809361, 0.008814060947057875],
+                "gate__fixed": [-7.748896979372258e-05, -0.0005736637123014731, 0.000418685772714028],
+                "gate__lineup": [0.0008140383747326159, -7.360343597602567e-05, 0.0017016801854412575],
+                "gate__price": [0.003616077497111623, 7.482129565035932e-05, 0.007157333698572886],
+                "gate__player": [0.0008228209480801446, -6.253990393340449e-05, 0.0017081818000936936],
+                "guided_ordinary__lineup": [0.013125698675666693, 0.007089666783004584, 0.019161730568328803],
+                "guided_ordinary__price": [0.015927737798045724, 0.008760949989382911, 0.023094525606708535],
+                "guided_balanced-joint-smooth__lineup": [0.009495400362775951, 0.004613311209991358, 0.014377489515560544],
+                "guided_balanced-joint-smooth__price": [0.012297439485155002, 0.006211977089229081, 0.018382901881080924],
+                "choice__lineup": [0.008748755685137765, 0.004094701050781332, 0.013402810319494196],
+                "choice__price": [0.011550794807516808, 0.005677395235962299, 0.017424194379071316],
+                "rescaled__lineup": [0.014281979265571395, 0.00803597491664007, 0.02052798361450272],
+                "rescaled__price": [0.017084018387950428, 0.009920156589909794, 0.024247880185991062]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7257899627082709,
+                "log": 0.6810480587867844,
+                "bias": 0.16610035760033526,
+                "dispersion": 0.19149225282882323,
+                "balanced": 0.2538336525645451,
+                "n": 1789
+              },
+              "guided_ordinary": {
+                "auc": 0.7255104635908335,
+                "log": 0.6246748727864619,
+                "bias": 0.08601842008327021,
+                "dispersion": 0.20947335233103706,
+                "balanced": 0.22654010279769587,
+                "n": 1789
+              },
+              "blind_ordinary": {
+                "auc": 0.7254047071680192,
+                "log": 0.6492169749344684,
+                "bias": 0.12800934660478036,
+                "dispersion": 0.20107483562909564,
+                "balanced": 0.23915758929410155,
+                "n": 1789
+              },
+              "guided_smooth": {
+                "auc": 0.7256313280740496,
+                "log": 0.6192117791213153,
+                "bias": 0.07345750849629462,
+                "dispersion": 0.21143071243260192,
+                "balanced": 0.22343212354145237,
+                "n": 1789
+              },
+              "blind_smooth": {
+                "auc": 0.7262432045203316,
+                "log": 0.6289921786412389,
+                "bias": 0.09538788928157327,
+                "dispersion": 0.20873824640463376,
+                "balanced": 0.22885563582362128,
+                "n": 1789
+              },
+              "guided_balanced-joint": {
+                "auc": 0.725266216614334,
+                "log": 0.6082257790876305,
+                "bias": 0.029690020806700135,
+                "dispersion": 0.21775202182718223,
+                "balanced": 0.2158252965568908,
+                "n": 1789
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7255910399129776,
+                "log": 0.6092540798553069,
+                "bias": 0.0360467063878388,
+                "dispersion": 0.21761467530391998,
+                "balanced": 0.21669369279548606,
+                "n": 1789
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7256313280740497,
+                "log": 0.6153653344014123,
+                "bias": 0.06232925542552692,
+                "dispersion": 0.21181611723472207,
+                "balanced": 0.2211035652198789,
+                "n": 1789
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.726128635062283,
+                "log": 0.6134900963744294,
+                "bias": 0.05701841243431849,
+                "dispersion": 0.21300837405886053,
+                "balanced": 0.21995131086115485,
+                "n": 1789
+              },
+              "choice": {
+                "auc": 0.726128635062283,
+                "log": 0.6134900963744294,
+                "bias": 0.05701841243431849,
+                "dispersion": 0.21300837405886053,
+                "balanced": 0.21995131086115485,
+                "n": 1789
+              },
+              "rescaled": {
+                "auc": 0.726128635062283,
+                "log": 0.6255104575821848,
+                "bias": 0.09248104246043742,
+                "dispersion": 0.17343631001711401,
+                "balanced": 0.2283662794087736,
+                "n": 1789
+              },
+              "fixed": {
+                "auc": 0.7400834468536206,
+                "log": 0.5950809996248259,
+                "bias": 0.023713654883558033,
+                "dispersion": 0.20913598854779006,
+                "balanced": 0.20955072764504273,
+                "n": 1789
+              },
+              "gate": {
+                "auc": 0.7403025137294499,
+                "log": 0.5950394031040691,
+                "bias": 0.02186239318331784,
+                "dispersion": 0.2074952813634483,
+                "balanced": 0.20929468368997645,
+                "n": 1789
+              },
+              "lineup": {
+                "auc": 0.7417340024525417,
+                "log": 0.5931209381571535,
+                "bias": 0.014685761273151576,
+                "dispersion": 0.2101211408946885,
+                "balanced": 0.20798726904888115,
+                "n": 1789
+              },
+              "player": {
+                "auc": 0.7417629595683122,
+                "log": 0.5930968161091067,
+                "bias": 0.014684338481381398,
+                "dispersion": 0.21015245740978306,
+                "balanced": 0.20797632224382934,
+                "n": 1789
+              },
+              "price": {
+                "auc": 0.7501460445838862,
+                "log": 0.5876576013968267,
+                "bias": 0.01125215694449877,
+                "dispersion": 0.2044399278350303,
+                "balanced": 0.20493570260734612,
+                "n": 1789
+              }
+            }
+          },
+          "paired": {
+            "n": 246,
+            "scores": {
+              "plain": 0.22287210161162302,
+              "guided_ordinary": 0.20572018382853727,
+              "blind_ordinary": 0.21281083891212343,
+              "guided_smooth": 0.2040530287481185,
+              "blind_smooth": 0.20650709569294715,
+              "guided_balanced-joint": 0.20146007745336983,
+              "blind_balanced-joint": 0.20188910267461554,
+              "guided_balanced-joint-smooth": 0.20231776037312046,
+              "blind_balanced-joint-smooth": 0.2021163092784366,
+              "choice": 0.2021163092784366,
+              "rescaled": 0.20656434741442622,
+              "fixed": 0.19211591165184785,
+              "gate": 0.19140255746552967,
+              "lineup": 0.19057022719714553,
+              "player": 0.19051086386428168,
+              "price": 0.19130699873378965
+            },
+            "bands": {
+              "contrasts": 32,
+              "max_t": 2.7629163537982695,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.001667155080418744, -0.004866486698729936, 0.0015321765378924475],
+                "guided_balanced-joint__guided_ordinary": [-0.004260106375167424, -0.01221285159874232, 0.0036926388484074734],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.0034024234554168253, -0.008819311522584736, 0.0020144646117510857],
+                "blind_smooth__blind_ordinary": [-0.006303743219176306, -0.011932319841761737, -0.0006751665965908744],
+                "blind_balanced-joint__blind_ordinary": [-0.010921736237507865, -0.024644452037580426, 0.002800979562564695],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.010694529633686837, -0.0232570623137389, 0.0018680030463652277],
+                "guided_ordinary__blind_ordinary": [-0.007090655083586155, -0.01315201457824382, -0.0010292955889284906],
+                "guided_smooth__blind_smooth": [-0.0024540669448285925, -0.005984659351799436, 0.0010765254621422507],
+                "guided_balanced-joint__blind_balanced-joint": [-0.0004290252212457164, -0.001255507465657616, 0.0003974570231661833],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.00020145109468385308, -0.0013205889980580747, 0.0017234911874257808],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0008576829197505985, -0.0022688410756868346, 0.003984206915188032],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.001735268374998081, -0.004230110227692998, 0.0007595734776968356],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.000227206603821029, -0.0017401743264624557, 0.0021945875341045137],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.004390786414510526, -0.011494045993279071, 0.0027124731642580186],
+                "guided_ordinary__plain": [-0.017151917783085745, -0.029513408461176803, -0.004790427104994685],
+                "guided_smooth__plain": [-0.01881907286350449, -0.034047634192116136, -0.0035905115348928447],
+                "guided_balanced-joint__plain": [-0.021412024158253173, -0.04161384370987102, -0.0012102046066353213],
+                "guided_balanced-joint-smooth__plain": [-0.020554341238502565, -0.03812195333946242, -0.002986729137542714],
+                "choice__guided_ordinary": [-0.003603874550100678, -0.01025007111305554, 0.0030423220128541835],
+                "rescaled__choice": [0.004448038135989681, -0.004557597313864559, 0.013453673585843921],
+                "gate__fixed": [-0.000713354186318189, -0.0020113642255186106, 0.0005846558528822326],
+                "gate__lineup": [0.0008323302683841669, -0.0010246259572605889, 0.0026892864940289227],
+                "gate__price": [9.555873174001517e-05, -0.010357279442629165, 0.010548396906109194],
+                "gate__player": [0.0008916936012479683, -0.0009852793062372588, 0.0027686665087331957],
+                "guided_ordinary__lineup": [0.015149956631391782, -0.0014445080120710913, 0.031744421274854655],
+                "guided_ordinary__price": [0.014413185094747627, -0.0042957059753676915, 0.03312207616486294],
+                "guided_balanced-joint-smooth__lineup": [0.011747533175974956, -0.0012415385717381693, 0.02473660492368808],
+                "guided_balanced-joint-smooth__price": [0.011010761639330804, -0.004879694692312045, 0.026901217970973654],
+                "choice__lineup": [0.011546082081291107, -0.0007892101113282229, 0.023881374273910436],
+                "choice__price": [0.010809310544646948, -0.004714970457829985, 0.02633359154712388],
+                "rescaled__lineup": [0.015994120217280774, 2.378407218009415e-05, 0.03196445636238145],
+                "rescaled__price": [0.015257348680636617, -0.001661399362183534, 0.03217609672345677]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7523987206823026,
+                "log": 0.6419704847615015,
+                "bias": 0.1476455960816484,
+                "dispersion": 0.21073402567017835,
+                "balanced": 0.23702119161152513,
+                "n": 246
+              },
+              "guided_ordinary": {
+                "auc": 0.7549307036247334,
+                "log": 0.5950914111491418,
+                "bias": 0.07763963874156887,
+                "dispersion": 0.22943301756415893,
+                "balanced": 0.21426999448459647,
+                "n": 246
+              },
+              "blind_ordinary": {
+                "auc": 0.7537313432835822,
+                "log": 0.6145722840989681,
+                "bias": 0.1122400085858214,
+                "dispersion": 0.2212092291171657,
+                "balanced": 0.22410426178446635,
+                "n": 246
+              },
+              "guided_smooth": {
+                "auc": 0.7526652452025586,
+                "log": 0.5905238882791302,
+                "bias": 0.061281120662039945,
+                "dispersion": 0.2323358190005904,
+                "balanced": 0.21132976272172946,
+                "n": 246
+              },
+              "blind_smooth": {
+                "auc": 0.7541977611940299,
+                "log": 0.5973378827429746,
+                "bias": 0.08094142783221192,
+                "dispersion": 0.2294941533753476,
+                "balanced": 0.21531117782925926,
+                "n": 246
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7525319829424307,
+                "log": 0.583122236172662,
+                "bias": 0.03256646219671255,
+                "dispersion": 0.23792993551180408,
+                "balanced": 0.20649073404150153,
+                "n": 246
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7525986140724948,
+                "log": 0.5844616108694323,
+                "bias": 0.0341405681357152,
+                "dispersion": 0.23844748667330562,
+                "balanced": 0.20704566797506566,
+                "n": 246
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7531982942430705,
+                "log": 0.5858326414857024,
+                "bias": 0.04729283376922455,
+                "dispersion": 0.23380289268985546,
+                "balanced": 0.208500461393094,
+                "n": 246
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7523320895522387,
+                "log": 0.5853416661512387,
+                "bias": 0.04049527172635248,
+                "dispersion": 0.2353077801702298,
+                "balanced": 0.20777674390367104,
+                "n": 246
+              },
+              "choice": {
+                "auc": 0.7523320895522387,
+                "log": 0.5853416661512387,
+                "bias": 0.04049527172635248,
+                "dispersion": 0.2353077801702298,
+                "balanced": 0.20777674390367104,
+                "n": 246
+              },
+              "rescaled": {
+                "auc": 0.7523320895522387,
+                "log": 0.5967746494195003,
+                "bias": 0.07888128100997582,
+                "dispersion": 0.19236701249910332,
+                "balanced": 0.2154095191301395,
+                "n": 246
+              },
+              "fixed": {
+                "auc": 0.773387526652452,
+                "log": 0.5635117063922346,
+                "bias": 0.012675276634800059,
+                "dispersion": 0.23081136067447564,
+                "balanced": 0.19556562110875564,
+                "n": 246
+              },
+              "gate": {
+                "auc": 0.775586353944563,
+                "log": 0.5621603448385681,
+                "bias": 0.010955820833997931,
+                "dispersion": 0.22940979909261175,
+                "balanced": 0.19467082438210326,
+                "n": 246
+              },
+              "lineup": {
+                "auc": 0.7767190831556504,
+                "log": 0.5604447546675204,
+                "bias": 0.005134133134632957,
+                "dispersion": 0.23152583223788809,
+                "balanced": 0.19343693588997368,
+                "n": 246
+              },
+              "player": {
+                "auc": 0.7768523454157782,
+                "log": 0.5603294939334872,
+                "bias": 0.005125680775441288,
+                "dispersion": 0.23155510978373645,
+                "balanced": 0.19337500000791036,
+                "n": 246
+              },
+              "price": {
+                "auc": 0.7770522388059702,
+                "log": 0.5631058162721541,
+                "bias": 0.007441903366063651,
+                "dispersion": 0.21997676076424708,
+                "balanced": 0.19450477553786089,
+                "n": 246
+              }
+            }
+          },
+          "original": {
+            "n": 95,
+            "scores": {
+              "plain": 0.19445940139641524,
+              "guided_ordinary": 0.18455867536949994,
+              "blind_ordinary": 0.18797258095422578,
+              "guided_smooth": 0.18467816679989701,
+              "blind_smooth": 0.18499986317814313,
+              "guided_balanced-joint": 0.18493506706329405,
+              "blind_balanced-joint": 0.18488532123884804,
+              "guided_balanced-joint-smooth": 0.1845023152415426,
+              "blind_balanced-joint-smooth": 0.18469651910794943,
+              "choice": 0.18469651910794943,
+              "rescaled": 0.18715802109558213,
+              "fixed": 0.1795969311407157,
+              "gate": 0.17996238958768015,
+              "lineup": 0.17939314057370323,
+              "player": 0.17929546178112526,
+              "price": 0.17237403412706473
+            },
+            "bands": {
+              "contrasts": 32,
+              "max_t": 2.786080407515933,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [0.00011949143039705857, -0.004754494988628224, 0.004993477849422341],
+                "guided_balanced-joint__guided_ordinary": [0.00037639169379414074, -0.012247698576228653, 0.013000481963816934],
+                "guided_balanced-joint-smooth__guided_ordinary": [-5.636012795730064e-05, -0.008501762520866086, 0.008389042264951484],
+                "blind_smooth__blind_ordinary": [-0.0029727177760826315, -0.01189887750942689, 0.005953441957261626],
+                "blind_balanced-joint__blind_ordinary": [-0.0030872597153777477, -0.024664433299836145, 0.018489913869080648],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.00327606184627633, -0.02291278479118393, 0.01636066109863127],
+                "guided_ordinary__blind_ordinary": [-0.0034139055847258602, -0.013064692886110927, 0.006236881716659207],
+                "guided_smooth__blind_smooth": [-0.00032169637824617, -0.005799710245695467, 0.0051563174892031265],
+                "guided_balanced-joint__blind_balanced-joint": [4.974582444602769e-05, -0.0011459999797899933, 0.0012454916286820485],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [-0.00019420386640683088, -0.0024173038295601003, 0.0020288960967464386],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [-0.0004327518217514414, -0.0052976519008911946, 0.0044321482573883115],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0001758515583543592, -0.004197534310074794, 0.0038458311933660754],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [-0.0001888021308985828, -0.0032438771342460696, 0.002866272872448904],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.00030334407019369834, -0.01122410498435606, 0.010617416843968663],
+                "guided_ordinary__plain": [-0.009900726026915295, -0.029418513609120987, 0.009617061555290397],
+                "guided_smooth__plain": [-0.009781234596518237, -0.03374961519446885, 0.014187146001432373],
+                "guided_balanced-joint__plain": [-0.009524334333121155, -0.041506731976426486, 0.022458063310184174],
+                "guided_balanced-joint-smooth__plain": [-0.009957086154872596, -0.037642930942716105, 0.01772875863297091],
+                "choice__guided_ordinary": [0.00013784373844953024, -0.010064458570368409, 0.010340146047267471],
+                "rescaled__choice": [0.0024615019876326723, -0.011543943969365686, 0.01646694794463103],
+                "gate__fixed": [0.00036545844696446217, -0.001679356759185456, 0.0024102736531143804],
+                "gate__lineup": [0.0005692490139770018, -0.0021849104456882515, 0.003323408473642255],
+                "gate__price": [0.007588355460615473, -0.007886111075406842, 0.023062821996637787],
+                "gate__player": [0.0006669278065549479, -0.002106561174877432, 0.003440416787987328],
+                "guided_ordinary__lineup": [0.005165534795796727, -0.020537614962352475, 0.030868684553945928],
+                "guided_ordinary__price": [0.012184641242435198, -0.01482261159624954, 0.039191894081119935],
+                "guided_balanced-joint-smooth__lineup": [0.005109174667839427, -0.015420805080415701, 0.025639154416094555],
+                "guided_balanced-joint-smooth__price": [0.012128281114477897, -0.01005883593741242, 0.034315398166368215],
+                "choice__lineup": [0.005303378534246258, -0.014322120658425343, 0.02492887772691786],
+                "choice__price": [0.01232248498088473, -0.009356024290885837, 0.03400099425265529],
+                "rescaled__lineup": [0.007764880521878927, -0.017834738214522448, 0.033364499258280306],
+                "rescaled__price": [0.014783986968517404, -0.0105180352974149, 0.04008600923444971]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7845454545454545,
+                "log": 0.5749313486197949,
+                "bias": 0.1070664667769482,
+                "dispersion": 0.2149568389040738,
+                "balanced": 0.21686772551333505,
+                "n": 95
+              },
+              "guided_ordinary": {
+                "auc": 0.7854545454545454,
+                "log": 0.5454573335697033,
+                "bias": 0.036912819821583565,
+                "dispersion": 0.23511256590713225,
+                "balanced": 0.19741260180159093,
+                "n": 95
+              },
+              "blind_ordinary": {
+                "auc": 0.7863636363636364,
+                "log": 0.5565503318823397,
+                "bias": 0.0717573489013471,
+                "dispersion": 0.22626529317456695,
+                "balanced": 0.20553417931864829,
+                "n": 95
+              },
+              "guided_smooth": {
+                "auc": 0.7845454545454545,
+                "log": 0.5442957610663623,
+                "bias": 0.020334469958355528,
+                "dispersion": 0.23862968107182694,
+                "balanced": 0.19532660612756148,
+                "n": 95
+              },
+              "blind_smooth": {
+                "auc": 0.7868181818181819,
+                "log": 0.5467939814973318,
+                "bias": 0.039875074750498674,
+                "dispersion": 0.23537894437896367,
+                "balanced": 0.19824294604766696,
+                "n": 95
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7822727272727272,
+                "log": 0.543186520583134,
+                "bias": -0.007769736726033094,
+                "dispersion": 0.24397223206494115,
+                "balanced": 0.19179443620340703,
+                "n": 95
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7831818181818182,
+                "log": 0.5432934949793295,
+                "bias": -0.005664735483495886,
+                "dispersion": 0.24424448057997447,
+                "balanced": 0.19204626113330653,
+                "n": 95
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7845454545454544,
+                "log": 0.5428782497327643,
+                "bias": 0.006639179195228384,
+                "dispersion": 0.23993749159628075,
+                "balanced": 0.19332027865442997,
+                "n": 95
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7836363636363637,
+                "log": 0.5432093042674161,
+                "bias": 3.600528365688138e-05,
+                "dispersion": 0.24148599692692305,
+                "balanced": 0.1926629381998754,
+                "n": 95
+              },
+              "choice": {
+                "auc": 0.7836363636363637,
+                "log": 0.5432093042674161,
+                "bias": 3.600528365688138e-05,
+                "dispersion": 0.24148599692692305,
+                "balanced": 0.1926629381998754,
+                "n": 95
+              },
+              "rescaled": {
+                "auc": 0.7836363636363637,
+                "log": 0.552877606069545,
+                "bias": 0.039926624624195495,
+                "dispersion": 0.19793962723922598,
+                "balanced": 0.20082749507168515,
+                "n": 95
+              },
+              "fixed": {
+                "auc": 0.8009090909090909,
+                "log": 0.5334303814022163,
+                "bias": -0.026130695442528107,
+                "dispersion": 0.23569280380133212,
+                "balanced": 0.18422679270846898,
+                "n": 95
+              },
+              "gate": {
+                "auc": 0.8018181818181818,
+                "log": 0.5343110554405288,
+                "bias": -0.026668782722687467,
+                "dispersion": 0.23432332950859439,
+                "balanced": 0.18444257674474404,
+                "n": 95
+              },
+              "lineup": {
+                "auc": 0.7990909090909091,
+                "log": 0.533184995140896,
+                "bias": -0.03322368178033008,
+                "dispersion": 0.2361025141637564,
+                "balanced": 0.18316281170623006,
+                "n": 95
+              },
+              "player": {
+                "auc": 0.7990909090909091,
+                "log": 0.5329602429110085,
+                "bias": -0.033098936613733976,
+                "dispersion": 0.23602864627076967,
+                "balanced": 0.18307489905359242,
+                "n": 95
+              },
+              "price": {
+                "auc": 0.8129545454545455,
+                "log": 0.5156094325670136,
+                "bias": -0.029142021897592074,
+                "dispersion": 0.22505439624233825,
+                "balanced": 0.1768291599916928,
+                "n": 95
+              }
+            }
+          },
+          "additional": {
+            "n": 151,
+            "scores": {
+              "plain": 0.24074764148211802,
+              "guided_ordinary": 0.21903371564051444,
+              "blind_ordinary": 0.22843755749490674,
+              "guided_smooth": 0.21624251143077447,
+              "blind_smooth": 0.22003813601683042,
+              "guided_balanced-joint": 0.21185660716898047,
+              "blind_balanced-joint": 0.21258684596201896,
+              "guided_balanced-joint-smooth": 0.21352615300557007,
+              "blind_balanced-joint-smooth": 0.21307577991549806,
+              "choice": 0.21307577991549806,
+              "rescaled": 0.21877362556204347,
+              "fixed": 0.19999209144361974,
+              "gate": 0.19860001407742173,
+              "lineup": 0.1976021691125562,
+              "player": 0.19756691153249273,
+              "price": 0.20321846653272255
+            },
+            "bands": {
+              "contrasts": 32,
+              "max_t": 2.8013928349775687,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.0027912042097399444, -0.007037075620587814, 0.0014546672011079252],
+                "guided_balanced-joint__guided_ordinary": [-0.0071771084715339705, -0.017711946660905507, 0.0033577297178375666],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.005507562634944341, -0.012774157902767013, 0.001759032632878332],
+                "blind_smooth__blind_ordinary": [-0.0083994214780763, -0.015835233947576584, -0.0009636090085760139],
+                "blind_balanced-joint__blind_ordinary": [-0.015850711532887737, -0.03433488840366475, 0.002633465337889277],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.015361777579408676, -0.03211844800358538, 0.0013948928447680298],
+                "guided_ordinary__blind_ordinary": [-0.009403841854392301, -0.017566070035378314, -0.0012416136734062864],
+                "guided_smooth__blind_smooth": [-0.003795624586055945, -0.008571756217191714, 0.0009805070450798238],
+                "guided_balanced-joint__blind_balanced-joint": [-0.0007302387930385356, -0.0018182324778242436, 0.0003577548917471726],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.00045037309007203176, -0.0015910398682772399, 0.0024917860484213036],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0016695458365896302, -0.0024675224367575774, 0.005806614109936837],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.002716358425204396, -0.006146985546246913, 0.0007142686958381212],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.0004889339534790628, -0.002263351401827273, 0.003241219308785399],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.0069623561013323725, -0.016501459417155397, 0.00257674721449065],
+                "guided_ordinary__plain": [-0.02171392584160357, -0.038448964348733725, -0.004978887334473412],
+                "guided_smooth__plain": [-0.02450513005134352, -0.044993825563340625, -0.0040164345393464175],
+                "guided_balanced-joint__plain": [-0.028891034313137547, -0.056010243733015094, -0.0017718248932599955],
+                "guided_balanced-joint-smooth__plain": [-0.027221488476547914, -0.050945111202331306, -0.0034978657507645193],
+                "choice__guided_ordinary": [-0.005957935725016372, -0.014751905781972115, 0.0028360343319393704],
+                "rescaled__choice": [0.005697845646545408, -0.0065685152039969006, 0.017964206497087718],
+                "gate__fixed": [-0.0013920773661980027, -0.0031334140831640314, 0.00034925935076802615],
+                "gate__lineup": [0.0009978449648654962, -0.0016500845464515787, 0.003645774476182571],
+                "gate__price": [-0.004618452455300835, -0.018439130092483224, 0.009202225181881553],
+                "gate__player": [0.0010331025449290077, -0.0016548460665455945, 0.00372105115640361],
+                "guided_ordinary__lineup": [0.021431546527958194, -0.001209802678047149, 0.04407289573396354],
+                "guided_ordinary__price": [0.015815249107791873, -0.009553759586102727, 0.04118425780168647],
+                "guided_balanced-joint-smooth__lineup": [0.015923983893013867, -0.0017180532016685436, 0.033566020987696274],
+                "guided_balanced-joint-smooth__price": [0.010307686472847532, -0.011564441993036714, 0.032179814938731774],
+                "choice__lineup": [0.015473610802941835, -0.0012621188965446003, 0.03220934050242827],
+                "choice__price": [0.0098573133827755, -0.01143141094614432, 0.031146037711695322],
+                "rescaled__lineup": [0.021171456449487237, -0.0007869561411550513, 0.043129869040129526],
+                "rescaled__price": [0.01555515902932091, -0.007781080132050821, 0.038891398190692636]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7368143459915611,
+                "log": 0.6841474247182046,
+                "bias": 0.17317551186937374,
+                "dispersion": 0.20793409670754245,
+                "balanced": 0.2484890314519351,
+                "n": 151
+              },
+              "guided_ordinary": {
+                "auc": 0.7387482419127989,
+                "log": 0.6263181486991194,
+                "bias": 0.10326247183692372,
+                "dispersion": 0.2256908214854454,
+                "balanced": 0.2238224957061366,
+                "n": 151
+              },
+              "blind_ordinary": {
+                "auc": 0.7373417721518988,
+                "log": 0.6510761613213506,
+                "bias": 0.1377092315661197,
+                "dispersion": 0.21787628229663844,
+                "balanced": 0.23466798815892942,
+                "n": 151
+              },
+              "guided_smooth": {
+                "auc": 0.7373417721518988,
+                "log": 0.6196078093732554,
+                "bias": 0.08704225852197367,
+                "dispersion": 0.22818595726741786,
+                "balanced": 0.2203664078117149,
+                "n": 151
+              },
+              "blind_smooth": {
+                "auc": 0.7389240506329113,
+                "log": 0.6291370259107633,
+                "bias": 0.10677787513527648,
+                "dispersion": 0.22560710874402165,
+                "balanced": 0.2249690171628589,
+                "n": 151
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7371659634317862,
+                "log": 0.6082473552521663,
+                "bias": 0.05794354098916843,
+                "dispersion": 0.23396695837901163,
+                "balanced": 0.21478805012280267,
+                "n": 151
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7373417721518987,
+                "log": 0.6103620811314177,
+                "bias": 0.0591836399491259,
+                "dispersion": 0.23465918445269082,
+                "balanced": 0.21556800022477882,
+                "n": 151
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7382208157524612,
+                "log": 0.6128569276878817,
+                "bias": 0.07286963631577836,
+                "dispersion": 0.22976752670527129,
+                "balanced": 0.2170670499522485,
+                "n": 151
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7375175808720111,
+                "log": 0.61184878124371,
+                "bias": 0.06594977710420724,
+                "dispersion": 0.23125035492045717,
+                "balanced": 0.2163332071622181,
+                "n": 151
+              },
+              "choice": {
+                "auc": 0.7375175808720111,
+                "log": 0.61184878124371,
+                "bias": 0.06594977710420724,
+                "dispersion": 0.23125035492045717,
+                "balanced": 0.2163332071622181,
+                "n": 151
+              },
+              "rescaled": {
+                "auc": 0.7375175808720111,
+                "log": 0.6243919945734456,
+                "bias": 0.10338917741162579,
+                "dispersion": 0.1887162187854063,
+                "balanced": 0.2236688895513887,
+                "n": 151
+              },
+              "fixed": {
+                "auc": 0.7607243319268636,
+                "log": 0.5824370433064844,
+                "bias": 0.037089629928483414,
+                "dispersion": 0.2276395311622038,
+                "balanced": 0.20201175369884566,
+                "n": 151
+              },
+              "gate": {
+                "auc": 0.7635372714486639,
+                "log": 0.5796814209499175,
+                "bias": 0.034626929031912335,
+                "dispersion": 0.22623775759677228,
+                "balanced": 0.20049788178035394,
+                "n": 151
+              },
+              "lineup": {
+                "auc": 0.7659985935302391,
+                "log": 0.5775949345021516,
+                "bias": 0.02926653324669548,
+                "dispersion": 0.2285613449888785,
+                "balanced": 0.19929201842803368,
+                "n": 151
+              },
+              "player": {
+                "auc": 0.7659985935302391,
+                "log": 0.5775485591463051,
+                "bias": 0.02917428111962428,
+                "dispersion": 0.22866006621574111,
+                "balanced": 0.19925271343592432,
+                "n": 151
+              },
+              "price": {
+                "auc": 0.7546589310829815,
+                "log": 0.5929876470800238,
+                "bias": 0.03045828018756891,
+                "dispersion": 0.21670818159827793,
+                "balanced": 0.2050372520986471,
+                "n": 151
+              }
+            }
+          },
+          "full": {
+            "n": 375,
+            "scores": {
+              "plain": 0.22615553102705774,
+              "guided_ordinary": 0.21134224147318045,
+              "blind_ordinary": 0.21718644754113378,
+              "guided_smooth": 0.21001305464628944,
+              "blind_smooth": 0.21196682461459196,
+              "guided_balanced-joint": 0.20792632246892867,
+              "blind_balanced-joint": 0.2081244221628747,
+              "guided_balanced-joint-smooth": 0.208638018392691,
+              "blind_balanced-joint-smooth": 0.20823184521751276,
+              "choice": 0.20823184521751276,
+              "rescaled": 0.21044629480461405,
+              "fixed": 0.20251118489513098,
+              "gate": 0.20191838340999227,
+              "lineup": 0.2021237281348456,
+              "player": 0.2021190173130369
+            },
+            "bands": {
+              "contrasts": 27,
+              "max_t": 2.7398899859184187,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.0013291868268910153, -0.0038773570776554143, 0.0012189834238733837],
+                "guided_balanced-joint__guided_ordinary": [-0.003415919004251766, -0.0097454928030133, 0.002913654794509768],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.002704223080489428, -0.007092143433428887, 0.001683697272450031],
+                "blind_smooth__blind_ordinary": [-0.005219622926541787, -0.009799301515795045, -0.0006399443372885295],
+                "blind_balanced-joint__blind_ordinary": [-0.00906202537825907, -0.020044232467324005, 0.0019201817108058655],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.008954602323620994, -0.019021239490775305, 0.0011120348435333192],
+                "guided_ordinary__blind_ordinary": [-0.005844206067953306, -0.010704638854736711, -0.0009837732811699028],
+                "guided_smooth__blind_smooth": [-0.0019537699683025347, -0.0047385531677064715, 0.0008310132311014017],
+                "guided_balanced-joint__blind_balanced-joint": [-0.00019809969394600556, -0.0008413076261521213, 0.00044510823826011015],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.00040617317517825847, -0.0008162964824387359, 0.001628642832795253],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0007116959237623378, -0.0016971733382600347, 0.0031205651857847106],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0013750362535984125, -0.003426784856359226, 0.0006767123491624009],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.00010742305463807375, -0.001438811472957394, 0.0016536575822335415],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.0037349793970792053, -0.009368685130562921, 0.0018987263364045105],
+                "guided_ordinary__plain": [-0.01481328955387731, -0.024736285299313113, -0.004890293808441509],
+                "guided_smooth__plain": [-0.016142476380768326, -0.028370740757263875, -0.003914212004272775],
+                "guided_balanced-joint__plain": [-0.01822920855812908, -0.03438291077639797, -0.0020755063398601933],
+                "guided_balanced-joint-smooth__plain": [-0.017517512634366735, -0.03166382281967089, -0.0033712024490625825],
+                "choice__guided_ordinary": [-0.003110396255667686, -0.008427247450051998, 0.0022064549387166258],
+                "rescaled__choice": [0.0022144495871013054, -0.005174971712530388, 0.009603870886733],
+                "gate__fixed": [-0.0005928014851386888, -0.00160912888259008, 0.0004235259123127025],
+                "gate__lineup": [-0.00020534472485332948, -0.0019463916414512415, 0.0015357021917445824],
+                "gate__player": [-0.0002006339030446366, -0.001949599258106307, 0.0015483314520170336],
+                "guided_ordinary__lineup": [0.009218513338334847, -0.0038311440168189922, 0.022268170693488687],
+                "guided_balanced-joint-smooth__lineup": [0.0065142902578454185, -0.003918004514426626, 0.016946585030117464],
+                "choice__lineup": [0.006108117082667159, -0.0039000737216181146, 0.01611630788695243],
+                "rescaled__lineup": [0.008322566669768465, -0.004669313293072092, 0.02131444663260902]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7358810674028066,
+                "log": 0.6492108670363839,
+                "bias": 0.13776238405704488,
+                "dispersion": 0.21199805840555147,
+                "balanced": 0.24261688700146414,
+                "n": 375
+              },
+              "guided_ordinary": {
+                "auc": 0.7369450195537153,
+                "log": 0.6072735958820753,
+                "bias": 0.06699475840727487,
+                "dispersion": 0.22902821210621832,
+                "balanced": 0.22116111917921455,
+                "n": 375
+              },
+              "blind_ordinary": {
+                "auc": 0.736456176673568,
+                "log": 0.6239768263525685,
+                "bias": 0.10194452885786687,
+                "dispersion": 0.22177365531645657,
+                "balanced": 0.23025167597542748,
+                "n": 375
+              },
+              "guided_smooth": {
+                "auc": 0.7347596043248219,
+                "log": 0.6035291497940423,
+                "bias": 0.05067554531494767,
+                "dispersion": 0.23173014954276205,
+                "balanced": 0.21832506002376656,
+                "n": 375
+              },
+              "blind_smooth": {
+                "auc": 0.7357948010121924,
+                "log": 0.6091095983158287,
+                "bias": 0.06987553952137626,
+                "dispersion": 0.229462029395409,
+                "balanced": 0.22203245892237944,
+                "n": 375
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7359098228663445,
+                "log": 0.5973652229733845,
+                "bias": 0.02179264178872109,
+                "dispersion": 0.23650301080202688,
+                "balanced": 0.21357754282959787,
+                "n": 375
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7357660455486543,
+                "log": 0.5981255078784644,
+                "bias": 0.023071602493524468,
+                "dispersion": 0.237127652759307,
+                "balanced": 0.21388712739767102,
+                "n": 375
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7351621808143548,
+                "log": 0.5997064942261862,
+                "bias": 0.03640134052435551,
+                "dispersion": 0.2327219917729163,
+                "balanced": 0.21564262295414666,
+                "n": 375
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7354784909132734,
+                "log": 0.5987549608007403,
+                "bias": 0.029690095573663644,
+                "dispersion": 0.23437119567406947,
+                "balanced": 0.21461353909994674,
+                "n": 375
+              },
+              "choice": {
+                "auc": 0.7354784909132734,
+                "log": 0.5987549608007403,
+                "bias": 0.029690095573663644,
+                "dispersion": 0.23437119567406947,
+                "balanced": 0.21461353909994674,
+                "n": 375
+              },
+              "rescaled": {
+                "auc": 0.7354784909132734,
+                "log": 0.6052696970129935,
+                "bias": 0.06818152744964356,
+                "dispersion": 0.1920697138316301,
+                "balanced": 0.22057763863662755,
+                "n": 375
+              },
+              "fixed": {
+                "auc": 0.744450195537152,
+                "log": 0.5860181179661915,
+                "bias": 0.002168903540941347,
+                "dispersion": 0.23000023624215363,
+                "balanced": 0.2063623954868704,
+                "n": 375
+              },
+              "gate": {
+                "auc": 0.7461467678858984,
+                "log": 0.5848073151191782,
+                "bias": 0.0004282904166602597,
+                "dispersion": 0.22838061759313946,
+                "balanced": 0.20556764741647382,
+                "n": 375
+              },
+              "lineup": {
+                "auc": 0.7452265930526799,
+                "log": 0.5855716526885993,
+                "bias": -0.005291243656476374,
+                "dispersion": 0.23076433518455294,
+                "balanced": 0.2052995852895291,
+                "n": 375
+              },
+              "player": {
+                "auc": 0.7451690821256038,
+                "log": 0.5855637578177977,
+                "bias": -0.005280338064994949,
+                "dispersion": 0.230814322854375,
+                "balanced": 0.20529435277669095,
+                "n": 375
+              }
+            }
+          },
+          "joined": {
+            "n": 374,
+            "scores": {
+              "plain": 0.2266009744580452,
+              "guided_ordinary": 0.21161496776348088,
+              "blind_ordinary": 0.21754945403895315,
+              "guided_smooth": 0.21025202530537002,
+              "blind_smooth": 0.21225725144334576,
+              "guided_balanced-joint": 0.20809566886493192,
+              "blind_balanced-joint": 0.2082988140386584,
+              "guided_balanced-joint-smooth": 0.20884014104075338,
+              "blind_balanced-joint-smooth": 0.2084189663518744,
+              "choice": 0.2084189663518744,
+              "rescaled": 0.2106988201158189,
+              "fixed": 0.20267975668557164,
+              "gate": 0.20208477872884745,
+              "lineup": 0.2022903795759259,
+              "player": 0.20228548107688246,
+              "price": 0.19914941595335442
+            },
+            "bands": {
+              "contrasts": 32,
+              "max_t": 2.7770601422806496,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.0013629424581108648, -0.003957103777421331, 0.0012312188611996015],
+                "guided_balanced-joint__guided_ordinary": [-0.003519298898548961, -0.009956979668293309, 0.0029183818711953874],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.0027748267227274766, -0.007239429048076888, 0.0016897756026219347],
+                "blind_smooth__blind_ordinary": [-0.005292202595607402, -0.009948514957804865, -0.000635890233409939],
+                "blind_balanced-joint__blind_ordinary": [-0.009250640000294753, -0.020420819576761215, 0.0019195395761717107],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.009130487687078779, -0.01936933345394586, 0.0011083580797883012],
+                "guided_ordinary__blind_ordinary": [-0.005934486275472295, -0.010861624050944816, -0.0010073484999997741],
+                "guided_smooth__blind_smooth": [-0.0020052261379757586, -0.0048299052054526235, 0.0008194529295011063],
+                "guided_balanced-joint__blind_balanced-joint": [-0.00020314517372650728, -0.0008492997362300285, 0.0004430093887770139],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.000421174688879005, -0.0008288807095770313, 0.0016712300873350412],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0007444721758214844, -0.001698423936401339, 0.003187368288044308],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0014118842646166116, -0.0034930844563760446, 0.0006693159271428215],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [0.0001201523132159721, -0.0014390073021840156, 0.00167931192861596],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.003838285091471375, -0.009566930409199672, 0.0018903602262569227],
+                "guided_ordinary__plain": [-0.014986006694564336, -0.025059825547632412, -0.004912187841496262],
+                "guided_smooth__plain": [-0.0163489491526752, -0.02877798516844833, -0.003919913136902072],
+                "guided_balanced-joint__plain": [-0.0185053055931133, -0.03491687155578427, -0.002093739630442338],
+                "guided_balanced-joint-smooth__plain": [-0.01776083341729181, -0.032134153968541315, -0.003387512866042306],
+                "choice__guided_ordinary": [-0.003196001411606481, -0.008618872213394335, 0.0022268693901813727],
+                "rescaled__choice": [0.002279853763944489, -0.005272941571309163, 0.009832649099198142],
+                "gate__fixed": [-0.000594977956724192, -0.0016279349730985307, 0.0004379790596501467],
+                "gate__lineup": [-0.00020560084707841247, -0.0019590764967952097, 0.0015478748026383849],
+                "gate__price": [0.0029353627754930382, -0.005648755282615605, 0.011519480833601681],
+                "gate__player": [-0.00020070234803494202, -0.0019648064921722543, 0.0015634017961023703],
+                "guided_ordinary__lineup": [0.009324588187554978, -0.0038997406197770843, 0.022548916994887043],
+                "guided_ordinary__price": [0.012465551810126431, -0.0030878878913674582, 0.028018991511620323],
+                "guided_balanced-joint-smooth__lineup": [0.006549761464827505, -0.00402611625706296, 0.01712563918671797],
+                "guided_balanced-joint-smooth__price": [0.009690725087398955, -0.0034704406404956565, 0.02285189081529357],
+                "choice__lineup": [0.006128586775948499, -0.004023245416131174, 0.016280418968028173],
+                "choice__price": [0.009269550398519951, -0.00355049316537508, 0.022089593962414982],
+                "rescaled__lineup": [0.00840844053989299, -0.004732165511957657, 0.021549046591743636],
+                "rescaled__price": [0.011549404162464433, -0.003136648953585607, 0.026235457278514472]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7360725843735552,
+                "log": 0.6501986551683294,
+                "bias": 0.13878326886956072,
+                "dispersion": 0.2122536230089603,
+                "balanced": 0.24267702032714142,
+                "n": 374
+              },
+              "guided_ordinary": {
+                "auc": 0.7371417013407304,
+                "log": 0.6078238515486887,
+                "bias": 0.06805803300065794,
+                "dispersion": 0.2293193853770664,
+                "balanced": 0.22120336729728118,
+                "n": 374
+              },
+              "blind_ordinary": {
+                "auc": 0.7366215903837263,
+                "log": 0.6247469355698091,
+                "bias": 0.10298006352096956,
+                "dispersion": 0.22204769721053705,
+                "balanced": 0.23030799263109533,
+                "n": 374
+              },
+              "guided_smooth": {
+                "auc": 0.7349745723532131,
+                "log": 0.6040019993520399,
+                "bias": 0.05173973087719419,
+                "dispersion": 0.23202530279118344,
+                "balanced": 0.21836817629377633,
+                "n": 374
+              },
+              "blind_smooth": {
+                "auc": 0.7359570041608876,
+                "log": 0.6097012382014653,
+                "bias": 0.07092193555943471,
+                "dispersion": 0.2297498700206879,
+                "balanced": 0.22208561504615254,
+                "n": 374
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7360725843735554,
+                "log": 0.5976832032221328,
+                "bias": 0.02286762460309233,
+                "dispersion": 0.23680702535413972,
+                "balanced": 0.21361309650715066,
+                "n": 374
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7359281091077209,
+                "log": 0.5984551130643769,
+                "bias": 0.024144049624309827,
+                "dispersion": 0.2374320361435026,
+                "balanced": 0.21392492992077844,
+                "n": 374
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7353502080443828,
+                "log": 0.6000967787611349,
+                "bias": 0.03747394350282651,
+                "dispersion": 0.23302028545638026,
+                "balanced": 0.2156796290415246,
+                "n": 374
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7356680536292186,
+                "log": 0.599112794478209,
+                "bias": 0.03076364632875206,
+                "dispersion": 0.2346719705305256,
+                "balanced": 0.21464995307314194,
+                "n": 374
+              },
+              "choice": {
+                "auc": 0.7356680536292186,
+                "log": 0.599112794478209,
+                "bias": 0.03076364632875206,
+                "dispersion": 0.2346719705305256,
+                "balanced": 0.21464995307314194,
+                "n": 374
+              },
+              "rescaled": {
+                "auc": 0.7356680536292186,
+                "log": 0.605774668376079,
+                "bias": 0.06927450054847184,
+                "dispersion": 0.19231559442263577,
+                "balanced": 0.22059501495363504,
+                "n": 374
+              },
+              "fixed": {
+                "auc": 0.7443943596856218,
+                "log": 0.5863349374683676,
+                "bias": 0.003173233709290346,
+                "dispersion": 0.23027702338523212,
+                "balanced": 0.20643488623721545,
+                "n": 374
+              },
+              "gate": {
+                "auc": 0.7460991678224689,
+                "log": 0.5851196335405133,
+                "bias": 0.0014287580851208848,
+                "dispersion": 0.2286537864507878,
+                "balanced": 0.20564238536859258,
+                "n": 374
+              },
+              "lineup": {
+                "auc": 0.7451456310679612,
+                "log": 0.5858853890891962,
+                "bias": -0.004305677056418711,
+                "dispersion": 0.23103606441584243,
+                "balanced": 0.2053844552120847,
+                "n": 374
+              },
+              "player": {
+                "auc": 0.7451167360147943,
+                "log": 0.5858770991761897,
+                "bias": -0.004294508200007319,
+                "dispersion": 0.23108621743135221,
+                "balanced": 0.20537906324119576,
+                "n": 374
+              },
+              "price": {
+                "auc": 0.7553022422561257,
+                "log": 0.5797888033999523,
+                "bias": -0.0038440707214375536,
+                "dispersion": 0.2196748282261213,
+                "balanced": 0.2023220252183251,
+                "n": 374
+              }
+            }
+          },
+          "new": {
+            "n": 129,
+            "scores": {
+              "plain": 0.23241695456346817,
+              "guided_ordinary": 0.22206337465598835,
+              "blind_ordinary": 0.22553063143831623,
+              "guided_smooth": 0.22137868542884787,
+              "blind_smooth": 0.22237840069772863,
+              "guided_balanced-joint": 0.2202573013358083,
+              "blind_balanced-joint": 0.22001503141955486,
+              "guided_balanced-joint-smooth": 0.22069060345326744,
+              "blind_balanced-joint-smooth": 0.21989403003156496,
+              "choice": 0.21989403003156496,
+              "rescaled": 0.21784907819985588,
+              "fixed": 0.22233472921953132,
+              "gate": 0.22197181893199075,
+              "lineup": 0.22415598573697137,
+              "player": 0.22425549598275615
+            },
+            "bands": {
+              "contrasts": 27,
+              "max_t": 2.743296866299349,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.000684689227140463, -0.00511563270106049, 0.003746254246779564],
+                "guided_balanced-joint__guided_ordinary": [-0.0018060733201800455, -0.012835611246339081, 0.00922346460597899],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.0013727712027209026, -0.009284251150496078, 0.0065387087450542725],
+                "blind_smooth__blind_ordinary": [-0.003152230740587588, -0.011310876673104622, 0.005006415191929445],
+                "blind_balanced-joint__blind_ordinary": [-0.005515600018761363, -0.02482753997352774, 0.013796339936005014],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.0056366014067512505, -0.023310447886632668, 0.012037245073130169],
+                "guided_ordinary__blind_ordinary": [-0.0034672567823278745, -0.011919946370460097, 0.004985432805804348],
+                "guided_smooth__blind_smooth": [-0.0009997152688807497, -0.005822381644248852, 0.003822951106487352],
+                "guided_balanced-joint__blind_balanced-joint": [0.000242269916253443, -0.000760356324776086, 0.001244896157282972],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.0007965734217024733, -0.0012059920668330885, 0.002799138910238035],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.00043330211745914294, -0.0033014894148380098, 0.004168093649756296],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0006880819755804396, -0.004397813281801874, 0.003021649330640995],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [-0.00012100138798988741, -0.002525927056961053, 0.002283924280981278],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.002484370666163663, -0.012251758625471173, 0.007283017293143846],
+                "guided_ordinary__plain": [-0.01035357990747983, -0.027823164964968387, 0.007116005150008724],
+                "guided_smooth__plain": [-0.011038269134620294, -0.03269122007666763, 0.010614681807427043],
+                "guided_balanced-joint__plain": [-0.012159653227659876, -0.04050671359778018, 0.016187407142460426],
+                "guided_balanced-joint-smooth__plain": [-0.011726351110200733, -0.03688179304313054, 0.01342909082272907],
+                "choice__guided_ordinary": [-0.002169344624423376, -0.011522001501650461, 0.007183312252803709],
+                "rescaled__choice": [-0.0020449518317090807, -0.014408528006218002, 0.010318624342799843],
+                "gate__fixed": [-0.0003629102875405717, -0.0023943482607087984, 0.0016685276856276549],
+                "gate__lineup": [-0.002184166804980649, -0.005598143651925042, 0.0012298100419637437],
+                "gate__player": [-0.002283677050765418, -0.00568211158525635, 0.001114757483725515],
+                "guided_ordinary__lineup": [-0.0020926110809830357, -0.025127048224647446, 0.02094182606268137],
+                "guided_balanced-joint-smooth__lineup": [-0.003465382283703937, -0.02157207710535143, 0.014641312537943556],
+                "choice__lineup": [-0.004261955705406413, -0.02170134160878378, 0.01317743019797095],
+                "rescaled__lineup": [-0.0063069075371154975, -0.02834422240653716, 0.015730407332306164]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7027886497064579,
+                "log": 0.6630181076536011,
+                "bias": 0.11891532856826637,
+                "dispersion": 0.2143005570872155,
+                "balanced": 0.25335408779046426,
+                "n": 129
+              },
+              "guided_ordinary": {
+                "auc": 0.7037671232876712,
+                "log": 0.6305047388611581,
+                "bias": 0.04669521916513297,
+                "dispersion": 0.22811710626741677,
+                "balanced": 0.23427915481737935,
+                "n": 129
+              },
+              "blind_ordinary": {
+                "auc": 0.704256360078278,
+                "log": 0.6419110697198991,
+                "bias": 0.082311288446419,
+                "dispersion": 0.2227332526499774,
+                "balanced": 0.2419875000628598,
+                "n": 129
+              },
+              "guided_smooth": {
+                "auc": 0.700587084148728,
+                "log": 0.6283298810550375,
+                "bias": 0.03045095976933032,
+                "dispersion": 0.2304381184068466,
+                "balanced": 0.23162201477117017,
+                "n": 129
+              },
+              "blind_smooth": {
+                "auc": 0.7000978473581213,
+                "log": 0.6315579861524341,
+                "bias": 0.04877314785885256,
+                "dispersion": 0.22922792842781928,
+                "balanced": 0.2347860911196909,
+                "n": 129
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7040117416829744,
+                "log": 0.6245262675701113,
+                "bias": 0.0012472168246442372,
+                "dispersion": 0.23361334791648888,
+                "balanced": 0.22701143119119138,
+                "n": 129
+              },
+              "blind_balanced-joint": {
+                "auc": 0.704256360078278,
+                "log": 0.6241822417096416,
+                "bias": 0.001963342431672732,
+                "dispersion": 0.23442090103951102,
+                "balanced": 0.2268228729992719,
+                "n": 129
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7015655577299413,
+                "log": 0.6261636087545506,
+                "bias": 0.01563151619693104,
+                "dispersion": 0.23049029948323488,
+                "balanced": 0.22919346388705764,
+                "n": 129
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7018101761252447,
+                "log": 0.624333801760255,
+                "bias": 0.009084875933652703,
+                "dispersion": 0.23242693190587427,
+                "balanced": 0.22756644690385702,
+                "n": 129
+              },
+              "choice": {
+                "auc": 0.7018101761252447,
+                "log": 0.624333801760255,
+                "bias": 0.009084875933652703,
+                "dispersion": 0.23242693190587427,
+                "balanced": 0.22756644690385702,
+                "n": 129
+              },
+              "rescaled": {
+                "auc": 0.7018101761252447,
+                "log": 0.6214695552145386,
+                "bias": 0.04777734624156782,
+                "dispersion": 0.19133260099957328,
+                "balanced": 0.2303667718575729,
+                "n": 129
+              },
+              "fixed": {
+                "auc": 0.6900684931506849,
+                "log": 0.6289373214328071,
+                "bias": -0.017866505614789308,
+                "dispersion": 0.22831947965127408,
+                "balanced": 0.2269417036487763,
+                "n": 129
+              },
+              "gate": {
+                "auc": 0.6920254403131115,
+                "log": 0.627994560770574,
+                "bias": -0.01964746526291339,
+                "dispersion": 0.22627623526703042,
+                "balanced": 0.22634598561016697,
+                "n": 129
+              },
+              "lineup": {
+                "auc": 0.6873776908023483,
+                "log": 0.6334880628683308,
+                "bias": -0.025172194746498566,
+                "dispersion": 0.2291858954326229,
+                "balanced": 0.2279251106565417,
+                "n": 129
+              },
+              "player": {
+                "auc": 0.6873776908023483,
+                "log": 0.6336849122018315,
+                "bias": -0.02512437399326839,
+                "dispersion": 0.22927726775284743,
+                "balanced": 0.22803057634639706,
+                "n": 129
+              }
+            }
+          },
+          "new_priced": {
+            "n": 128,
+            "scores": {
+              "plain": 0.23376740195976284,
+              "guided_ordinary": 0.2229440056384506,
+              "blind_ordinary": 0.22665647998582905,
+              "guided_smooth": 0.22216572181383767,
+              "blind_smooth": 0.22330833202614314,
+              "guided_balanced-joint": 0.22084844610902774,
+              "blind_balanced-joint": 0.22061747806642829,
+              "guided_balanced-joint-smooth": 0.22137534138636045,
+              "blind_balanced-joint-smooth": 0.22053188541488764,
+              "choice": 0.22053188541488764,
+              "rescaled": 0.21864475983880782,
+              "fixed": 0.22298214635975966,
+              "gate": 0.2226146727192864,
+              "lineup": 0.22481504742889447,
+              "player": 0.22491482353234946,
+              "price": 0.2142215615472055
+            },
+            "bands": {
+              "contrasts": 32,
+              "max_t": 2.8205883684377713,
+              "intervals": {
+                "guided_smooth__guided_ordinary": [-0.000778283824612909, -0.0053747900315097, 0.0038182223822838825],
+                "guided_balanced-joint__guided_ordinary": [-0.0020955595294228522, -0.013497702359943718, 0.009306583301098015],
+                "guided_balanced-joint-smooth__guided_ordinary": [-0.001568664252090134, -0.009763086050105861, 0.006625757545925592],
+                "blind_smooth__blind_ordinary": [-0.0033481479596859146, -0.011814609160419742, 0.005118313241047912],
+                "blind_balanced-joint__blind_ordinary": [-0.006039001919400798, -0.026007357365220366, 0.013929353526418772],
+                "blind_balanced-joint-smooth__blind_ordinary": [-0.00612459457094142, -0.02440357953325319, 0.01215439039137035],
+                "guided_ordinary__blind_ordinary": [-0.003712474347378473, -0.012450789976429469, 0.005025841281672522],
+                "guided_smooth__blind_smooth": [-0.0011426102123054675, -0.006110872085581002, 0.0038256516609700667],
+                "guided_balanced-joint__blind_balanced-joint": [0.0002309680425994728, -0.0008008181781654113, 0.0012627542633643568],
+                "guided_balanced-joint-smooth__blind_balanced-joint-smooth": [0.0008434559714728126, -0.0012253151277222783, 0.0029122270706679037],
+                "guided_balanced-joint-smooth__guided_balanced-joint": [0.0005268952773327183, -0.0033144510156087915, 0.004368241570274228],
+                "guided_balanced-joint-smooth__guided_smooth": [-0.0007903804274772249, -0.004628689083486135, 0.0030479282285316854],
+                "blind_balanced-joint-smooth__blind_balanced-joint": [-8.559265154062159e-05, -0.002579096544485309, 0.002407911241404066],
+                "blind_balanced-joint-smooth__blind_smooth": [-0.002776446611255505, -0.01284699055655067, 0.00729409733403966],
+                "guided_ordinary__plain": [-0.01082339632131225, -0.02889134343920486, 0.00724455079658036],
+                "guided_smooth__plain": [-0.011601680145925159, -0.034010379848872035, 0.010807019557021716],
+                "guided_balanced-joint__plain": [-0.012918955850735101, -0.04222912245235653, 0.01639121075088632],
+                "guided_balanced-joint-smooth__plain": [-0.012392060573402384, -0.038424218891909584, 0.013640097745104812],
+                "choice__guided_ordinary": [-0.0024121202235629466, -0.012086815591659323, 0.007262575144533431],
+                "rescaled__choice": [-0.0018871255760798608, -0.01475251180912134, 0.010978260656961619],
+                "gate__fixed": [-0.0003674736404732285, -0.00245649889906951, 0.0017215516181230532],
+                "gate__lineup": [-0.0022003747096080574, -0.005812509271151959, 0.0014117598519358438],
+                "gate__price": [0.008393111172080876, -0.006617957888413368, 0.02340418023257512],
+                "gate__player": [-0.0023001508130630352, -0.005895074430202594, 0.0012947728040765233],
+                "guided_ordinary__lineup": [-0.001871041790443873, -0.026100747039733058, 0.02235866345884531],
+                "guided_ordinary__price": [0.008722444091245066, -0.019794321007291834, 0.03723920918978196],
+                "guided_balanced-joint-smooth__lineup": [-0.0034397060425340057, -0.02253172185875805, 0.01565230977369004],
+                "guided_balanced-joint-smooth__price": [0.007153779839154932, -0.016137947506777595, 0.03044550718508746],
+                "choice__lineup": [-0.004283162014006818, -0.022664690274848888, 0.01409836624683525],
+                "choice__price": [0.0063103238676821185, -0.016236950646926658, 0.02885759838229089],
+                "rescaled__lineup": [-0.006170287590086683, -0.029323363156367417, 0.01698278797619405],
+                "rescaled__price": [0.004423198291602261, -0.022270804030629462, 0.03111720061383398]
+              }
+            },
+            "measures": {
+              "plain": {
+                "auc": 0.7031250000000001,
+                "log": 0.6660121701689518,
+                "bias": 0.12175098375882953,
+                "dispersion": 0.21504339868240044,
+                "balanced": 0.2535965774199224,
+                "n": 128
+              },
+              "guided_ordinary": {
+                "auc": 0.7043650793650794,
+                "log": 0.6322940104415683,
+                "bias": 0.04964338446734473,
+                "dispersion": 0.2289510978001312,
+                "balanced": 0.23450304601009261,
+                "n": 128
+              },
+              "blind_ordinary": {
+                "auc": 0.7048611111111112,
+                "log": 0.6443013438653313,
+                "bias": 0.08518360659945756,
+                "dispersion": 0.223523852122929,
+                "balanced": 0.24223532569743458,
+                "n": 128
+              },
+              "guided_smooth": {
+                "auc": 0.701140873015873,
+                "log": 0.6299052440702886,
+                "bias": 0.03340237238444388,
+                "dispersion": 0.23128251644277728,
+                "balanced": 0.23185295361406139,
+                "n": 128
+              },
+              "blind_smooth": {
+                "auc": 0.7006448412698413,
+                "log": 0.6334620619732518,
+                "bias": 0.05166572384769097,
+                "dispersion": 0.2300518345757507,
+                "balanced": 0.2350450246341395,
+                "n": 128
+              },
+              "guided_balanced-joint": {
+                "auc": 0.7043650793650794,
+                "log": 0.6256675617703347,
+                "bias": 0.004227671102853492,
+                "dispersion": 0.23447765835095197,
+                "balanced": 0.22722788073478725,
+                "n": 128
+              },
+              "blind_balanced-joint": {
+                "auc": 0.7046130952380952,
+                "log": 0.625348875095286,
+                "bias": 0.004931990610202774,
+                "dispersion": 0.23528582125788497,
+                "balanced": 0.22704691125362986,
+                "n": 128
+              },
+              "guided_balanced-joint-smooth": {
+                "auc": 0.7021329365079365,
+                "log": 0.6275106675873572,
+                "bias": 0.01860326377209276,
+                "dispersion": 0.2313397878775368,
+                "balanced": 0.22941310006917606,
+                "n": 128
+              },
+              "blind_balanced-joint-smooth": {
+                "auc": 0.7023809523809523,
+                "log": 0.625579181731605,
+                "bias": 0.012060678767738864,
+                "dispersion": 0.23328531652004877,
+                "balanced": 0.22778240385827428,
+                "n": 128
+              },
+              "choice": {
+                "auc": 0.7023809523809523,
+                "log": 0.625579181731605,
+                "bias": 0.012060678767738864,
+                "dispersion": 0.23328531652004877,
+                "balanced": 0.22778240385827428,
+                "n": 128
+              },
+              "rescaled": {
+                "auc": 0.7023809523809523,
+                "log": 0.6230715798082536,
+                "bias": 0.0508114693490187,
+                "dispersion": 0.1920356538152993,
+                "balanced": 0.2305013394869418,
+                "n": 128
+              },
+              "fixed": {
+                "auc": 0.6899801587301588,
+                "log": 0.6301983346928108,
+                "bias": -0.015088505038173827,
+                "dispersion": 0.2291036878954723,
+                "balanced": 0.22730640894332754,
+                "n": 128
+              },
+              "gate": {
+                "auc": 0.6917162698412699,
+                "log": 0.6292445165145639,
+                "bias": -0.016881065635377168,
+                "dispersion": 0.22704743890384554,
+                "balanced": 0.22671728592601653,
+                "n": 128
+              },
+              "lineup": {
+                "auc": 0.6870039682539683,
+                "log": 0.6347791083683544,
+                "bias": -0.02244781226734638,
+                "dispersion": 0.22995462415024165,
+                "balanced": 0.22833849964781325,
+                "n": 128
+              },
+              "player": {
+                "auc": 0.6870039682539684,
+                "log": 0.6349764030020082,
+                "bias": -0.022398933887197492,
+                "dispersion": 0.23004679777471643,
+                "balanced": 0.22844392918430034,
+                "n": 128
+              },
+              "price": {
+                "auc": 0.713045634920635,
+                "log": 0.6118514192861895,
+                "bias": -0.025534302170854062,
+                "dispersion": 0.2187466799893848,
+                "balanced": 0.21709895137474572,
+                "n": 128
               }
             }
           }
