@@ -164,11 +164,12 @@ This checks the effect of supplying previously unused reports. The historical ga
 
 ### Can the reader identify which team wins each skill?
 
-Score the four advantages against [basketball box-score factors](https://arxiv.org/abs/2305.13032) on each of the same 375 DEV games. Give half credit for a tie or no signal. The card predicts the home advantage with a ridge regression on 17 pregame measurements. For prose, compare support for each side under both assignments of anonymous names, then average the readings across the indicated reports. These scores measure the reader and the reports together. Original uses the initial inputs. Restored includes 22 DEV games with a recovered source.
+Score the four advantages against [basketball box-score factors](https://arxiv.org/abs/2305.13032) on each of the same 375 DEV games. Give half credit for a tie or no signal. The card uses ridge regression on the 14 pregame inputs that supply Qwen’s game card. A second fit adds season win rate, recent wins and injury counts. For prose, compare support for each side under both assignments of anonymous names, then average the readings across the indicated reports. These scores measure the reader and the reports together. Original uses the initial inputs. Restored includes 22 DEV games with a recovered source.
 
 | Source | Effective shooting | Ball security | Offensive boards | Foul pressure | Mean | Count check |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Statistical card | 63.5% | 55.2% | 58.5% | 56.4% | 58.4% | 60.5% |
+| 14-input card | 63.5% | 55.2% | 58.5% | 56.4% | 58.4% | 60.5% |
+| 17 measurements | 64.0% | 56.3% | 59.1% | 56.1% | 58.9% | 60.9% |
 | Article | 52.7% | 49.9% | 48.0% | 50.9% | 50.4% | 50.4% |
 | Team reports · original | 51.2% | 46.4% | 46.1% | 56.7% | 50.1% | 49.9% |
 | Matchup report · original | 48.4% | 50.3% | 50.9% | 49.2% | 49.7% | 49.7% |
@@ -178,7 +179,7 @@ Use fewer turnovers per estimated play, a larger share of offensive rebound oppo
 
 For the win forecast, use 13,197 complete TRAIN boxes to project the four skill gaps and estimate how many points they imply. Remove the part of each text signal predictable from the card. Use one nonnegative slope per skill and shrink it halfway to zero. Convert those shifts to points and move the shooting-adjusted lineup probability on a normal scale using the TRAIN spread of margin errors. All forecasts are fixed before the DEV skill labels are opened.
 
-With 646 TRAIN triples, the three-scout direction score was 54.7% on 247 later TRAIN games and 50.1% on DEV. The DEV gap to the card was -8.3 percentage points (joint 95% interval -13.3 to -3.2). On 374 priced games the skill adjustment moved Brier from 0.19944 to 0.19941 (-0.00002, -0.00008 to +0.00003), against 0.19915 for the market.
+With 646 TRAIN triples, the three-scout direction score was 54.7% on 247 later TRAIN games and 50.1% on DEV. The DEV gap to the card was -8.3 percentage points (joint 95% interval -13.4 to -3.1). On 374 priced games the skill adjustment moved Brier from 0.19944 to 0.19941 (-0.00002, -0.00008 to +0.00004), against 0.19915 for the market.
 
 ### Does the postmortem teach a better forecast?
 
@@ -255,7 +256,7 @@ On matched games BGE changed Brier by +0.00017 (-0.00160, +0.00195) versus rever
 
 ### How much survives the model search?
 
-Compare the 1525 distinct forecasts from 1929 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. All 375 DEV games with two team records in the original snapshot have reports and 374 have a pregame price. For the 128 additional priced games use the same 2022–23 selection as for the original 246. Group PDFs by the material supplied to the scouts on first reading. Models trained on earlier deliveries retain their original fallback outside their recorded coverage.
+Compare the 1526 distinct forecasts from 1930 non-reference rows of the current scorecard, including weak controls. The first selection uses the lowest Brier from 2022–23 out-of-fold TRAIN forecasts in each group. The other selection deliberately picks the best score **after** inspecting that DEV group. These choices can identify different models. Use the DEV minimum to describe the search, never as the expected gain. All 375 DEV games with two team records in the original snapshot have reports and 374 have a pregame price. For the 128 additional priced games use the same 2022–23 selection as for the original 246. Group PDFs by the material supplied to the scouts on first reading. Models trained on earlier deliveries retain their original fallback outside their recorded coverage.
 
 | DEV group | Games | TRAIN pick on DEV | Lowest on DEV | Lineups | Market | Below market before adjustment |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
