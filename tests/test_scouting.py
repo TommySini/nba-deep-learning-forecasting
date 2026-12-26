@@ -1,5 +1,6 @@
 """End-to-end pilot orchestration on synthetic games: research rounds, rows, Bedrock teacher stages, bundle."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -334,6 +335,486 @@ class BedrockTransportTests(unittest.TestCase):
         params = bedrock.converse_params(envelope, self.spec)
         self.assertEqual(params["messages"], [{"role": "user", "content": [{"text": "A"}, {"text": "B"}]}])
         self.assertEqual(params["inferenceConfig"], {"maxTokens": 50, "temperature": 0})
+
+
+class SpecialistTest(unittest.TestCase):
+    def setUp(self):
+        # These fixtures describe invented games. Never join them to local
+        # injury reports that happen to be installed on the developer's Mac.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(pilot, "ROOT", root))
+        stamp = "2022-12-10T21:00:00Z"
+        self.packet = dict(split="train", game_date="2022-12-10", cutoff=stamp, tipoff="2022-12-10T22:00:00Z",
+                           source={s: [stamp] for s in ("home", "away", "injury")},
+                           evidence={"H1": "Home signal", "A1": "Away signal"})
+        self.dev = dict(self.packet, split="dev", game_date="2024-01-20", cutoff="2024-01-20T21:00:00Z",
+                        tipoff="2024-01-20T22:00:00Z")
+        self.calls = []
+
+    def ask(self, role, system, prompt):
+        self.calls.append(role)
+        if role == "postmortem":
+            self.assertEqual(json.loads(prompt)["postgame"], {"home": 99})
+            return "M1 H2 A9 H2 The result was 99"
+        self.assertNotIn("postgame", prompt)
+        self.assertNotIn("99", prompt)
+        if role in ("teacher", "control"):
+            self.assertNotRegex(prompt, r"\b[HAM][0-9]+\b")
+            self.assertIn("away could spread the floor", prompt)
+            if role == "teacher":
+                self.assertEqual(prompt.count("[Read closely]"), 2)
+                self.assertIn("[Read closely] home could spread the floor", prompt)
+                self.assertIn("[Read closely] matchup gets a second chance", prompt)
+            else:
+                self.assertNotIn("[Read closely]", prompt)
+            return "The weak side could decide this one."
+        if role != "matchup":
+            self.assertNotIn("Home signal" if role == "away" else "Away signal", prompt)
+        return f"{role} gets a second chance.\n\n{role} could spread the floor and attack."
+
+    def test_shared_card_and_final_probability(self):
+        values = dict.fromkeys(research.DIRECTIONS, 0.)
+        values.update(rest=.18, stars=-.94, glass=2.15, finishing=.20)
+        reports = {s: f"{s} could improve its 40% shooting." for s in research.SPECIALIST_TASKS}
+        card = research.direction_card(values)
+        self.assertIn("rest even", card)
+        self.assertIn("stars AA", card)
+        self.assertIn("glass HHHHH", card)
+        self.assertIn("finishing H", card)
+        _, _, local = research.column_context(reports, card)
+        system, prompt = research.forecast_request(reports, values)
+        self.assertEqual(local[0]["content"], system)
+        self.assertTrue(prompt.startswith(local[1]["content"] + "\n\n"))
+        self.assertEqual(prompt.count("40% shooting"), 3)
+        self.assertNotIn("2.15", prompt)
+        prose = "Home is hitting 46% of its corner threes.\n"
+        self.assertEqual(research.column_probability(prose + "**Home win probability: 62.5%**"), .625)
+        for answer in (prose, "Home win probability = 20%", prose + "Home win probability = 101%",
+                       prose + "Away win probability = 60%", prose + "Home win probability = 44%\nAn extra note.",
+                       "The final score was tied.\nHome win probability = 42%"):
+            with self.subTest(answer=answer), self.assertRaises(ValueError):
+                research.column_probability(answer)
+        for bad in (dict(values, winner=1), dict(values, rest=True), dict(values, stars=float("nan")), {}):
+            with self.assertRaises(ValueError):
+                research.forecast_request(reports, bad)
+        with self.assertRaises(ValueError):
+            research.forecast_request(dict(reports, home="[Read closely] Watch this action."), values)
+
+    def test_forecast_replays_scout_receipts_and_keeps_teacher_out(self):
+        run = pilot.ROOT / "study"
+        packets = {"game1": self.packet, "game2": self.dev}
+        signals = {g: dict.fromkeys(research.DIRECTIONS, .19) for g in packets}
+        pilot.write_json(run / "pregame.json", packets)
+        pilot.write_json(run / "postgame.json", {"game1": {"home": 99}})
+
+        def make_reports(model, system, prompt, effort):
+            text = "H1" if "postmortem" in system else "Watch the weak side."
+            return dict(result=text, usage={}, stop_reason="end_turn")
+
+        with patch.object(pilot, "stanford_completion", side_effect=make_reports):
+            pilot.specialist_run(run, stanford=True, include_dev=True)
+        (run / "postgame.json").unlink()
+        pilot.write_json(run / "targets.json", {"game1": "Do not show the teacher"})
+        with patch.object(pilot, "stanford_completion") as api:
+            with self.assertRaises(ValueError):
+                pilot.forecast_reports(run, signals)
+            check = pilot.forecast_reports(run, signals, dry_run=True, include_dev=True)
+            self.assertEqual((check["games"], check["cached"]), (2, 0))
+            self.assertFalse((run / "forecasts.jsonl").exists())
+            api.assert_not_called()
+            api.side_effect = [
+                dict(result="Watch the weak side.", usage={}, stop_reason="end_turn"),
+                dict(result="Coach the help.\nHome win probability = 55%", usage={}, stop_reason="end_turn"),
+                dict(result="Protect the paint.\nHome win probability = 45%", usage={}, stop_reason="end_turn"),
+            ]
+            for _ in range(2):
+                pilot.forecast_reports(run, signals, stanford=True)
+            self.assertEqual(api.call_count, 2)
+            for _ in range(2):
+                result = pilot.forecast_reports(run, signals, stanford=True, include_dev=True, workers=2)
+                self.assertEqual(result["inputs"], check["inputs"])
+                self.assertEqual((result["forecasts"], result["invalid"]), (2, 0))
+            self.assertEqual(api.call_count, 3)
+            for call in api.call_args_list:
+                text = call.args[2]
+                self.assertEqual(text.count("Watch the weak side."), 3)
+                self.assertNotRegex(text, r"99|teacher|game1|game2|Read closely")
+                self.assertIn("Overall advantage?", text)
+            changed = copy.deepcopy(signals)
+            changed["game1"]["rest"] = 2.
+            with self.assertRaisesRegex(ValueError, "context changed"):
+                pilot.forecast_reports(run, changed, stanford=True)
+            stale = pilot.read_json(run / "reports.json")
+            stale["game2"]["home"] = "Changed report."
+            pilot.write_json(run / "reports.json", stale)
+            with self.assertRaisesRegex(ValueError, "report changed"):
+                pilot.forecast_reports(run, signals, include_dev=True, stanford=True)
+            self.assertEqual(api.call_count, 3)
+
+    def test_invalid_column_does_not_retry_provider_errors_or_pick_a_winner(self):
+        calls = []
+
+        def invalid(game, role, system, prompt):
+            calls.append(role)
+            return "Home dominates.\nHome win probability = 108%"
+
+        self.assertIsNone(pilot.forecast_column(invalid, "game1", "sys", "input"))
+        self.assertEqual(calls, ["forecast", "forecast_retry"])
+
+        def broken(*args):
+            raise ValueError("Changed receipt")
+
+        with self.assertRaisesRegex(ValueError, "Changed receipt"):
+            pilot.forecast_column(broken, "game1", "sys", "input")
+
+    def test_only_paragraph_ids_cross_from_postmortem_to_teacher(self):
+        reports = research.specialist_reports(self.packet, self.ask)
+        summary = research.hindsight_target(self.packet, reports, {"home": 99}, self.ask)
+        self.assertEqual(self.calls, ["home", "away", "matchup", "postmortem", "teacher"])
+        self.assertEqual(summary, "The weak side could decide this one.")
+        with self.assertRaisesRegex(ValueError, "No pregame paragraphs"):
+            research.hindsight_target(self.packet, reports, {}, lambda *_: "A9 H42")
+        dev = self.dev
+        with self.assertRaisesRegex(ValueError, "Postmortems require"):
+            research.hindsight_target(dev, reports, {}, self.ask)
+
+    def test_keeps_long_prose_numbers_rest_and_rotations(self):
+        self.packet["skipped"] = {"home": "no excerpts"}
+        self.packet["evidence"].update(H2="calendar days since playing 1", H9="Pace 99", H10="Home B 34 min",
+                                       A2="calendar days since playing 2")
+        prose = "On the back-to-back, can B keep closing out to the corner?\n\n" + "Attack the gap. " * 150
+
+        def generate(role, system, prompt):
+            self.assertIn("December", prompt)
+            self.assertEqual("1 night off" in prompt, role != "home")
+            for phrase in ("back-to-back", "Pace 99", "Home B 34 min"):
+                self.assertEqual(phrase in prompt, role != "away")
+            self.assertIn(research.SPECIALIST_TASKS[role], prompt)
+            return prose
+
+        results = research.specialist_reports(self.packet, generate)
+        self.assertEqual(results, dict.fromkeys(["home", "away", "matchup"], prose.strip()))
+        self.packet["evidence"]["H4"] = "Screened out"
+        with self.assertRaisesRegex(ValueError, "Blocked excerpt"):
+            research.specialist_reports(self.packet, generate)
+
+    def test_blocks_late_sources_and_price_or_result_language(self):
+        with self.assertRaises(ValueError):
+            research.specialist_reports(dict(self.packet, game_date="2022-12-11"), self.ask)
+        with self.assertRaises(ValueError):
+            research.specialist_reports(dict(self.packet, evidence={"H1": "moneyline", "A1": "safe"}), self.ask)
+        figure = "Put 13 turnovers per hundred on the betting slip. Away is gambling for steals."
+        self.assertEqual(research.pregame_prose(figure), figure)
+        for bad in ("", "The final score was 98–97", "Check the moneyline", "Betting line", "Odds of +125",
+                    "Gambling odds"):
+            with self.assertRaises(ValueError):
+                research.specialist_reports(self.packet, lambda *_: bad)
+        self.packet["source"]["home"] = [self.packet["tipoff"]]
+        with self.assertRaises(ValueError):
+            research.specialist_reports(self.packet, self.ask)
+        self.assertFalse(self.calls)
+
+    def test_whole_articles_are_shared_and_notes_are_routed(self):
+        docs = {}
+        for i, role in enumerate(("home", "away", "matchup")):
+            text = f"{role} opening\n" + "Ball movement. " * 1500 + f"{role} ending"
+            doc = dict(available_utc=self.packet["cutoff"], kind="preview", source_sha256=str(i) * 64,
+                       text_sha256="a" * 64, text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
+            docs[role] = doc
+            if role != "matchup":
+                self.packet["source"][role] = [doc[k] for k in ("source_sha256", "text_sha256", "kind", "available_utc")]
+        self.packet["reading"] = docs
+
+        def inspect(role, system, prompt):
+            for name, doc in docs.items():
+                self.assertEqual(doc["text"] in prompt, name == "matchup" or role == "matchup" or name == role)
+                self.assertNotIn(doc["source_sha256"], prompt)
+            return "Away may have an edge."
+
+        research.specialist_reports(self.packet, inspect)
+        with self.assertRaisesRegex(ValueError, "Blocked document"):
+            research.specialist_reports(dict(self.packet, skipped={"away": "screened"}), self.ask)
+        for updates, reason in (({"available_utc": self.packet["tipoff"]}, "Late document"),
+                                ({"text": "changed"}, "changed reading"),
+                                ({"text": "moneyline", "sha256": hashlib.sha256(b"moneyline").hexdigest()}, "Market")):
+            packet = copy.deepcopy(self.packet)
+            packet["reading"]["matchup"].update(updates)
+            with self.assertRaisesRegex(ValueError, reason):
+                research.specialist_reports(packet, self.ask)
+        docs["home"]["source_sha256"] = "c" * 64
+        with self.assertRaisesRegex(ValueError, "Changed team document"):
+            research.specialist_reports(self.packet, self.ask)
+        self.assertFalse(self.calls)
+
+    def test_earlier_supplement_cutoff_blocks_generation_before_any_calls(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"alpha": self.packet})
+            pilot.write_json(run / "postgame.json", {"alpha": {"home": 99}})
+            schedule = run / "data/supplements/injury_reports.parquet"
+            schedule.parent.mkdir(parents=True)
+            pq.write_table(pa.table({
+                "game_id": ["alpha"],
+                "cutoff_utc": [research.timestamp("2022-12-10T20:59:55Z")],
+            }), schedule)
+            with patch.object(pilot, "ROOT", run), patch.object(pilot, "stanford_completion") as api:
+                with self.assertRaisesRegex(ValueError, "injury report cutoff for alpha"):
+                    pilot.specialist_run(run, stanford=True)
+                api.assert_not_called()
+            self.assertFalse((run / "responses.jsonl").exists())
+
+    def test_frozen_calendar_requires_exact_coverage_before_generating(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        run = pilot.ROOT
+        packets = {"alpha": self.packet, "beta": self.packet}
+        pilot.write_json(run / "pregame.json", packets)
+        pilot.write_json(run / "postgame.json", {k: {"home": 99} for k in packets})
+        path = run / "calendar.parquet"
+        a, b = [dict(game_id=g, game_date_et=p["game_date"], split=p["split"],
+                     cutoff_utc=research.timestamp(p["cutoff"])) for g, p in packets.items()]
+        pq.write_table(pa.Table.from_pylist([a, b]), path)
+        pilot.check_scout_calendar(packets, path)
+        early = research.timestamp("2022-12-10T20:59:55Z")
+        for rows in ([a], [a, a], [a, b, b], [a, dict(b, split="dev")],
+                     [a, dict(b, game_date_et="2022-12-11")], [a, dict(b, cutoff_utc=early)]):
+            with self.subTest(rows=rows), patch.object(pilot, "stanford_completion") as api:
+                pq.write_table(pa.Table.from_pylist(rows), path)
+                with self.assertRaisesRegex(ValueError, "(?i)frozen calendar"):
+                    pilot.specialist_run(run, stanford=True, limit=1, frozen_calendar=path)
+                api.assert_not_called()
+
+    def test_frozen_calendar_keeps_stricter_cutoffs_and_requires_explicit_replay(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        same = research.timestamp(self.packet["cutoff"])
+        early = research.timestamp("2022-12-10T20:59:55Z")
+        packets = {"alpha": self.packet}
+        frozen = pilot.ROOT / "snapshot.parquet"
+        current = pilot.ROOT / "data/supplements/injury_reports.parquet"
+        current.parent.mkdir(parents=True)
+        pq.write_table(pa.table({"game_id": ["alpha"], "cutoff_utc": [early]}), current)
+        pq.write_table(pa.table({"game_id": ["alpha"], "cutoff_utc": [same], "split": ["train"],
+                                 "game_date_et": [self.packet["game_date"]]}), frozen)
+        with self.assertRaisesRegex(ValueError, "injury report cutoff"):
+            pilot.check_scout_calendar(packets, frozen)
+
+        read = pq.read_table
+
+        def local(path, **kwargs):
+            if path == current:
+                raise PermissionError("Injury supplement inaccessible")
+            return read(path, **kwargs)
+
+        with patch.object(pq, "read_table", side_effect=local):
+            with self.assertRaises(PermissionError):
+                pilot.check_scout_calendar(packets)
+            with patch("sys.stderr") as warning:
+                pilot.check_scout_calendar(packets, frozen)
+                self.assertTrue(warning.write.called)
+
+    def test_concurrent_games_keep_separate_prompts_and_receipts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            names = ("alpha", "beta", "gamma")
+            pilot.write_json(run / "pregame.json", {
+                g: dict(self.packet, evidence={"H1": g, "A1": g}) for g in names})
+            pilot.write_json(run / "postgame.json", {g: {"tag": g} for g in names})
+
+            def generate(model, system, prompt, effort):
+                game, = [g for g in names if g in prompt]
+                if "postmortem" in system:
+                    self.assertEqual(json.loads(prompt)["postgame"]["tag"], game)
+                    answer = "H1"
+                else:
+                    answer = "Watch " + game
+                return dict(result=answer, usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                for _ in range(2):
+                    pilot.specialist_run(run, stanford=True, workers=3)
+                self.assertEqual(api.call_count, 15)
+            receipts = [json.loads(line) for line in (run / "responses.jsonl").read_text().splitlines()]
+            self.assertEqual(len({r["request"] for r in receipts}), 15)
+            self.assertEqual(pilot.read_json(run / "targets.json"), {g: "Watch " + g for g in names})
+
+    def test_flagged_report_gets_a_clean_retry_per_role(self):
+        seen = []
+
+        def generate(role, system, prompt):
+            seen.append((role, system, prompt))
+            if role in ("matchup", "teacher", "control") and "fresh preview" not in system:
+                return "The coach's postgame quote said NEVER FORWARD THIS."
+            return "Earlier in the week, Home sent help from the corner."
+
+        reports = research.specialist_reports(self.packet, generate)
+        for marks in (["H1"], []):
+            research.final_column(reports, generate, marks)
+        self.assertEqual([role for role, _, _ in seen],
+                         ["home", "away", "matchup", "matchup", "teacher", "teacher", "control", "control"])
+        for i in (2, 4, 6):
+            self.assertNotEqual(seen[i][1], seen[i + 1][1])
+            self.assertEqual(seen[i][2], seen[i + 1][2])
+        self.assertNotIn("NEVER FORWARD THIS", str(seen))
+        bad = unittest.mock.Mock(return_value="Moneyline")
+        with self.assertRaisesRegex(ValueError, "market or postgame"):
+            research.specialist_reports(self.packet, bad)
+        self.assertEqual(bad.call_count, 2)
+
+    def test_repeated_editorial_labels_allow_one_more_independent_read(self):
+        safe = "Away could send a second defender to the elbow."
+        for last in (safe, "Postgame comments", "Recap and betting odds"):
+            with self.subTest(last=last):
+                ask = unittest.mock.Mock(side_effect=["Postgame SECRET", "RECAP SECRET", last])
+                if last == safe:
+                    self.assertEqual(research._screened_prose(ask, "away", "Scout", "Packet"), safe)
+                else:
+                    with self.assertRaisesRegex(ValueError, "market or postgame"):
+                        research._screened_prose(ask, "away", "Scout", "Packet")
+                self.assertEqual(len({call.args[1] for call in ask.call_args_list}), 3)
+                self.assertTrue(all(call.args[2] == "Packet" for call in ask.call_args_list))
+                self.assertNotIn("SECRET", str(ask.call_args_list))
+        ask = unittest.mock.Mock(side_effect=["postgame", "recap and moneyline"])
+        with self.assertRaisesRegex(ValueError, "market or postgame"):
+            research._screened_prose(ask, "away", "Scout", "Packet")
+        self.assertEqual(ask.call_count, 2)
+
+    def test_order_check_changes_positions_but_returns_original_paragraphs(self):
+        reports = {role: "\n\n".join(f"{role} {i}" for i in range(1, 5)) for role in research.SPECIALIST_TASKS}
+        shown = []
+
+        def ask(role, system, prompt):
+            shown.append((role, system, json.loads(prompt)))
+            return "H1 A1 M1 H1 H55"
+
+        box = {"home": 106}
+        initial = research.postmortem_picks(self.packet, reports, box, ask)
+        rotated = research.postmortem_picks(self.packet, reports, box, ask, rotate_for="game")
+        self.assertEqual(initial, ["H1", "A1", "M1"])
+        self.assertEqual([call[0] for call in shown], ["postmortem", "order_check"])
+        self.assertEqual(shown[0][1], shown[1][1])
+        self.assertEqual(shown[0][2]["postgame"], shown[1][2]["postgame"])
+        original, shifted = [row[2]["pregame"] for row in shown]
+        self.assertEqual(list(original), list(shifted))
+        self.assertCountEqual(original.values(), shifted.values())
+        self.assertEqual([original[k] for k in rotated], [shifted[k] for k in initial])
+        self.assertIn(sum(a != b for a, b in zip(initial, rotated)), (1, 2))
+        self.assertEqual(research.paragraph_order(["H1", "A1"], "game"), {"H1": "H1", "A1": "A1"})
+        dev = self.dev
+        with self.assertRaisesRegex(ValueError, "Postmortems require"):
+            research.postmortem_picks(dev, reports, box, ask, rotate_for="game")
+        self.assertEqual(len(shown), 2)
+
+    def test_order_audit_replays_original_receipts_without_changing_the_corpus(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"train": self.packet})
+            pilot.write_json(run / "postgame.json", {"train": {"home": 99}})
+            roles = iter(["home", "away", "matchup", "postmortem", "teacher", "postmortem"])
+
+            def generate(model, system, prompt, effort):
+                return dict(result=self.ask(next(roles), system, prompt), usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                pilot.specialist_run(run, stanford=True)
+                frozen = {p: p.read_bytes() for p in run.iterdir()}
+                with self.assertRaisesRegex(ValueError, "TRAIN reports only"):
+                    pilot.specialist_run(run, stanford=True, audit_order=True, include_dev=True)
+                self.assertEqual(api.call_count, 5)
+                for _ in range(2):
+                    self.assertEqual(pilot.specialist_run(run, stanford=True, audit_order=True), {"checked": 1})
+                self.assertEqual(api.call_count, 6)
+                self.assertEqual({p: p.read_bytes() for p in frozen}, frozen)
+                self.assertEqual(json.loads((run / "order_audit.jsonl").read_text())["role"], "order_check")
+                pilot.write_json(run / "postgame.json", {"train": {"home": 113}})
+                with self.assertRaisesRegex(ValueError, "Missing original scouting receipt"):
+                    pilot.specialist_run(run, stanford=True, audit_order=True)
+                self.assertEqual(api.call_count, 6)
+
+    def test_reports_first_resumes_each_pass_without_losing_prior_targets(self):
+        dev = self.dev
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"a": self.packet, "b": self.packet, "c": dev})
+            pilot.write_json(run / "postgame.json", {g: {"home": 99} for g in ("a", "b")})
+            options = dict(stanford=True, include_dev=True, blind_control=True, reports_first=True)
+            roles = iter(["home", "away", "matchup"] * 3 + ["pause"] +
+                         ["postmortem", "teacher", "control"] * 2)
+
+            def generate(model, system, prompt, effort):
+                role = next(roles)
+                if role == "pause":
+                    raise RuntimeError("subscription paused")
+                return dict(result=self.ask(role, system, prompt), usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                with self.assertRaisesRegex(ValueError, "TRAIN reports only"):
+                    pilot.specialist_run(run, stanford=True, reports_first=True, audit_order=True)
+                with self.assertRaisesRegex(RuntimeError, "subscription paused"):
+                    pilot.specialist_run(run, **options)
+                self.assertEqual(set(pilot.read_json(run / "reports.json")), {"a", "b", "c"})
+                self.assertEqual(pilot.read_json(run / "screen.json")["pending_teachers"], ["a", "b"])
+                self.assertEqual(pilot.read_json(run / "targets.json"), {})
+                self.assertEqual(pilot.read_json(run / "controls.json"), {})
+                for _ in range(2):
+                    self.assertEqual(pilot.specialist_run(run, **options),
+                                     {"reports": 3, "targets": 2, "rejected": 0})
+                    self.assertEqual(pilot.read_json(run / "screen.json")["pending_teachers"], [])
+                    for key in ("targets", "controls"):
+                        self.assertEqual(set(pilot.read_json(run / (key + ".json"))), {"a", "b"})
+                self.assertEqual(api.call_count, 16)
+                frozen = {p: p.read_bytes() for p in run.iterdir()}
+                with patch.object(research, "hindsight_target", side_effect=RuntimeError("replay paused")):
+                    with self.assertRaisesRegex(RuntimeError, "replay paused"):
+                        pilot.specialist_run(run, **options)
+                self.assertEqual({p: p.read_bytes() for p in run.iterdir()}, frozen)
+                self.assertEqual(api.call_count, 16)
+
+    def test_cached_run_separates_dev_and_train(self):
+        dev = self.dev
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            pilot.write_json(run / "pregame.json", {"a": self.packet, "b": dev})
+            pilot.write_json(run / "postgame.json", {"a": {"home": 99}})
+            roles = iter(["home", "away", "matchup", "postmortem", "teacher", "control", "home", "away", "matchup"])
+
+            def generate(model, system, prompt, effort):
+                return dict(result=self.ask(next(roles), system, prompt), usage={}, stop_reason="end_turn")
+
+            with patch.object(pilot, "stanford_completion", side_effect=generate) as api:
+                for _ in range(2):
+                    result = pilot.specialist_run(run, stanford=True, include_dev=True, blind_control=True)
+                    self.assertEqual(result["reports"], 2)
+                    self.assertEqual(set(pilot.read_json(run / "targets.json")), {"a"})
+                    self.assertEqual(set(pilot.read_json(run / "controls.json")), {"a"})
+                self.assertEqual(api.call_count, 9)
+                pilot.write_json(run / "postgame.json", {"a": {}, "b": {}})
+                with self.assertRaises(ValueError):
+                    pilot.specialist_run(run, stanford=True)
+
+
+class ForecastRowsTest(unittest.TestCase):
+    def row(self, module, game_id="espn:1"):
+        return {"game_id": game_id, "game_date_et": "2022-11-02", "module": module, "split": "train",
+                "messages": [{"role": "system", "content": "Scout."},
+                             {"role": "user", "content": "Pregame: BOS at CLE on 2022-11-02. Analyze."},
+                             {"role": "assistant", "content": "Cleveland's frontcourt decides it.\n"}]}
+
+    def test_matchup_target_ends_with_smoothed_probability(self):
+        rows = [self.row("Home team"), self.row("Matchup"), self.row("Matchup", "espn:2")]
+        result = pilot.forecast_rows(rows, {"espn:1": 1.0, "espn:2": 0.0}, {"espn:1": 0.4})
+        self.assertEqual(result[0], rows[0])
+        self.assertEqual(result[1]["module"], "Matchup forecast")
+        self.assertTrue(result[1]["messages"][1]["content"].endswith("probability that CLE wins."))
+        self.assertEqual(result[1]["messages"][2]["content"],
+                         "Cleveland's frontcourt decides it.\n\nHome win probability: 0.82")
+        self.assertTrue(result[2]["messages"][2]["content"].endswith("Home win probability: 0.00"))
+        self.assertEqual(rows[1]["module"], "Matchup")  # inputs are not modified
 
 
 if __name__ == "__main__":

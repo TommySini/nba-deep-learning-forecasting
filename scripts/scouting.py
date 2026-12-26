@@ -3,7 +3,8 @@
 The published run uses report-cohort to verify game membership, prepare-reports
 to rebuild the inference packets, and infer with the fitted adapter to write
 the home, away and matchup reports. prepare-teacher and direct-teacher build
-new training targets. The remaining stages support the original small
+new training targets. forecast-examples adds a market-smoothed home-win
+probability to each matchup target for the fine-tuned forecaster baseline. The remaining stages support the original small
 writer-draft and manual-review workflow used for the first training games.
 See docs/writer.md for commands and artifact locations.
 """
@@ -21,6 +22,7 @@ import json
 from pathlib import Path
 import random
 import re
+import sys
 import tarfile
 from urllib.parse import quote
 
@@ -708,9 +710,6 @@ def scout_target_requests(game, row, trace, postmortem, post_ids, max_tokens):
 
 def stanford_teacher(request, spec, registry, directory, **options):
     """Use the signed-in Stanford seat and save a resumable first-party response."""
-    import os
-    import subprocess
-    import tempfile
     from teacher_requests import api_payload
     from train_writer import write_json as save_atomic
 
@@ -725,24 +724,8 @@ def stanford_teacher(request, spec, registry, directory, **options):
                  and saved["model"] == model, "Teacher receipt mismatch")
         return saved
     messages = envelope["messages"]
-    env = {k: v for k, v in os.environ.items() if k not in {
-        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
-        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"}}
-    auth = json.loads(subprocess.check_output(["claude", "auth", "status"], env=env, text=True))
-    _require(auth.get("orgName") == "Stanford University" and auth.get("apiProvider") == "firstParty"
-             and auth.get("authMethod") == "claude.ai", "Stanford subscription sign-in required")
-    command = ["claude", "-p", "--model", model, "--tools", "", "--disable-slash-commands",
-               "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
-               "--system-prompt", messages[0]["content"], "--output-format", "json"]
     started = now_utc()
-    with tempfile.TemporaryDirectory() as empty:
-        call = subprocess.run(command, cwd=empty, env=env, text=True, capture_output=True, timeout=600,
-                              input="\n\n".join(m["content"] for m in messages[1:]))
-    if call.returncode:
-        raise RuntimeError("Stanford teacher failed: " + (call.stdout or call.stderr)[-1200:])
-    response = json.loads(call.stdout)
-    _require(not response.get("is_error") and set(response["modelUsage"]) == {model}
-             and response["result"].strip(), "Unexpected Stanford model or response")
+    response = stanford_completion(model, messages[0]["content"], "\n\n".join(m["content"] for m in messages[1:]))
     stop = response.get("stop_reason")
     _require(stop in ("end_turn", "max_tokens"), f"Unverified Stanford completion: {stop}")
     record = dict(provider="stanford_claude", model=model, request_sha256=fingerprint,
@@ -752,6 +735,294 @@ def stanford_teacher(request, spec, registry, directory, **options):
                   text=response["result"], usage=response["usage"])
     save_atomic(path, record)
     return record
+
+
+def stanford_completion(model, system, prompt, *, effort=None):
+    import os
+    import subprocess
+    import tempfile
+
+    env = {k: v for k, v in os.environ.items() if k not in {
+        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"}}
+    auth = json.loads(subprocess.check_output(["claude", "auth", "status"], env=env, text=True))
+    _require(auth.get("orgName") == "Stanford University" and auth.get("apiProvider") == "firstParty"
+             and auth.get("authMethod") == "claude.ai", "Stanford subscription sign-in required")
+    command = ["claude", "-p", "--model", model, "--tools", "", "--disable-slash-commands",
+               "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
+               "--system-prompt", system, "--output-format", "json"]
+    if effort:
+        command += ["--effort", effort]
+        env["MAX_THINKING_TOKENS"] = "0"
+    with tempfile.TemporaryDirectory() as empty:
+        call = subprocess.run(command, cwd=empty, env=env, text=True, capture_output=True, timeout=600,
+                              input=prompt)
+    if call.returncode:
+        raise RuntimeError("Stanford teacher failed: " + (call.stdout or call.stderr)[-1200:])
+    response = json.loads(call.stdout)
+    _require(not response.get("is_error") and set(response["modelUsage"]) == {model}
+             and response["result"].strip(), "Unexpected Stanford model or response")
+    return response
+
+
+def check_scout_calendar(packets, frozen_calendar=None):
+    """Check the entire cohort, even if only a few requests will be made."""
+    supplement = ROOT / "data/supplements/injury_reports.parquet"
+    if not packets or (frozen_calendar is None and not supplement.is_file()):
+        return
+    import pyarrow.parquet as pq
+
+    filters = [("game_id", "in", list(packets))]
+    if frozen_calendar is not None:
+        rows = pq.read_table(frozen_calendar, filters=filters,
+                             columns=["game_id", "cutoff_utc", "split", "game_date_et"]).to_pylist()
+        _require(len(rows) == len(packets) and {r["game_id"] for r in rows} == packets.keys(),
+                 "Frozen calendar must cover every scouting game exactly once")
+        for row in rows:
+            game = row["game_id"]
+            packet = packets[game]
+            _require(research.timestamp(packet["cutoff"]) == row["cutoff_utc"]
+                     and packet["split"] == row["split"] and packet["game_date"] == str(row["game_date_et"]),
+                     f"Scouting packet differs from the frozen calendar for {game}")
+
+    # A later correction can move tipoff earlier. Honor the tighter deadline
+    # whenever the supplement is available, including during a frozen replay.
+    if not supplement.is_file():
+        return
+    try:
+        clocks = pq.read_table(supplement, columns=["game_id", "cutoff_utc"], filters=filters)
+    except PermissionError:
+        if frozen_calendar is None:
+            raise
+        print("Injury supplement inaccessible. Checked every packet against the frozen calendar.", file=sys.stderr)
+        return
+    for row in clocks.to_pylist():
+        game = row["game_id"]
+        _require(research.timestamp(packets[game]["cutoff"]) <= row["cutoff_utc"],
+                 f"Scouting packet exceeds the injury report cutoff for {game}")
+
+
+STANFORD_SCOUT_MODEL = "claude-sonnet-4-6"
+
+
+def request_hash(game, role, system, prompt):
+    return research.value_hash([game, role, STANFORD_SCOUT_MODEL, system, prompt])
+
+
+def _stanford_requests(run, receipts, *, permitted=None):
+    """Replay isolated requests by content. Restrict the roles allowed to make new calls."""
+    from threading import Lock
+
+    primary = run / "responses.jsonl"
+    cache = {}
+    for path in dict.fromkeys([primary, receipts]):
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            item = json.loads(line)
+            _require(not item["usage"].get("fallback_credit"), "Subscription fallback detected")
+            cache[item["request"]] = item
+
+    lock = Lock()
+
+    def ask(game, role, system, prompt):
+        key = request_hash(game, role, system, prompt)
+        if key not in cache:
+            _require(permitted is None or role in permitted, "Missing original scouting receipt")
+            if (run / "pause").exists():
+                raise SystemExit("Paused before next request")
+            try:
+                response = stanford_completion(STANFORD_SCOUT_MODEL, system, prompt, effort="low")
+            except ValueError as exc:
+                raise RuntimeError("Subscription or provider validation failed") from exc
+            entry = dict(request=key, game=game, role=role, model=STANFORD_SCOUT_MODEL, finished=now_utc(),
+                         text=response["result"], usage=response["usage"], stop=response["stop_reason"])
+            with lock, receipts.open("a") as stream:
+                stream.write(json.dumps(entry) + "\n")
+                cache[key] = entry
+        item = cache[key]
+        _require((item["game"], item["role"], item["model"]) == (game, role, STANFORD_SCOUT_MODEL),
+                 "Wrong game, role or model in receipt")
+        if item["usage"].get("fallback_credit") or any(item["usage"].get("server_tool_use", {}).values()):
+            raise RuntimeError("Unexpected fallback credit or tool use")
+        _require(item["stop"] == "end_turn", "Incomplete generation")
+        return item["text"]
+
+    return ask, cache
+
+
+def forecast_column(ask, game, system, prompt):
+    """Read a percentage, allowing one fresh attempt for an invalid column."""
+    # Only a formatting or pregame-screen failure permits a retry. A provider
+    # failure, an incomplete receipt or unexpected tool use stops the run.
+    attempts = (("forecast", ""), ("forecast_retry", "\nWrite a fresh preview and finish with the single requested percentage line."))
+    for role, suffix in attempts:
+        answer = ask(game, role, system, prompt + suffix)
+        try:
+            return research.column_probability(answer)
+        except ValueError:
+            continue
+    return None
+
+
+def forecast_reports(run, signals, *, stanford=False, include_dev=False, limit=None,
+                     workers=1, frozen_calendar=None, dry_run=False):
+    """Give the base model the local writer’s context and request a column and a probability."""
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import partial
+
+    _require(stanford or dry_run, "forecast-reports requires --stanford or --dry-run")
+    _require(workers in (1, 2, 3) and (limit is None or limit > 0), "Invalid worker count or limit")
+    packets = read_json(run / "pregame.json")
+    reports = read_json(run / "reports.json")
+    _require(isinstance(signals, dict) and signals and signals.keys() <= reports.keys() <= packets.keys(),
+             "Missing reports or pregame packets for selected games")
+    check_scout_calendar(packets, frozen_calendar)
+    receipts = run / "forecasts.jsonl"
+    allowed = set() if dry_run else {"forecast", "forecast_retry"}
+    ask, cache = _stanford_requests(run, receipts, permitted=allowed)
+    keys = [g for g in packets if g in signals and (include_dev or packets[g]["split"] == "train")]
+    _require(keys, "No eligible games")
+    # Reconstruct every selected pregame request from its own receipt before
+    # making any calls. Never read a target, a box score or the model's pick.
+    requests = {}
+    for g in keys:
+        recorded = research.specialist_reports(packets[g], partial(ask, g))
+        _require(recorded == reports[g], f"Scouting report changed for {g}")
+        requests[g] = research.forecast_request(recorded, signals[g])
+    request_ids = {g: request_hash(g, "forecast", *prompt) for g, prompt in requests.items()}
+    for item in cache.values():
+        if item["role"] == "forecast" and item["game"] in request_ids:
+            _require(item["request"] == request_ids[item["game"]], "Forecast context changed")
+    if dry_run:
+        return {"games": len(keys), "cached": sum(k in cache for k in request_ids.values()),
+                "inputs": research.value_hash(request_ids)}
+
+    def read_column(game):
+        return forecast_column(ask, game, *requests[game])
+
+    selected = keys[:limit]
+    missing = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(selected), workers):
+            group = selected[start:start + workers]
+            missing += sum(p is None for p in pool.map(read_column, group))
+            if start % (8 * workers) == 0 or start + len(group) == len(selected):
+                print(f"Forecasts {start + len(group)} of {len(selected)}", flush=True)
+    return {"forecasts": len(selected) - missing, "invalid": missing, "inputs": research.value_hash(request_ids)}
+
+
+def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False,
+                   audit_order=False, frozen_calendar=None, reports_first=False):
+    """Resume one isolated first-party request per game and role, then validate the reports."""
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import partial
+
+    _require(stanford, "specialists requires --stanford")
+    _require(workers in (1, 2, 3), "Expected one to three concurrent games")
+    packets = read_json(run / "pregame.json")
+    boxes = read_json(run / "postgame.json")
+    train = {k for k, p in packets.items() if p["split"] == "train"}
+    _require(set(boxes) == train, "Postgame data must match TRAIN exactly")
+    for packet in packets.values():
+        research.validate_specialist_packet(packet)
+    check_scout_calendar(packets, frozen_calendar)
+    receipts = run / ("order_audit.jsonl" if audit_order else "responses.jsonl")
+    ask, cache = _stanford_requests(run, receipts, permitted={"order_check"} if audit_order else None)
+
+    reports, targets, controls, rejected = {}, {}, {}, {}
+    keys = [k for k in packets if k in train or include_dev][:limit]
+
+    if audit_order:
+        _require(not include_dev and not blind_control and not reports_first,
+                 "Order audit uses existing TRAIN reports only")
+        original = read_json(run / "reports.json")
+        _require(set(keys) <= original.keys(), "Finish the requested TRAIN reports before auditing")
+        # Prove that both the exact pregame reports and the original selector
+        # prompt can be reconstructed before using any more subscription calls.
+        for game in keys:
+            request = partial(ask, game)
+            reports0 = research.specialist_reports(packets[game], request)
+            _require(reports0 == original[game], "Scouting report changed before audit")
+            research.postmortem_picks(packets[game], reports0, boxes[game], request)
+
+        def repeat(game):
+            return research.postmortem_picks(packets[game], original[game], boxes[game],
+                                             partial(ask, game), rotate_for=game)
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for start in range(0, len(keys), workers):
+                group = keys[start:start + workers]
+                list(pool.map(repeat, group))
+                if start % (workers * 8) == 0:
+                    print(f"Checked {start + len(group)} of {len(keys)} TRAIN paragraph orders", flush=True)
+        return {"checked": len(keys)}
+
+    old = {}
+    for name in ("reports", "targets", "controls"):
+        path = run / (name + ".json")
+        old[name] = read_json(path) if path.exists() else {}
+        _require(old[name].keys() <= set(keys), "Cannot shorten an existing run")
+    _require(blind_control or not (run / "controls.json").exists(), "Resume with --blind-control")
+    _require(all(isinstance(text, str) for report in old["reports"].values() for text in report.values()),
+             "Use a fresh run directory for long-form reports")
+
+    def checkpoint():
+        files = {"targets": targets, "reports": reports}
+        if blind_control:
+            files["controls"] = controls
+        # Replaying cached requests after a pause must never shrink a published file.
+        if any(old[name].keys() - data.keys() for name, data in files.items()):
+            return
+        screen = dict(rejected=rejected)
+        if reports_first:
+            screen["pending_teachers"] = sorted((reports.keys() & train) - targets.keys())
+        files["screen"] = screen
+        for name, data in files.items():
+            path = run / (name + ".json")
+            write_json(path.with_suffix(".tmp"), data)
+            path.with_suffix(".tmp").replace(path)
+
+    def scout(game, *, stage):
+        packet = packets[game]
+        request = partial(ask, game)
+        try:
+            scouts = reports[game] if stage == "teachers" else research.specialist_reports(packet, request)
+            if stage == "pregame" or game not in train:
+                return scouts, None, None, None
+            target = research.hindsight_target(packet, scouts, boxes[game], request)
+            control = research.final_column(scouts, request) if blind_control else None
+            return scouts, target, control, None
+        except ValueError as exc:
+            return None, None, None, str(exc)
+
+    # A second pass can use the same pregame reports for TRAIN supervision.
+    # Only the selector sees the box, in its own isolated request.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for stage in (("pregame", "teachers") if reports_first else ("both",)):
+            todo = [g for g in keys if g in train and g in reports] if stage == "teachers" else keys
+            for start in range(0, len(todo), workers):
+                group = todo[start:start + workers]
+                results = pool.map(partial(scout, stage=stage), group)
+                for game, (scouts, target, control, error) in zip(group, results):
+                    if error is not None:
+                        rejected[game] = error
+                    else:
+                        reports[game] = scouts
+                        if target is not None:
+                            targets[game] = target
+                        if control is not None:
+                            controls[game] = control
+                    for name, data in (("reports", reports), ("targets", targets), ("controls", controls)):
+                        if game in old[name] and (name == "reports" or stage != "pregame"):
+                            _require(data.get(game) == old[name][game], f"Changed existing {name}")
+                i = start + len(group)
+                if len(rejected) > max(3, i // 5):
+                    raise RuntimeError("Too many incomplete or flagged reports")
+                if i // workers % 2 == 0 or i == len(todo):
+                    checkpoint()
+                    print(f"{i} games, {len(reports)} accepted, {len(targets)} targets, {len(cache)} requests", flush=True)
+    return dict(reports=len(reports), targets=len(targets), rejected=len(rejected))
 
 
 def complete_teacher_text(run, config, registry, request, *, client, dry_run, retry_throttled):
@@ -948,6 +1219,48 @@ def stage_teacher(run, config, *, client=None, dry_run=False, rows=None, postgam
     return {"games": {"postmortem_complete" if prepacked else "ready_for_manual_review": done},
             "spent_cents": bedrock.spent_cents(directory / "responses"),
             "cap_cents": round(config["teacher_spend_cap_usd"] * 100)}
+
+
+FORECAST_INSTRUCTION = ("\n\nAfter the matchup section, finish with one line exactly in the form "
+                        "`Home win probability: 0.57`, giving your calibrated probability that {home} wins.")
+MARKET_WEIGHT = 0.3
+
+
+def forecast_rows(rows, outcomes, markets):
+    """Append a market-smoothed home-win probability to each matchup target (Jajal et al., 2026).
+
+    The target is 0.7 x outcome + 0.3 x the cutoff moneyline probability, or the outcome when
+    no quote exists, so one adapter learns to write the reports and to forecast the game.
+    """
+    result = []
+    for row in rows:
+        if row["module"] == "Matchup":
+            outcome, market = outcomes[row["game_id"]], markets.get(row["game_id"])
+            probability = outcome if market is None else (1 - MARKET_WEIGHT) * outcome + MARKET_WEIGHT * market
+            *context, prompt, target = row["messages"]
+            home = re.match(r"(?:Pregame: )?\S+ at (\S+) on \d{4}-\d\d-\d\d", prompt["content"]).group(1)
+            row = {**row, "module": "Matchup forecast", "messages": [
+                *context, {**prompt, "content": prompt["content"] + FORECAST_INSTRUCTION.format(home=home)},
+                {**target, "content": f"{target['content'].rstrip()}\n\nHome win probability: {probability:.2f}"}]}
+        result.append(row)
+    return result
+
+
+def stage_forecast_examples(run, destination):
+    from math import isfinite
+    from run_experiment import load_games
+    games, _ = load_games()
+    ids = games["ids"].tolist()
+    outcomes = dict(zip(ids, games["y"].astype(float).tolist()))
+    markets = {g: m for g, m in zip(ids, games["market"].astype(float).tolist()) if isfinite(m)}
+    path = Path(destination) / "research_examples.jsonl"
+    _require(not path.exists(), "Choose a new forecast directory")
+    rows = forecast_rows([json.loads(line) for line in (Path(run) / "research_examples.jsonl").open() if line.strip()],
+                         outcomes, markets)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    return {"rows": len(rows), "forecast_rows": sum(r["module"] == "Matchup forecast" for r in rows),
+            "without_market": sum(r["module"] == "Matchup forecast" and r["game_id"] not in markets for r in rows)}
 
 
 def encode(records):
@@ -1179,7 +1492,7 @@ details .links {margin:.2rem 0 .7rem} article>p:last-child {margin:1.5rem 0 0;fo
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "check", "select", "research", "infer", "ingest", "rows", "postgame",
+    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "specialists", "forecast-reports", "forecast-examples", "check", "select", "research", "infer", "ingest", "rows", "postgame",
                                           "teacher-pack", "teacher", "export-scouts", "status", "inspect"])
     parser.add_argument("--run", type=Path, default=ROOT / "runs/writer")
     parser.add_argument("--frozen-run", type=Path, default=ROOT / "runs/writer",
@@ -1191,19 +1504,47 @@ def main():
     parser.add_argument("--writer-adapter", type=Path, help="infer: compare adapted and original final writers on identical passages")
     parser.add_argument("--adapted-only", action="store_true", help="Use the approved adapter for each final section")
     parser.add_argument("--game-id", help="limit teacher generation to this selected TRAIN game")
-    parser.add_argument("--dry-run", action="store_true", help="teacher: write requests and worst-case cost only")
+    parser.add_argument("--dry-run", action="store_true", help="teacher: plan cost. forecast-reports: verify inputs offline")
     parser.add_argument("--retry-throttled", action="store_true", help="teacher: retry previously rate-limited calls")
     parser.add_argument("--after-scouting", action="store_true", help="teacher-pack: prepare a controller that can build rows from AWS scouting outputs")
     parser.add_argument("--decisions", type=Path, help="human decisions for export-scouts")
-    parser.add_argument("--stanford", action="store_true", help="Use Stanford Claude Code for direct-teacher")
+    parser.add_argument("--signals", type=Path, help="forecast-reports: pregame measurements keyed by game")
+    parser.add_argument("--stanford", action="store_true", help="Use the Stanford Claude subscription")
+    parser.add_argument("--limit", type=int, help="run the first N eligible games, including cached games")
+    parser.add_argument("--include-dev", action="store_true", help="also generate pregame reports or forecasts for DEV")
+    parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="concurrent games")
+    parser.add_argument("--blind-control", action="store_true", help="specialists: also write TRAIN columns without highlights")
+    parser.add_argument("--reports-first", action="store_true",
+                        help="specialists: finish all pregame reports before generating TRAIN targets")
+    parser.add_argument("--audit-order", action="store_true", help="specialists: recheck TRAIN picks with reordered paragraphs")
+    parser.add_argument("--frozen-calendar", type=Path,
+                        help="use the exact Parquet calendar from the validated study snapshot")
+    parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
+    if args.stage == "forecast-reports":
+        if args.signals is None:
+            parser.error("forecast-reports requires --signals")
+        print(json.dumps(forecast_reports(args.run, read_json(args.signals), stanford=args.stanford,
+                                          include_dev=args.include_dev, limit=args.limit, workers=args.workers,
+                                          frozen_calendar=args.frozen_calendar, dry_run=args.dry_run)))
+        return
+    if args.stage == "specialists":
+        if args.dry_run or (args.limit is not None and args.limit < 1):
+            parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
+        print(json.dumps(specialist_run(args.run, stanford=args.stanford, limit=args.limit, include_dev=args.include_dev,
+                                       workers=args.workers, blind_control=args.blind_control,
+                                       audit_order=args.audit_order, frozen_calendar=args.frozen_calendar,
+                                       reports_first=args.reports_first)))
+        return
+    if args.stage == "forecast-examples" and args.out is None:
+        parser.error("forecast-examples requires --out")
     if args.stage == "export-scouts" and args.decisions is None:
         parser.error("export-scouts requires --decisions")
     if args.stage in {"prepare-reports", "infer", "ingest"} and args.round is None:
         parser.error(f"{args.stage} requires --round")
     config = load_config(args.config)
     stages = {"prepare-reports": lambda: prepare_reports(args.round, args.frozen_run, config),
-              "prepare-teacher": lambda: prepare_teacher(args.run, args.frozen_run), "report-cohort": lambda: report_cohort(args.run), "direct-teacher": lambda: stage_direct_teacher(args.run, config, stanford=args.stanford), "export-scouts": lambda: export_scout_examples(args.run, args.decisions), "check": lambda: {"teacher_blockers": readiness(config)},
+              "prepare-teacher": lambda: prepare_teacher(args.run, args.frozen_run), "report-cohort": lambda: report_cohort(args.run), "direct-teacher": lambda: stage_direct_teacher(args.run, config, stanford=args.stanford), "forecast-examples": lambda: stage_forecast_examples(args.run, args.out), "export-scouts": lambda: export_scout_examples(args.run, args.decisions), "check": lambda: {"teacher_blockers": readiness(config)},
               "select": lambda: stage_select(args.run, config), "inspect": lambda: stage_inspect(args.run),
               "research": lambda: stage_research(args.run, config),
               "infer": lambda: stage_infer(args.round, args.snapshot_path, cpu_offload_gb=args.cpu_offload_gb, writer_adapter=args.writer_adapter, adapted_only=args.adapted_only),
