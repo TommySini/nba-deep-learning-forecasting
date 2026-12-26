@@ -64,6 +64,18 @@ The audit writes its own `order_audit.jsonl` receipts. It consumes at most one a
 
 The local Qwen4 recipe uses one pass and a rank-eight adapter on the last full-attention layer. Average two gradients per game, one for report token prediction and one for binary cross-entropy on the Home and Away logit difference. Compare against forecast-only training and random paragraphs from two scouts. The latter control changes both selection and writing style, so it cannot isolate the effect of hindsight. The [BAM study](https://proceedings.mlr.press/v306/jajal26a.html) forecasts deals over multiple horizons and oversamples rare terminations. NBA games have one cutoff and a much smaller class imbalance. Use ordinary game weights. Compare outcomes alone with 70% outcome and 30% cutoff market probability where available, keeping prices out of all prompts. Use season-held-out TRAIN predictions for calibration and the [separate combination network](autoresearch.md#independent-forecasts-and-a-learned-combination).
 
+## Forecast from the same three reports
+
+For a comparison with the local writer, give Claude the original home, away and matchup reports plus the same pregame card as Qwen. Set `SIGNALS` to a private JSON object keyed by game ID. Each value must contain exactly the 14 signed pregame measurements in `scouting_prompts.DIRECTIONS`, with positive values favoring home. Only their direction and strength bins enter the prompt. Reconstruct all requested reports from their subscription receipts and check the cutoff calendar before generation. No teacher highlights, outcomes or prices enter this request.
+
+```sh
+.venv/bin/python scripts/scouting.py forecast-reports --run "$RUN" --signals "$SIGNALS" --include-dev --dry-run
+.venv/bin/python scripts/scouting.py forecast-reports --run "$RUN" --signals "$SIGNALS" --stanford --limit 3
+.venv/bin/python scripts/scouting.py forecast-reports --run "$RUN" --signals "$SIGNALS" --stanford --include-dev --workers 3
+```
+
+Pass the same `--frozen-calendar PATH` as for the specialists when replaying a snapshot. The dry run checks the inputs and counts existing requests. Each reply in private `forecasts.jsonl` ends with a home-win percentage. A failed pregame screen or invalid percentage allows one fresh attempt. Count a second failure as missing. Never retry based on confidence or accuracy. Compare the raw forecast with versions calibrated on earlier TRAIN forecasts. Report Qwen heads that also receive continuous measurements separately.
+
 ## Fit, generate and encode
 
 The frozen recipe uses Qwen2.5-14B-Instruct at revision `cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8`, LoRA rank 8, alpha 16, dropout 0.05 and one epoch. The archived fit completed 416 optimizer steps on 831 examples. The student optimizes cross-entropy on the teacher’s prose. The base Qwen checkpoint stays fixed.

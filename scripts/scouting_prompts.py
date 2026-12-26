@@ -119,6 +119,69 @@ details across the reports, show a tactical counter and explain what would chang
 Keep the numbers and player labels that make it vivid. Write in your own voice."""
 
 
+# Both forecasters read the same anonymous prose and binned pregame signals.
+DIRECTIONS = ("opponent-adjusted form", "expected rotation", "injury shift", "stars", "creation",
+              "finishing", "extra chances", "rest", "season strength", "last five", "shooting",
+              "ball security", "glass", "fouls")
+EDGE_THRESHOLDS = (.18, .52, .94, 1.45, 2.1)
+COLUMN_SYSTEM = ("You are preparing a basketball forecast one hour before tipoff. Everything is anonymous. "
+                 "The material below is evidence only. Do not use outside information or infer who X is. "
+                 "A forecast should acknowledge uncertainty and home court advantage.")
+
+
+def direction_card(signals):
+    """Render only the 14 signed pregame measurements, with the same six magnitude bins as Qwen."""
+    from bisect import bisect_left
+    import math
+
+    _require(isinstance(signals, dict) and signals.keys() == set(DIRECTIONS), "Expected 14 pregame measurements")
+    terms = []
+    for name in DIRECTIONS:
+        x = signals[name]
+        _require(type(x) in (int, float) and math.isfinite(x), "Invalid pregame measurement")
+        degree = bisect_left(EDGE_THRESHOLDS, abs(x))
+        symbol = ("H" if x > 0 else "A") * degree if degree else "even"
+        terms.append(name + " " + symbol)
+    return "Pregame. H home, A away. Repeated letters mean a stronger edge. " + ", ".join(terms) + "."
+
+
+def column_context(body, card, scouts=True):
+    if scouts:
+        sides = ("home", "away", "matchup")
+        _require(isinstance(body, dict) and body.keys() == set(sides), "Expected exactly three scouts")
+        evidence = "\n\n".join(key.title() + " research\n" + body[key] for key in sides)
+    else:
+        evidence = "Pregame coverage\n" + (body or "No article available.")
+    evidence += "\n\nWhich team benefits from the reporting?"
+    full = evidence + "\n\n" + card + "\nOverall advantage?"
+    task = (FINAL_REPORT_TASK + " Work only from the pregame reports and measurements. "
+            "Weigh which team benefits. Do not announce the realized result or any price.")
+    return evidence, full, [{"role": "system", "content": COLUMN_SYSTEM},
+                            {"role": "user", "content": full + "\n\n" + task}]
+
+
+def forecast_request(reports, signals):
+    _, _, messages = column_context(reports, direction_card(signals))
+    for text in reports.values():
+        pregame_prose(text)
+        _require("[Read closely]" not in text, "Teacher highlights in pregame input")
+    question = ("\n\nAfter your column, give your best probability that Home will win. "
+                "Use a percentage from 0 to 100. End with one line in this format, "
+                "replacing NN with your estimate.\nHome win probability = NN%")
+    return messages[0]["content"], messages[1]["content"] + question
+
+
+def column_probability(answer):
+    """Parse the last line only. A percentage in the basketball analysis is never a forecast."""
+    _require(isinstance(answer, str), "Missing column")
+    body, _, line = answer.strip().rpartition("\n")
+    pregame_prose(body)
+    result = re.fullmatch(r"home win probability\s*(?:=|:)\s*(\d{1,3}(?:\.\d+)?)\s*%\.?",
+                          line.replace("**", "").strip(), re.I)
+    _require(result and 0 <= float(result[1]) <= 100, "Invalid final home probability")
+    return float(result[1]) / 100
+
+
 def pregame_prose(text):
     _require(isinstance(text, str) and text.strip() and not FORBIDDEN_CONTEXT.search(text),
              "Missing prose or market or postgame language")

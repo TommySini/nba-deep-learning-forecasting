@@ -802,25 +802,18 @@ def check_scout_calendar(packets, frozen_calendar=None):
                  f"Scouting packet exceeds the injury report cutoff for {game}")
 
 
-def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False,
-                   audit_order=False, frozen_calendar=None, reports_first=False):
-    """Resume one isolated first-party request per game and role, then validate the reports."""
-    from concurrent.futures import ThreadPoolExecutor
-    from functools import partial
+STANFORD_SCOUT_MODEL = "claude-sonnet-4-6"
+
+
+def request_hash(game, role, system, prompt):
+    return research.value_hash([game, role, STANFORD_SCOUT_MODEL, system, prompt])
+
+
+def _stanford_requests(run, receipts, *, permitted=None):
+    """Replay isolated requests by content. Restrict the roles allowed to make new calls."""
     from threading import Lock
 
-    _require(stanford, "specialists requires --stanford")
-    _require(workers in (1, 2, 3), "Expected one to three concurrent games")
-    packets = read_json(run / "pregame.json")
-    boxes = read_json(run / "postgame.json")
-    train = {k for k, p in packets.items() if p["split"] == "train"}
-    _require(set(boxes) == train, "Postgame data must match TRAIN exactly")
-    for packet in packets.values():
-        research.validate_specialist_packet(packet)
-    check_scout_calendar(packets, frozen_calendar)
-    model = "claude-sonnet-4-6"
     primary = run / "responses.jsonl"
-    receipts = run / "order_audit.jsonl" if audit_order else primary
     cache = {}
     for path in dict.fromkeys([primary, receipts]):
         if not path.exists():
@@ -833,25 +826,109 @@ def specialist_run(run, *, stanford=False, limit=None, include_dev=False, worker
     lock = Lock()
 
     def ask(game, role, system, prompt):
-        key = research.value_hash([game, role, model, system, prompt])
+        key = request_hash(game, role, system, prompt)
         if key not in cache:
-            _require(not audit_order or role == "order_check", "Missing original scouting receipt")
+            _require(permitted is None or role in permitted, "Missing original scouting receipt")
             if (run / "pause").exists():
                 raise SystemExit("Paused before next request")
             try:
-                response = stanford_completion(model, system, prompt, effort="low")
+                response = stanford_completion(STANFORD_SCOUT_MODEL, system, prompt, effort="low")
             except ValueError as exc:
                 raise RuntimeError("Subscription or provider validation failed") from exc
-            entry = dict(request=key, game=game, role=role, model=model, finished=now_utc(),
+            entry = dict(request=key, game=game, role=role, model=STANFORD_SCOUT_MODEL, finished=now_utc(),
                          text=response["result"], usage=response["usage"], stop=response["stop_reason"])
             with lock, receipts.open("a") as stream:
                 stream.write(json.dumps(entry) + "\n")
                 cache[key] = entry
         item = cache[key]
+        _require((item["game"], item["role"], item["model"]) == (game, role, STANFORD_SCOUT_MODEL),
+                 "Wrong game, role or model in receipt")
         if item["usage"].get("fallback_credit") or any(item["usage"].get("server_tool_use", {}).values()):
             raise RuntimeError("Unexpected fallback credit or tool use")
         _require(item["stop"] == "end_turn", "Incomplete generation")
         return item["text"]
+
+    return ask, cache
+
+
+def forecast_column(ask, game, system, prompt):
+    """Read a percentage, allowing one fresh attempt for an invalid column."""
+    # Only a formatting or pregame-screen failure permits a retry. A provider
+    # failure, an incomplete receipt or unexpected tool use stops the run.
+    attempts = (("forecast", ""), ("forecast_retry", "\nWrite a fresh preview and finish with the single requested percentage line."))
+    for role, suffix in attempts:
+        answer = ask(game, role, system, prompt + suffix)
+        try:
+            return research.column_probability(answer)
+        except ValueError:
+            continue
+    return None
+
+
+def forecast_reports(run, signals, *, stanford=False, include_dev=False, limit=None,
+                     workers=1, frozen_calendar=None, dry_run=False):
+    """Give the base model the local writer’s context and request a column and a probability."""
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import partial
+
+    _require(stanford or dry_run, "forecast-reports requires --stanford or --dry-run")
+    _require(workers in (1, 2, 3) and (limit is None or limit > 0), "Invalid worker count or limit")
+    packets = read_json(run / "pregame.json")
+    reports = read_json(run / "reports.json")
+    _require(isinstance(signals, dict) and signals and signals.keys() <= reports.keys() <= packets.keys(),
+             "Missing reports or pregame packets for selected games")
+    check_scout_calendar(packets, frozen_calendar)
+    receipts = run / "forecasts.jsonl"
+    allowed = set() if dry_run else {"forecast", "forecast_retry"}
+    ask, cache = _stanford_requests(run, receipts, permitted=allowed)
+    keys = [g for g in packets if g in signals and (include_dev or packets[g]["split"] == "train")]
+    _require(keys, "No eligible games")
+    # Reconstruct every selected pregame request from its own receipt before
+    # making any calls. Never read a target, a box score or the model's pick.
+    requests = {}
+    for g in keys:
+        recorded = research.specialist_reports(packets[g], partial(ask, g))
+        _require(recorded == reports[g], f"Scouting report changed for {g}")
+        requests[g] = research.forecast_request(recorded, signals[g])
+    request_ids = {g: request_hash(g, "forecast", *prompt) for g, prompt in requests.items()}
+    for item in cache.values():
+        if item["role"] == "forecast" and item["game"] in request_ids:
+            _require(item["request"] == request_ids[item["game"]], "Forecast context changed")
+    if dry_run:
+        return {"games": len(keys), "cached": sum(k in cache for k in request_ids.values()),
+                "inputs": research.value_hash(request_ids)}
+
+    def read_column(game):
+        return forecast_column(ask, game, *requests[game])
+
+    selected = keys[:limit]
+    missing = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(selected), workers):
+            group = selected[start:start + workers]
+            missing += sum(p is None for p in pool.map(read_column, group))
+            if start % (8 * workers) == 0 or start + len(group) == len(selected):
+                print(f"Forecasts {start + len(group)} of {len(selected)}", flush=True)
+    return {"forecasts": len(selected) - missing, "invalid": missing, "inputs": research.value_hash(request_ids)}
+
+
+def specialist_run(run, *, stanford=False, limit=None, include_dev=False, workers=1, blind_control=False,
+                   audit_order=False, frozen_calendar=None, reports_first=False):
+    """Resume one isolated first-party request per game and role, then validate the reports."""
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import partial
+
+    _require(stanford, "specialists requires --stanford")
+    _require(workers in (1, 2, 3), "Expected one to three concurrent games")
+    packets = read_json(run / "pregame.json")
+    boxes = read_json(run / "postgame.json")
+    train = {k for k, p in packets.items() if p["split"] == "train"}
+    _require(set(boxes) == train, "Postgame data must match TRAIN exactly")
+    for packet in packets.values():
+        research.validate_specialist_packet(packet)
+    check_scout_calendar(packets, frozen_calendar)
+    receipts = run / ("order_audit.jsonl" if audit_order else "responses.jsonl")
+    ask, cache = _stanford_requests(run, receipts, permitted={"order_check"} if audit_order else None)
 
     reports, targets, controls, rejected = {}, {}, {}, {}
     keys = [k for k in packets if k in train or include_dev][:limit]
@@ -1415,7 +1492,7 @@ details .links {margin:.2rem 0 .7rem} article>p:last-child {margin:1.5rem 0 0;fo
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "specialists", "forecast-examples", "check", "select", "research", "infer", "ingest", "rows", "postgame",
+    parser.add_argument("stage", choices=["report-cohort", "prepare-reports", "prepare-teacher", "direct-teacher", "specialists", "forecast-reports", "forecast-examples", "check", "select", "research", "infer", "ingest", "rows", "postgame",
                                           "teacher-pack", "teacher", "export-scouts", "status", "inspect"])
     parser.add_argument("--run", type=Path, default=ROOT / "runs/writer")
     parser.add_argument("--frozen-run", type=Path, default=ROOT / "runs/writer",
@@ -1427,22 +1504,30 @@ def main():
     parser.add_argument("--writer-adapter", type=Path, help="infer: compare adapted and original final writers on identical passages")
     parser.add_argument("--adapted-only", action="store_true", help="Use the approved adapter for each final section")
     parser.add_argument("--game-id", help="limit teacher generation to this selected TRAIN game")
-    parser.add_argument("--dry-run", action="store_true", help="teacher: write requests and worst-case cost only")
+    parser.add_argument("--dry-run", action="store_true", help="teacher: plan cost. forecast-reports: verify inputs offline")
     parser.add_argument("--retry-throttled", action="store_true", help="teacher: retry previously rate-limited calls")
     parser.add_argument("--after-scouting", action="store_true", help="teacher-pack: prepare a controller that can build rows from AWS scouting outputs")
     parser.add_argument("--decisions", type=Path, help="human decisions for export-scouts")
-    parser.add_argument("--stanford", action="store_true", help="Use Stanford Claude Code for direct-teacher or specialists")
-    parser.add_argument("--limit", type=int, help="specialists: run the first N games, including cached games")
-    parser.add_argument("--include-dev", action="store_true", help="specialists: also generate DEV reports without a teacher")
-    parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="specialists: concurrent games")
+    parser.add_argument("--signals", type=Path, help="forecast-reports: pregame measurements keyed by game")
+    parser.add_argument("--stanford", action="store_true", help="Use the Stanford Claude subscription")
+    parser.add_argument("--limit", type=int, help="run the first N eligible games, including cached games")
+    parser.add_argument("--include-dev", action="store_true", help="also generate pregame reports or forecasts for DEV")
+    parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1, help="concurrent games")
     parser.add_argument("--blind-control", action="store_true", help="specialists: also write TRAIN columns without highlights")
     parser.add_argument("--reports-first", action="store_true",
                         help="specialists: finish all pregame reports before generating TRAIN targets")
     parser.add_argument("--audit-order", action="store_true", help="specialists: recheck TRAIN picks with reordered paragraphs")
     parser.add_argument("--frozen-calendar", type=Path,
-                        help="specialists: use the exact Parquet calendar from the validated study snapshot")
+                        help="use the exact Parquet calendar from the validated study snapshot")
     parser.add_argument("--out", type=Path, help="forecast-examples: new writer run directory for the forecasting corpus")
     args = parser.parse_args()
+    if args.stage == "forecast-reports":
+        if args.signals is None:
+            parser.error("forecast-reports requires --signals")
+        print(json.dumps(forecast_reports(args.run, read_json(args.signals), stanford=args.stanford,
+                                          include_dev=args.include_dev, limit=args.limit, workers=args.workers,
+                                          frozen_calendar=args.frozen_calendar, dry_run=args.dry_run)))
+        return
     if args.stage == "specialists":
         if args.dry_run or (args.limit is not None and args.limit < 1):
             parser.error("specialists requires a positive limit or no limit and does not support --dry-run")
