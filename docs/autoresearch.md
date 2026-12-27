@@ -629,6 +629,23 @@ The packet digest is `75048e5bf19cf8e946763c693df5fb7426e27a195941352c6c44beb6a9
 
 
 
+### What did the expanded pregame archive add?
+
+Compared with the December 22 snapshot at 18:34 UTC, the final [PR 17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) index supplied newly covered sources for 2,663 TRAIN games and 22 DEV games. These are games that gained at least one document. A game could already have another source. Among the new documents, TRAIN gained 1,489 shared previews and 1,324 team publications. DEV gained 10 shared previews and 12 team publications.
+
+Use only the final screened text in both conditions. For earlier coverage, keep a document only when the December 22 manifest had a source for the same game and role (shared, home or away). A separate control also requires matching text hashes. These conditions isolate the availability of documents without reintroducing superseded editions.
+
+Use separate BGE features for the shared preview and the average of available team publications. For each channel combine the change when the team labels switch with the difference between the teams’ mention vectors. A team article that filled in for a missing preview appears in the team channel only. Fit ridge regression with no intercept to the outcome minus the earlier-season lineup forecast. The first season uses 0.55 as the historical prior. Keep lineups if both channels are empty. Choose one penalty from 4, 32, 256 and 2,048 on 4,599 out-of-season TRAIN games from 2018–19 through 2021–22. The selected penalty of 256 applies to every condition.
+
+| Priced games | n | Earlier coverage | Expand only at prediction | Expand only in training | Expand both | Exact text matches | Lineups | Moneyline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022–23 | 1,228 | 0.22119 | 0.22126 | 0.22123 | 0.22128 | 0.22122 | 0.22120 | 0.21737 |
+| DEV | 1,789 | 0.20471 | 0.20474 | 0.20466 | 0.20470 | 0.20485 | 0.20422 | 0.20142 |
+| Original DEV reports | 374 | 0.20256 | 0.20257 | 0.20248 | 0.20250 | 0.20235 | 0.20229 | 0.19915 |
+| Other DEV | 1,415 | 0.20527 | 0.20531 | 0.20524 | 0.20528 | 0.20551 | 0.20473 | 0.20202 |
+
+Expanding both stages moved DEV Brier by −0.000009 (simultaneous 95% interval −0.000263 to +0.000246). Expanding training alone moved it by −0.000043, and expanding only at prediction by +0.000034. The intervals use 10,000 resamples of game dates and cover 11 contrasts per group. Using only shared previews scored 0.20445. Using only team publications also scored 0.20445. Keep lineups as the reference. This comparison measures direct encoding, leaving open whether a scout can extract more useful information.
+
 ### Can one matchup scout cover every game?
 
 The [PR 17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) team and preview tables match the inputs to the corrected text archive. That archive already has a reading for every DEV game. The missing step is asking a scout to interpret it. The original 375 games plus the 347 additional one-PDF games leave **1,072 DEV games** without scout coverage. Of those, 497 have only a shared preview, 573 have a shared preview and team material, and two have only team material. The remaining 598 games in 2022–23 supply an earlier check. No game in these groups has a usable full team PDF under the wider screen.
