@@ -636,6 +636,25 @@ The middle two treatments restore only the team readings or only the matchup rea
 | All priced | 1789 | 0.20362 | 0.20361 | 0.20360 | 0.20359 | 0.20357 | 0.20339 | 0.20422 | 0.20142 | 0.03 |
 
 
+#### Does the PDF help after the writer reads the scouts?
+
+Regenerate five Qwen4 drafts from the reports with the PDF removed. Keep the adapter, decoder seed, batch order and prior-season reader fits frozen. Each row evaluates a different way to use the two sets of reports for the same games. “Scouts only” keeps the PDF-informed scout correction but supplies replacement reports to the writer. “Drafts only” does the opposite. Qwen4 sees the PDF through the reports. Its direct forecast is taken before the drafts.
+
+| Training | Priced games | n | No PDF | Scouts only | Drafts only | Both | Direct without | Direct with | Market |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Postmortem | 2022–23 with PDFs | 253 | .20872 | .20844 | .20957 | .21033 | .21652 | .21724 | .20663 |
+| Postmortem | DEV with PDFs | 250 | .19258 | .19284 | .19117 | .18918 | .20168 | .20271 | .19358 |
+| Postmortem | Two PDFs | 87 | .17609 | .17677 | .17625 | .17414 | .18723 | .18719 | .18034 |
+| Postmortem | Additional with PDFs | 94 | .21651 | .21570 | .21216 | .21126 | .21629 | .21636 | .20625 |
+| Postmortem | All with reports | 374 | .20001 | .20018 | .19906 | .19774 | .20696 | .20765 | .19915 |
+| Postmortem | All priced | 1,789 | .20374 | .20378 | .20354 | .20327 | .20519 | .20534 | .20142 |
+
+**Postmortem training.** Supplying the PDFs to both stages moved win probabilities by 2.23 percentage points on average in absolute terms. Brier changed by −.00340 [−.00881, +.00201] on the 250 priced DEV games, compared with +.00161 [−.00364, +.00687] a season earlier. Removing each team in turn from evaluation kept the sign of each result. The direct forecast before drafting changed by +.00104 [−.00154, +.00362] on DEV. Compared with scouts alone, the added effect of PDFs after writing was −.00318 [−.00863, +.00227]. These intervals cover 14 comparisons within each group over 10,000 resamples of game dates. The experiment leaves the contribution of PDFs uncertain.
+
+For the 506 affected games, 2,522 original drafts and 2,525 replacements were usable. Regenerating the 164 unaffected games needed for the same batches reproduced all 815 usable neighboring drafts exactly. These games tested the decoding procedure and do not count toward the 506.
+
+**Planned comparison.** Repeat the intervention for the pregame writer. Compare the two changes in Brier on the same dates. Keep the 250 priced games as the primary comparison and report the earlier group separately.
+
 ### Can the same readers work on additional games with a single team PDF?
 
 **Plan fixed before generating the new scout reports.** Take every game outside the 1,447 original scout sets with exactly one screened team PDF in the wider index in 2022–23 or DEV. This adds 267 earlier games and 347 DEV games, including 346 with prices. The home team supplied the PDF in 179 of the 347. The agents also have 597 separate previews across the 614 games and any screened second document. The scouts see anonymous pregame data only. Missing team notes carry no excerpts. Omit official availability claims where the feed is absent.
@@ -745,9 +764,14 @@ The two percentages measure whether the reading favors the team that actually le
 | Pregame | 2022–23 | 363 | 49.7% | 51.4% | 0.22182 | 0.22225 | 0.22104 | 0.22159 | 0.22162 | 0.22164 | 0.22185 | 0.22132 |
 | Pregame | DEV | 374 | 50.3% | 54.3% | 0.19765 | 0.19934 | 0.19895 | 0.19912 | 0.19781 | 0.19786 | 0.19929 | 0.19915 |
 | Pregame | Additional | 128 | 48.9% | 54.8% | 0.21843 | 0.22232 | 0.22140 | 0.22182 | 0.21887 | 0.21910 | 0.22264 | 0.21422 |
+| Postmortem | 2022–23 | 363 | 52.8% | 52.0% | 0.22198 | 0.22200 | 0.22165 | 0.22176 | 0.22217 | 0.22195 | 0.22185 | 0.22132 |
+| Postmortem | DEV | 374 | 51.5% | 51.3% | 0.19774 | 0.20026 | 0.19903 | 0.19956 | 0.19797 | 0.19799 | 0.19929 | 0.19915 |
+| Postmortem | Additional | 128 | 50.3% | 50.5% | 0.22085 | 0.22262 | 0.22306 | 0.22279 | 0.22186 | 0.22125 | 0.22264 | 0.21422 |
 
 **Pregame.** Across 1,198 explicit game and skill pairs, the large model disagreed with the five-draft average 470 times. Large minus small gave +0.04022 [+0.00043, +0.08002] in directional accuracy, -0.00084 [-0.00302, +0.00133] in standardized squared skill error and -0.00038 [-0.00148, +0.00071] in Brier. Reducing the original correction only on disagreements versus reducing it by the earlier disagreement rate gave -0.00006 [-0.00064, +0.00053] in Brier.
 
+
+**Postmortem.** The larger model disagreed with the five-draft average in 482 of 1,236 game and skill pairs. Its directional accuracy changed by −0.00212 [−0.03606, +0.03182] versus the smaller reader. Its standardized squared skill error changed by −0.00185 [−0.00702, +0.00332] and its Brier by −0.00123 [−0.00341, +0.00096]. Relative to reading the full drafts, the larger sentence reader raised Brier by 0.00129 [−0.00200, +0.00459]. Halving on disagreements changed Brier by −0.00001 [−0.00070, +0.00067] relative to a fixed discount. Keep the full five-draft reading for both writers.
 
 ### Can documents predict the corrections without generating the reports?
 
