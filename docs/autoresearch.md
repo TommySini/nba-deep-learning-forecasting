@@ -646,6 +646,37 @@ Use separate BGE features for the shared preview and the average of available te
 
 Expanding both stages moved DEV Brier by −0.000009 (simultaneous 95% interval −0.000263 to +0.000246). Expanding training alone moved it by −0.000043, and expanding only at prediction by +0.000034. The intervals use 10,000 resamples of game dates and cover 11 contrasts per group. Using only shared previews scored 0.20445. Using only team publications also scored 0.20445. Keep lineups as the reference. This comparison measures direct encoding, leaving open whether a scout can extract more useful information.
 
+### Do team publications help predict who plays?
+
+Use the [PR 17 archive](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) to add reporting from each side to the existing shared previews. Of 13,846 screened team documents in TRAIN and DEV, 49 had only an anonymized OCR reading for this analysis. Use the remaining 13,797 across 10,493 games. Match a full name only to a player known from earlier dates and still associated with that team in its last 22 recorded rotations. Recheck the cutoff, source hash and masked passage. Keep counts and indicators for absence, doubt, return, health, role and form. This gave 85,815 player-games with a team mention. Require a complete final player box when fitting or evaluating player labels. The win comparison includes games with incomplete boxes.
+
+Start from the existing player forecast based on recent minutes, individual performance and pregame status when matched. Fit a logistic adjustment with the original log odds as an offset. Include mention counts and interactions with the initial probability and whether the status report could be matched to the rotation. Fit shared cues first, then hold them fixed while adding team cues. Use a penalty of 12.5 times the squared coefficients at each stage. Each fit uses earlier TRAIN seasons starting with 2015–16. The control keeps exposure fixed and rotates the team cues among named teammates at prediction time.
+
+| Appearance Brier | Player-games | History | Shared | Team | Shared + team counts | Both | Rotated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022–23 | 10,581 | .05003 | .05053 | .05122 | .05069 | .05160 | .05318 |
+| DEV | 12,041 | .05430 | .05432 | .05394 | .05434 | .05407 | .05597 |
+| DEV, matched status | 10,605 | .04711 | .04757 | .04749 | .04759 | .04796 | .04890 |
+| DEV, unmatched status | 1,436 | .10744 | .10416 | .10151 | .10421 | .09914 | .10817 |
+| DEV, absent from shared preview | 7,548 | .06073 | .06073 | .06097 | .06074 | .06077 | .06261 |
+
+On DEV, adding team cues changed appearance Brier by −.000255 [−.001179, +.000668] versus shared cues and −.001901 [−.003270, −.000533] versus rotating them. Mean absolute error in minutes moved from 4.595 to 4.593. Without a matched status report the Brier change was −.005016 [−.010143, +.000112]. The change on that same subgroup a season earlier was +.000227. The intervals resample dates 10,000 times, covering 14 player comparisons simultaneously within each group.
+
+**Win forecasts.** Multiply the change in appearance probability by projected minutes if active, capped at 40. Weight the change by prior game score per 36 minutes above nine. Convert the home minus away difference to a shift in the lineup forecast on the normal scale using 13.3 points per standard deviation. For the last three model columns, use the pregame Qwen4 forecast on games with original scout reports and lineups elsewhere.
+
+| Priced games | n | Lineups | Shared | Both | Both if unmatched | Qwen4 | Qwen4 + shared if unmatched | Qwen4 + both if unmatched | Moneyline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022–23 | 1,228 | .221197 | .221946 | .221402 | .221062 | .220705 | .220685 | .220562 | .217366 |
+| DEV | 1,789 | .204218 | .204346 | .204562 | .203938 | .203248 | .203062 | .202985 | .201416 |
+| Original reports | 374 | .202290 | .202102 | .200735 | .200619 | .197650 | .197592 | .196058 | .199149 |
+| Other DEV | 1,415 | .204728 | .204939 | .205573 | .204816 | .204728 | .204507 | .204816 | .202015 |
+
+Using both sources without restrictions changed DEV win Brier by +.000215 [−.000752, +.001183] versus shared cues and +.000343 [−.001011, +.001698] versus lineups. These intervals jointly cover eight comparisons.
+
+**Exploratory follow-up after inspecting DEV.** Only update a side when its official status could not be matched. Apply the same probability shift on the normal scale after the writer. Of 249 priced games affected, 52 had original reports. These 52 account for the entire gain. The remaining 197 moved the result slightly in the other direction. The full change from Qwen4 was −.000263 [−.001055, +.000529]. Compared with using shared previews alone under that rule, the change was −.000077 [−.000794, +.000641]. Each follow-up family has four comparisons. The largest single change was 19.2 percentage points. Keep the original forecast as the reference.
+
+**Next check, fixed before the new writer scores.** Apply this same unmatched-status rule to the 346 newly priced one-PDF games after the pregame writer. Report the original forecasts alongside the overlay and compare with using only shared cues. These games have already contributed to DEV comparisons.
+
 ### Can one matchup scout cover every game?
 
 The [PR 17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) team and preview tables match the inputs to the corrected text archive. That archive already has a reading for every DEV game. The missing step is asking a scout to interpret it. The original 375 games plus the 347 additional one-PDF games leave **1,072 DEV games** without scout coverage. Of those, 497 have only a shared preview, 573 have a shared preview and team material, and two have only team material. The remaining 598 games in 2022–23 supply an earlier check. No game in these groups has a usable full team PDF under the wider screen.
