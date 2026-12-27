@@ -553,6 +553,26 @@ class SpecialistTest(unittest.TestCase):
             research.specialist_reports(self.packet, self.ask)
         self.assertFalse(self.calls)
 
+    def test_shared_preview_only_keeps_document_and_cutoff_checks(self):
+        text = "Away can attack the weak side."
+        preview = dict(available_utc=self.packet["cutoff"], kind="preview", source_sha256="a" * 64,
+                       text_sha256="b" * 64, text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
+        packet = dict(self.packet, source=dict.fromkeys(self.packet["source"]),
+                      skipped=dict.fromkeys(self.packet["source"], "unavailable"), reading={"matchup": preview})
+        research.validate_specialist_packet(packet)
+        for role in research.SPECIALIST_TASKS:
+            prompt = research.specialist_prompt(packet, role)
+            self.assertEqual(prompt.count(text), 1)
+            self.assertNotIn("Home notes", prompt)
+            self.assertNotIn("Away notes", prompt)
+        for field, value, reason in (("available_utc", self.packet["tipoff"], "Late document"),
+                                     ("text", "Different article", "changed reading text"),
+                                     ("source_sha256", "", "Missing document provenance")):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, reason):
+                research.validate_specialist_packet(dict(packet, reading={"matchup": dict(preview, **{field: value})}))
+        with self.assertRaisesRegex(ValueError, "Blocked excerpt"):
+            research.validate_specialist_packet(dict(packet, evidence=dict(packet["evidence"], H4=text)))
+
     def test_absent_injury_feed_cannot_supply_status_claims(self):
         self.single_team_notes("away")
         self.packet["source"]["injury"] = None

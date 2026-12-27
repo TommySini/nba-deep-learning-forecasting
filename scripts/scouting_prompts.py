@@ -61,10 +61,10 @@ def validate_specialist_packet(packet):
     for side in ("home", "away", "injury"):
         source = packet["source"][side]
         if source is None:
-            # A single team can supply the only notes. Never invent a second
-            # timestamp or pass along unsupported status or excerpt fields.
+            # A shared preview can be the sole document. Its time and hashes
+            # are checked below, and missing sides cannot supply excerpts.
             _require(packet.get("skipped", {}).get(side) == "unavailable", "Unmarked missing source")
-            _require(any(k in packet.get("reading", {}) for k in ("home", "away")), "Missing team notes")
+            _require(packet.get("reading"), "Missing team notes or matchup preview")
             if side == "injury":
                 _require(not {"H3", "A3"}.intersection(facts), "Missing injury source")
         else:

@@ -629,6 +629,16 @@ The packet digest is `75048e5bf19cf8e946763c693df5fb7426e27a195941352c6c44beb6a9
 
 
 
+### Can one matchup scout cover every game?
+
+The [PR 17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) team and preview tables match the inputs to the corrected text archive. That archive already has a reading for every DEV game. The missing step is asking a scout to interpret it. The original 375 games plus the 347 additional one-PDF games leave **1,072 DEV games** without scout coverage. Of those, 497 have only a shared preview, 573 have a shared preview and team material, and two have only team material. The remaining 598 games in 2022–23 supply an earlier check. No game in these groups has a usable full team PDF under the wider screen.
+
+**Comparison fixed before generation.** Reuse the matchup role from each existing triple. Run just that role on the remaining games with the same anonymous card, team material when present and screened preview when available. Omit missing sections. Freeze the matchup-only reader using the original 707 earlier TRAIN games for 2022–23 and the original 1,072 TRAIN games for DEV. A scout with access to both sides can describe the matchup even when neither team published its own report.
+
+The primary comparison is the change in Brier from adding the matchup scout to shooting-adjusted lineups on the remaining 1,069 priced DEV games. Also compare against reading the article directly, plain lineups and the same games’ moneylines. Show the full 1,789 priced games, earlier games, and games with and without team material. Check whether the adjustment survives reassigning readings among games with similar forecasts and evidence. Preserve the original one-PDF comparison separately. These are new readings of historical games whose outcomes were examined in earlier experiments.
+
+The packet digest is `8af30817955e17e3452f4531cb32ae7a9649b69f8a2410caed1f25053becbaf2`. The ordered matchup prompt digest is `71f324f735c4ba7ae1b9c263ce30584f4d77e305f3650255e5558228e7d7338d`.
+
 ### How much of the gain comes from the text?
 
 Separate the pregame Qwen4 forecast into the original lineup prediction and three adjustments on the normal quantile scale. These account for shooting variation in earlier games, what Claude’s scouts say about four skills, and what five drafts add beyond the scouts. Keep each adjustment fixed when omitting the others. The drafts still depend on reading the three scouts.
