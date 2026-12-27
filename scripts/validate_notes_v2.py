@@ -13,9 +13,15 @@ import re
 from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qsl, urlsplit
 
-from collect_notes_v2 import DATA, CONFIG_PATH, REPLAY, ROOT, blocks_text, load_history, post_game, read_rows, records_before, strip_html, team_for_slug, utc, note_text, note_texts
+from collect_notes_v2 import (
+    CONFIG_PATH, DATA, REPLAY, ROOT, archived_cover_text, archived_matchup_excerpt, blocks_text,
+    hawks_weekly_preview, load_history, working_history,
+    header_checks, mavericks_excerpt, note_text, note_texts, packet_excerpt, packet_statistics, pdf_pages, post_game, read_rows,
+    records_before, strip_html,
+    team_for_slug, utc,
+)
 from collect_pilot import stamp
-from postgame_screen import postgame_flags
+from postgame_screen import nickname, postgame_flags
 
 OUTCOME_FIELDS = {"home_score", "away_score", "home_win", "winner", "margin", "result"}
 NOTES_HEADINGS = {"SERIES NOTES", "NEWS AND NOTES", "TRAIL BLAZERS NOTES", "INJURY NOTES"}
@@ -351,12 +357,66 @@ def validate_archived_article(doc, body, cutoff, history, config, text):
         assert text == archived_article_sections(markup, source["game_notes_sections"])
 
 
+def validate_packet_excerpt(doc, text, game, history, before, config):
+    source, team = doc["source"], doc["team"]
+    assert team in (game["home_abbr"], game["away_abbr"])
+    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+    pages = pdf_pages(source["raw_path"])
+    number = source["source_page"]
+    assert doc["pages"] == 1 and type(number) is int and 1 <= number <= len(pages)
+    # On two-column covers the PDF can list both team names, then both
+    # records. Match the full headings in order before assigning a record.
+    record = r"(\(\d+-\d+\))"
+    headings = (rf"({re.escape(game['away_team'])})\n([^\n]{{1,180}}\n)?"
+                rf"({re.escape(game['home_team'])})\n{record} +{record}")
+    cover = re.sub(headings, r"\1 \4\n\2\3 \5", pages[0], count=1, flags=re.I)
+    issues, checks = header_checks(cover, game, team, before, config)
+    side = "away" if team == game["home_abbr"] else "home"
+    evidence = source["header_checks"]
+    if not checks["header_date"]:
+        # Require both entering records, the game number and an unplayed
+        # schedule row on a separate page when the cover date is stale.
+        assert not issues and checks["header_date_from_records"] and checks["game_number"]
+        schedule = evidence.get("schedule_page")
+        assert number > 1 and type(schedule) is int and 1 < schedule <= len(pages) and schedule != number
+        day = date.fromisoformat(game["game_date_et"])
+        city = game[side + "_team"].removesuffix(" " + nickname(game[side + "_team"]))
+        venue = "vs." if side == "away" else "at"
+        row = f"{day.month}/{day.day} {venue} {city}"
+        assert [" ".join(line.split()) for line in pages[schedule - 1].splitlines()].count(row) == 1
+    if through := evidence.get("statistics_through"):
+        assert doc["tier"] == "archive_proven" and checks["header_date"] and checks["game_number"]
+        publisher = "home" if side == "away" else "away"
+        assert issues == [publisher + "_record_contradicts_history"] and checks[side + "_record"]
+        assert not any(through < g["game_date_et"] < game["game_date_et"]
+                       and {game["home_abbr"], game["away_abbr"]} & {g["home_abbr"], g["away_abbr"]} for g in history)
+        assert text and text == packet_statistics(pages[number - 1], number, game, before, through)
+        return
+    if issues:
+        # An advance edition can carry the opponent's record from one game
+        # earlier. Check it against that fixture and never select this cover.
+        assert number > 1 and doc["tier"] == "archive_proven"
+        assert issues == [side + "_record_contradicts_history"]
+        opponent = game[side + "_abbr"]
+        prior = max((g for g in history if g["season"] == game["season"]
+                     and g["scheduled_start_utc"] < game["scheduled_start_utc"]
+                     and opponent in (g["home_abbr"], g["away_abbr"])), key=lambda g: g["scheduled_start_utc"])
+        venue = "home" if opponent == prior["home_abbr"] else "away"
+        assert checks[side + "_record"]["actual"] == before[prior["game_id"], venue]
+    if "section" in evidence:
+        assert number == 1 and team == "MEM" and evidence["section"] == "BEAR NECESSITIES"
+        assert checks["header_date"] and checks["game_number"] and not issues
+    name = nickname(game[side + "_team"]) if number > 1 or "section" in evidence else None
+    assert text and text == packet_excerpt(pages[number - 1], number, name)
+
+
 def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
     if rebuild_pairs and (history_directory is None or Path(history_directory).resolve() == Path(directory).resolve()):
         raise ValueError("Rebuilding the pair index requires a separate supplement and frozen history directory")
     directory = Path(directory)
     config = json.loads(CONFIG_PATH.read_text())
-    history = load_history(config, directory=history_directory or directory)
+    history = (working_history(config, directory, history_directory) if history_directory is not None
+               else load_history(config, directory))
     games, before = {g["game_id"]: g for g in history}, records_before(history)
     approved = read_rows(directory / "approved.jsonl")
     from nba_dataset import resolve_source_path
@@ -418,7 +478,7 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert d["tier"] == "site_timestamped"
                 assert source["last_modified"] == (headers.get("x-archive-orig-last-modified") or headers.get("last-modified"))
                 if "replay_url" in source:
-                    replay = re.fullmatch(r"https://(?:web\.archive\.org/web|arquivo\.pt/noFrame/replay)/(\d{14})id_/(.+)", source["replay_url"])
+                    replay = REPLAY.fullmatch(source["replay_url"])
                     assert replay and replay[2] == source["url"]
                     captured = parsedate_to_datetime(source["memento_datetime"])
                     assert utc(replay[1]) == captured
@@ -429,9 +489,52 @@ def validate(directory=DATA, history_directory=None, *, rebuild_pairs=False):
                 assert parsedate_to_datetime(source["last_modified"]) <= captured
             if "cdx_digest" in source:
                 assert base64.b32encode(hashlib.sha1(body).digest()).decode() == source["cdx_digest"]
+            if source.get("scope") == "packet_excerpt":
+                validate_packet_excerpt(d, text, game, history, before, config)
+            if source.get("scope") == "weekly_calendar":
+                assert d["team"] == "ATL" and d["kind"] == "archived_origin" and d["pages"] == 1
+                assert urlsplit(source["url"]).hostname == "atlantahawkspr.files.wordpress.com"
+                page, = pdf_pages(source["raw_path"])
+                if "ocr_path" in source:
+                    # A subset font can leave glyph codes in place of letters.
+                    assert page.lstrip().startswith("/g") and source["ocr_reviewed"] is True
+                    ocr = resolve_source_path(ROOT, source["ocr_path"]).read_bytes()
+                    assert hashlib.sha256(ocr).hexdigest() == source["ocr_sha256"]
+                    page = ocr.decode()
+                assert hawks_weekly_preview(page, game) == (source["source_lines"], text)
             if source.get("raw_format") == "pdf_prefix":
-                assert source["warc_truncated"] == "length" and source["scope"] == "first_page_excerpt"
-                assert len(body) == source["captured_bytes"] < source["original_bytes"]
+                assert len(body) == source["captured_bytes"] and body.startswith(b"%PDF")
+                if source["scope"] == "matchup_pages":
+                    assert d["pages"] == 2 and source["extraction"] == "matchup_trace"
+                    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+                    if d["tier"] == "archive_proven":
+                        assert len(body) < source["original_bytes"] == int(
+                            source["archived_response_headers"]["x-archive-orig-content-length"])
+                    other = "away" if d["team"] == game["home_abbr"] else "home"
+                    assert text == archived_matchup_excerpt(
+                        body, source["source_page"], source["section_lines"], nickname(game[other + "_team"]))
+                elif source["scope"] == "opening_pages":
+                    assert d["team"] == "DAL" and d["pages"] == 3 and source["extraction"] == "utf16be_forms"
+                    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+                    assert d["tier"] == "site_timestamped"
+                    # A packet issued before the opponent's previous game
+                    # must show the standings at issue time.
+                    issued = parsedate_to_datetime(source["last_modified"])
+                    earlier = [g for g in history if g["season"] == game["season"]
+                               and stamp(g["scheduled_start_utc"]) < issued]
+                    assert text == mavericks_excerpt(body, game, records_before(earlier + [game]))
+                else:
+                    assert source["scope"] == "first_page_excerpt" and d["pages"] == 1
+                    if source.get("extraction") == "utf16be_cover":
+                        assert text == archived_cover_text(body)
+                if d["tier"] == "archive_proven":
+                    assert source["cdx_digest"] and b"%%EOF" not in body[-2048:]
+                    assert source["header_checks"]["manual_date_and_matchup_verified"] is True
+                    assert source["header_checks"]["page"] == 1
+                    pages = ["1", str(source["source_page"])] if source["scope"] == "matchup_pages" else ["1"]
+                    assert re.findall(r"^=== PDF PAGE (\d+) ===$", text, re.M) == pages
+                else:
+                    assert source["warc_truncated"] == "length" and len(body) < source["original_bytes"]
                 preview = (ROOT / source["preview_path"]).read_bytes()
                 assert hashlib.sha256(preview).hexdigest() == source["preview_sha256"]
             if d["tier"] == "archive_proven":

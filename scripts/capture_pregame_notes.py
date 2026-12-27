@@ -19,7 +19,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from collect_notes_v2 import CONFIG_PATH, header_checks
-from collect_pilot import ABBR, ET, ROOT, iso, normalize_game, stamp
+from collect_pilot import ABBR, ET, ROOT, iso, normalize_game, scoreboard_url, stamp
 
 DEST = ROOT / "data/supplements/prospective_notes"
 CLIPPERS_MEDIA_ROOT = "1omK7D6gMxgZR3UKKCIY9UoCfVz-rfPAz"
@@ -57,21 +57,29 @@ def slate_header_flags(front, game, team, before, config):
     reasons, _ = header_checks(front, game, team, before, config)
     # The schedule lower on a stale cover can contain the requested game.
     # Prefer a fully spelled-out, dated masthead when it contradicts the schedule.
-    masthead = re.search(
+    # In some PDFs the masthead is the last text object on the page.
+    # Away from the opening, require a tip time and game number as well.
+    cover = " ".join(front.split()).replace(" ,", ",")
+    dates = re.finditer(
         r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+"
         r"(January|February|March|April|May|June|July|August|September|October|November|December)"
         r"\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b",
-        " ".join(front.split())[:400], re.I)
-    if masthead:
+        cover, re.I)
+    for masthead in dates:
+        if masthead.start() >= 400 and not re.match(
+                r" \d{1,2}:\d{2} .{0,80}\bGAME #\s*\d+", cover[masthead.end():], re.I):
+            continue
         month, day, year = masthead.groups()
-        printed = datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
+        try:
+            printed = datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
+        except ValueError:
+            # Preserve the packet for visual review without inferring a date.
+            reasons.append("invalid_masthead_date")
+            break
         if printed.isoformat() != game["game_date_et"]:
             reasons.append("masthead_date_mismatch")
+        break
     return reasons
-
-
-def scoreboard_url(day):
-    return "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day.strftime("%Y%m%d")
 
 
 def fetch(url, *, pdf=False):
@@ -165,6 +173,11 @@ def capture_slate(day, directory, config):
             urls = [base + "?date=" + date_key, base]
             if team in media_files:
                 urls.append(media_files[team])
+            if "HOU" in (game["home_abbr"], game["away_abbr"]):
+                # Both rolling links on the Rockets media page require
+                # cover checks, including on the road.
+                name = "rockets" if team == "HOU" else "visitor"
+                urls.append(f"https://d26dmzpiksq0q.cloudfront.net/shared/game-notes/{name}-game-notes.pdf")
             if team == config["dated_team"]:
                 pair = (game["away_abbr"] + game["home_abbr"]).lower()
                 urls.insert(0, config["dated_url"].format(day=day, pair=pair))
@@ -452,31 +465,40 @@ def validate_recent(directory, config):
     summary = {"completed_games": len(records), "retrospective_pairs": len(games), "unpaired_games": len(singles)}
     if (directory / "articles.jsonl").exists():
         from collect_recent_articles import season_games, validate_articles
-        summary["site_articles"] = validate_articles(directory, season_games(directory), config)
+        fixtures = season_games(directory, include_scheduled=True)
+        summary["site_articles"] = validate_articles(directory, fixtures, config)
     print(json.dumps(summary))
 
 
-def write_coverage(directory, prospective):
-    """Index verified team sources for completed games, keeping scores out of the CSV."""
-    from collect_recent_articles import season_games
-
-    pdfs, articles = {}, {}
-    paired = directory / "manifest.json"
-    for gid, game in json.loads(paired.read_text())["games"].items():
-        for team, source in game["sources"].items():
-            pdfs[gid, team] = directory / source["path"]
-    for row in map(json.loads, (directory / "pending.jsonl").read_text().splitlines()):
-        pdfs[row["game_id"], row["publisher"]] = directory / row["path"]
+def verified_pdfs(directory, prospective):
+    """Return (path, source, game) for each accepted publisher. Prefer direct pregame captures."""
+    pdfs = {}
+    if (directory / "manifest.json").exists():
+        for gid, game in json.loads((directory / "manifest.json").read_text())["games"].items():
+            for team, source in game["sources"].items():
+                pdfs[gid, team] = (directory / source["path"], source, game)
+    if (directory / "pending.jsonl").exists():
+        with (directory / "pending.jsonl").open() as stream:
+            for row in map(json.loads, stream):
+                pdfs[row["game_id"], row["publisher"]] = (directory / row["path"], row, row)
     for path in sorted(prospective.glob("????-??-??/manifest.json")):
         for gid, game in json.loads(path.read_text())["games"].items():
             for team, source in game["sources"].items():
                 if source["header_status"] in ("matched", "manually_matched"):
-                    pdfs[gid, team] = path.parent / source["path"]
-    journal = directory / "articles.jsonl"
-    rank = {"game_notes": 0, "notes_section": 1, "matchup_preview": 2}
-    for article in map(json.loads, journal.read_text().splitlines() if journal.exists() else []):
+                    pdfs[gid, team] = (path.parent / source["path"], source, game)
+    return pdfs
+
+
+def write_coverage(directory, prospective):
+    """Index verified team sources for completed games, keeping scores out of the CSV."""
+    from collect_recent_articles import report_rank, season_games
+    from index_pregame_notes import journal_articles
+
+    pdfs = verified_pdfs(directory, prospective)
+    articles = {}
+    for article, _ in journal_articles(directory):
         key = article["game_id"], article["publisher"]
-        if key not in articles or rank[article["kind"]] < rank[articles[key]["kind"]]:
+        if key not in articles or report_rank(article) < report_rank(articles[key]):
             articles[key] = article
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
@@ -489,7 +511,7 @@ def write_coverage(directory, prospective):
             key = game["game_id"], team
             pdf = pdfs.get(key)
             article = articles.get(key, {})
-            row.extend((team, pdf.relative_to(directory.parent) if pdf else "",
+            row.extend((team, pdf[0].relative_to(directory.parent) if pdf else "",
                         article.get("kind", ""), article.get("url", "")))
         writer.writerow(row)
     atomic_save(directory / "coverage.csv", buffer.getvalue().encode())

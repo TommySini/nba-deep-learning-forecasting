@@ -134,10 +134,21 @@ class LeakageTests(unittest.TestCase):
         self.assertNotIn("Los Angeles", blocks[0]["text"])
         self.assertEqual(blocks[2]["game_date_et"], "2024-11-04")
 
+    def test_legacy_injury_columns_are_not_player_rows_on_continuation_pages(self):
+        header = "Injury Report: 01/07/19 05:30 PM Game Date Game Time Matchup Team Player Name "
+        for columns in ("Category Reason Current Status Previous Status", "Reason Current Status Previous Status",
+                        "Current Status Reason Previous Status"):
+            _, blocks = parse_injury_pages([
+                header + columns + " 01/07/2019 07:00 (ET) NYK@BOS New York Knicks Player, One Out -",
+                header + columns + " Boston Celtics Player, Two Available Out",
+            ])
+            self.assertEqual(blocks[0]["text"], "New York Knicks Player, One Out - Boston Celtics Player, Two Available Out")
+
     def test_internal_timestamp_overrides_filename(self):
         class FakeCache:
             def get(self, url, kind, suffix):
-                return b"pdf", {"url": url, "status": 200}
+                return b"pdf", {"url": url, "status": 200, "retrieved_at_utc": "2024-11-04T00:00:00Z",
+                                "last_modified": "Sun, 03 Nov 2024 22:30:04 GMT"}
         block = {"game_date_et": "2024-11-03", "matchup": "NYK@BOS", "text": "Boston Celtics Player, One Out"}
         with patch("collect_pilot.injury_urls", return_value=["05PM.pdf", "04PM.pdf"]), patch(
             "collect_pilot.parse_injury", side_effect=[("2024-11-03T23:30:00Z", [block]), ("2024-11-03T22:30:00Z", [block])]
@@ -152,6 +163,33 @@ class LeakageTests(unittest.TestCase):
         self.assertEqual([b["matchup"] for b in blocks], ["MIL@TOR", "POR@DET"])
         self.assertNotIn("Portland", blocks[0]["text"])
         self.assertEqual(blocks[1]["game_date_et"], "2023-11-01")
+
+    def test_injury_match_checks_the_upload_and_explicitly_identifies_partial_coverage(self):
+        block = {"game_date_et": "2024-11-03", "matchup": "NYK@BOS", "text": "Boston Celtics Player, One Out"}
+        meta = {"last_modified": "Sun, 03 Nov 2024 22:30:04 GMT", "retrieved_at_utc": "2025-01-01T00:00:00Z"}
+
+        def match(blocks, receipt=meta, fixture=self.game):
+            return collect_pilot.injury_match(fixture, self.cutoff, "2024-11-03T22:30:00Z", blocks, receipt)
+
+        report, reason = match([block])
+        self.assertEqual(reason, "eligible")
+        self.assertEqual(report["available_utc"], "2024-11-03T22:30:04Z")
+        self.assertEqual(report["teams_with_rows"], ["Boston Celtics"])
+        late = dict(meta, last_modified="Sun, 03 Nov 2024 23:00:01 GMT")
+        self.assertEqual(match([block], late)[1], "after_cutoff")
+        self.assertEqual(match([block], dict(meta, last_modified=None))[1], "after_cutoff")
+        self.assertEqual(match([block], fixture={k: v for k, v in self.game.items() if not k.endswith("_score")})[1],
+                         "after_cutoff")
+        self.assertEqual(match([block, block])[1], "matchup_not_found_or_ambiguous")
+        self.assertEqual(match([dict(block, matchup="BOS@NYK")])[1], "matchup_not_found_or_ambiguous")
+        self.assertEqual(match([dict(block, text="Boston Celtics NOT YET SUBMITTED")])[1], "not_submitted")
+
+    def test_injury_reports_reject_mixed_editions_and_use_historical_filenames(self):
+        with self.assertRaisesRegex(ValueError, "Conflicting"):
+            parse_injury_pages(["Injury Report: 11/03/24 05:30 PM", "Injury Report: 11/03/24 06:30 PM"])
+        self.assertTrue(next(collect_pilot.injury_urls(self.cutoff)).endswith("2024-11-03_05PM.pdf"))
+        modern = stamp("2026-11-15T22:00:00Z")
+        self.assertTrue(next(collect_pilot.injury_urls(modern)).endswith("2026-11-15_04_45PM.pdf"))
 
 
 if __name__ == "__main__":
