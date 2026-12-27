@@ -713,6 +713,44 @@ Using both sources without restrictions changed DEV win Brier by +.000215 [−.0
 
 **Next check, fixed before the new writer scores.** Apply this same unmatched-status rule to the 346 newly priced one-PDF games after the pregame writer. Report the original forecasts alongside the overlay and compare with using only shared cues. These games have already contributed to DEV comparisons.
 
+#### Can earlier rotations recover unused official injury reports?
+
+There was an eligible league report in 212 of the 249 priced DEV games with at least one unmatched rotation. The older join requires three earlier games that season per side and complete boxes in at least 80% of each side’s last ten games or available history. A new season or missing boxes can disable the join for both sides.
+
+Use each team’s 22 most recent complete boxes, including the previous season, and require a unique name match to players last seen playing for that team. Keep the original model for covered sides. This procedure recovered all 12,607 previously linked status labels on the eligible 2022–23 and DEV games and reproduced all 101,767 original appearance probabilities exactly. On the 422 previously uncovered sides of the 212 priced games it linked 926 of 1,259 listed absences, doubtful and questionable statuses. Player names serve only to link records.
+
+| Brier on affected cases | n | Original | Report present, labels hidden | Labels shifted to teammates | Shared and team news | Direct match |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Appearance, 2022–23 | 1,311 | .11594 | .12383 | .15955 | .11598 | .10505 |
+| Appearance, DEV | 6,775 | .11999 | .12536 | .17525 | .11807 | .09206 |
+| Appearance, linked DEV players | 800 | .25473 | .31692 | .32778 | .23232 | .04749 |
+| Win, 2022–23 priced | 38 | .210531 | .209796 | .214968 | .211108 | .232199 |
+| Win, DEV priced | 212 | .193803 | .200773 | .215526 | .191953 | .193548 |
+
+**Appearance.** The 6,775 observations come from 194 DEV games with complete final boxes. With direct matching, Brier changed by −.02793 [−.03371, −.02216]. Wrong-player controls kept the team’s missing workload fixed. Intervals jointly cover four comparisons within each group.
+
+**Wins.** Translate the appearance changes into expected minutes, then points above replacement. The DEV win probabilities moved by 7.36 percentage points on average and up to 39.05 points in absolute terms. The Brier change was −.000255 [−.015908, +.015398] versus lineups and +.001594 [−.013345, +.016534] versus news on the same 212 games. A season earlier the change versus lineups was +.021668 over just nine dates. On all 1,789 priced games, direct matching moved lineups from .204218 to .204188 and the original pregame writer with lineup fallback from .203248 to .203192. Win intervals jointly cover ten comparisons per group. Keep the original win forecast.
+
+#### Can recovered status improve the lineup model?
+
+Feed the status labels into the minutes model and recompute each projected lineup. Reuse the five models, epochs and seeds selected on earlier TRAIN games. Keep the historical strength updates fixed, including their fallback when earlier boxes were incomplete. The unaltered replay reproduced every 2022–23 and DEV probability exactly. Each intervention also reproduced every forecast outside its target games.
+
+On the same 6,775 DEV player-games, mean absolute error fell from 5.19 to 4.34 minutes. The change was −0.85 minutes [−1.02, −0.68]. In 2022–23, error fell from 5.64 to 5.03. Separately, the longer history recovered 513 more labels on sides already covered in DEV. For 8,094 player-games on those sides, error fell from 3.53 to 3.44 minutes. These are projected minutes before normalizing the team total.
+
+| Priced games | n | Lineups | Shift labels | Fill gaps | All new labels | Original writer | Writer with all new labels | Moneyline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unmatched, 2022–23 | 38 | .210531 | .210703 | .212759 | .212759 | .210322 | .212083 | .216550 |
+| Unmatched, DEV | 212 | .193803 | .194447 | .191903 | .191903 | .193372 | .191381 | .186539 |
+| Additional labels, DEV | 338 | .213145 | .213145 | .213145 | .212990 | .213670 | .213499 | .211893 |
+| All 2022–23 | 1,228 | .221197 | .221202 | .221265 | .221243 | .220705 | .220735 | .217366 |
+| All DEV | 1,789 | .204218 | .204295 | .203993 | .203964 | .203248 | .202980 | .201416 |
+| Original reports, DEV | 374 | .202290 | .201749 | .202049 | .202125 | .197650 | .197419 | .199149 |
+| Other DEV | 1,415 | .204728 | .204968 | .204507 | .204450 | .204728 | .204450 | .202015 |
+
+**Interpretation.** Shifting labels assigns statuses to the next teammate on unmatched sides. Filling gaps correctly moved win probabilities on the 212 games by an average of 1.55 percentage points in absolute terms. Brier changed by −.001899 [−.005697, +.001898] against the original lineup and −.001644 [−.015160, +.011871] against the direct points adjustment. On 38 earlier games the change against lineups was +.002229. The 338 other DEV games with additional labels had no overlap with the 212.
+
+For the writer comparison, keep the original pregame writing and shooting adjustments on the normal scale and replace only the lineup prediction. Use the corresponding lineup on games without original reports. Across all 1,789 priced games the change was −.000268 [−.000740, +.000203]. Intervals jointly cover twelve win comparisons per group. The evidence for better minutes is stronger than the evidence for better win forecasts. Keep the original references in the new one-PDF comparison and show this full lineup replacement as a sensitivity check.
+
 ### Can one matchup scout cover every game?
 
 The [PR 17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) team and preview tables match the inputs to the corrected text archive. That archive already has a reading for every DEV game. The missing step is asking a scout to interpret it. The original 375 games plus the 347 additional one-PDF games leave **1,072 DEV games** without scout coverage. Of those, 497 have only a shared preview, 573 have a shared preview and team material, and two have only team material. The remaining 598 games in 2022–23 supply an earlier check. No game in these groups has a usable full team PDF under the wider screen.
@@ -720,6 +758,8 @@ The [PR 17](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) 
 **Comparison fixed before generation.** Reuse the matchup role from each existing triple. Run just that role on the remaining games with the same anonymous card, team material when present and screened preview when available. Omit missing sections. Freeze the matchup-only reader using the original 707 earlier TRAIN games for 2022–23 and the original 1,072 TRAIN games for DEV. A scout with access to both sides can describe the matchup even when neither team published its own report.
 
 The primary comparison is the change in Brier from adding the matchup scout to shooting-adjusted lineups on the remaining 1,069 priced DEV games. Also compare against reading the article directly, plain lineups and the same games’ moneylines. Show the full 1,789 priced games, earlier games, and games with and without team material. Check whether the adjustment survives reassigning readings among games with similar forecasts and evidence. Preserve the original one-PDF comparison separately. These are new readings of historical games whose outcomes were examined in earlier experiments.
+
+**If generation stops early.** Leave the full comparison pending. For an interim estimate, take the longest uninterrupted run of completed DEV prompts from the start of the fixed order, sorted by the SHA-256 of each game ID. End the sample at the first missing response when the subscription or experiment window stops collection. Exclude the three TRAIN pilots from this estimate and postpone the separate earlier comparison until it is complete. Keep the shooting-adjusted lineup forecast wherever a matchup report is missing. Report the actual denominator and separate the games with newly generated reports from the full schedule. No game outcome enters the stopping rule.
 
 The packet digest is `8af30817955e17e3452f4531cb32ae7a9649b69f8a2410caed1f25053becbaf2`. The ordered matchup prompt digest is `71f324f735c4ba7ae1b9c263ce30584f4d77e305f3650255e5558228e7d7338d`.
 
