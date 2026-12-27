@@ -55,11 +55,20 @@ def validate_specialist_packet(packet):
     expected = "train" if day < "2023-07-01" else "dev"
     _require(day == packet["game_date"] and day <= "2025-01-15" and packet["split"] == expected,
              "Unexpected paper split or date")
-    for side in ("home", "away", "injury"):
-        _require(timestamp(packet["source"][side][-1]) <= cutoff, "Late evidence")
     facts = packet["evidence"]
     _require({"H1", "A1"} <= facts.keys() and all(re.fullmatch(r"[HA](?:[1-9]|10)", k) for k in facts),
              "Unexpected evidence key")
+    for side in ("home", "away", "injury"):
+        source = packet["source"][side]
+        if source is None:
+            # A single team can supply the only notes. Never invent a second
+            # timestamp or pass along unsupported status or excerpt fields.
+            _require(packet.get("skipped", {}).get(side) == "unavailable", "Unmarked missing source")
+            _require(any(k in packet.get("reading", {}) for k in ("home", "away")), "Missing team notes")
+            if side == "injury":
+                _require(not {"H3", "A3"}.intersection(facts), "Missing injury source")
+        else:
+            _require(timestamp(source[-1]) <= cutoff, "Late evidence")
     texts = list(facts.values())
     for role, doc in packet.get("reading", {}).items():
         _require(role in SPECIALIST_TASKS and role not in packet.get("skipped", {}), "Blocked document")

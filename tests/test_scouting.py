@@ -529,6 +529,41 @@ class SpecialistTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Blocked excerpt"):
             research.specialist_reports(self.packet, generate)
 
+    def single_team_notes(self, side):
+        text = "Home attacks the offensive glass."
+        doc = dict(available_utc=self.packet["cutoff"], kind="pdf", source_sha256="a" * 64,
+                   text_sha256="b" * 64, text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
+        self.packet["reading"] = {side: doc}
+        self.packet["source"][side] = [doc[k] for k in ("source_sha256", "text_sha256", "kind", "available_utc")]
+        return text
+
+    def test_one_team_document_needs_no_invented_second_source(self):
+        text = self.single_team_notes("home")
+        self.packet["source"]["away"] = None
+        with self.assertRaisesRegex(ValueError, "Unmarked missing"):
+            research.specialist_reports(self.packet, self.ask)
+        self.packet["skipped"] = {"away": "unavailable"}
+        research.validate_specialist_packet(self.packet)
+        self.assertIn(text, research.specialist_prompt(self.packet, "matchup"))
+        self.assertNotIn(text, research.specialist_prompt(self.packet, "away"))
+        with self.assertRaisesRegex(ValueError, "Missing team notes"):
+            research.validate_specialist_packet(dict(self.packet, reading={}))
+        self.packet["evidence"]["A4"] = "No source"
+        with self.assertRaisesRegex(ValueError, "Blocked excerpt"):
+            research.specialist_reports(self.packet, self.ask)
+        self.assertFalse(self.calls)
+
+    def test_absent_injury_feed_cannot_supply_status_claims(self):
+        self.single_team_notes("away")
+        self.packet["source"]["injury"] = None
+        self.packet["skipped"] = {"injury": "unavailable"}
+        research.validate_specialist_packet(self.packet)
+        for key in ("H3", "A3"):
+            row = dict(self.packet, evidence={**self.packet["evidence"], key: "Unavailable"})
+            with self.assertRaisesRegex(ValueError, "Missing injury source"):
+                research.specialist_reports(row, self.ask)
+        self.assertFalse(self.calls)
+
     def test_blocks_late_sources_and_price_or_result_language(self):
         with self.assertRaises(ValueError):
             research.specialist_reports(dict(self.packet, game_date="2022-12-11"), self.ask)
