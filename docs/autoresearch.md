@@ -600,6 +600,23 @@ The shuffled condition permutes source fields within each earlier season during 
 
 
 
+### What if a draft contains information from the future?
+
+**Check the sources separately.** Replay the scout calendar and screen 7,960 document appearances in 3,774 packets for 3,731 games. That includes 43 earlier packet versions replaced after OCR or source review, plus the 614 one-PDF and 1,670 matchup packets. No packet matched the explicit price and postgame screens. A broader filter flagged 1,077 documents from the original and replacement sets. All 15,127 matches were negative numbers, predominantly season suffixes left after masking. The one three-digit match appeared in a sentence about a previous season. The audit did not use outcomes to select pregame sources.
+
+**Check the generated words.** For the original experiment, replay each scout prompt from the local receipts and compare the ordered paragraph hashes with the reader inputs. Check the writer’s fitting cutoff and adapter hash for every game. Compare 4,341 scout reports, 2,144 TRAIN columns and 10,826 accepted Qwen4 drafts with their own games’ completed score pairs, in either order. Of 17,311 texts, 691 contained a score-like pair and none matched its game’s result in the formats checked. Also screen for the final season record, postseason results, awards and later transfers. The broad patterns flag past events and ordinary basketball language too.
+
+Four TRAIN drafts used a year beyond the end of their season. Four TRAIN scout reports, one TRAIN column and eight Qwen4 drafts, three on DEV, contained point-favorite, underdog or spread language. This wording was absent from the verified packets. It does not establish that the generated number was a market quote. Historical pretraining could still let a model recognize a game without reproducing a score.
+
+**Sensitivity check.** Remove only the affected drafts, leave the scouts and writer weights fixed and refit the four-skill reader on earlier TRAIN seasons. The narrow rule uses later years and price-like phrases. The broad rule includes every review flag, including metaphorical uses of betting language. The control removes the same number of drafts as the broad rule by taking the next accepted draft in the same game, wrapping at the end. All four methods use the same 374 priced DEV games.
+
+| Writer training | Original | Narrow | Broad | Control | Narrow removed, TRAIN / DEV | Broad removed, TRAIN / DEV |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pregame | .197650 | .197637 | .197637 | .197845 | 3 / 2 | 15 / 8 |
+| Postmortem | .197738 | .197532 | .197594 | .197502 | 6 / 1 | 20 / 6 |
+
+Narrow removal changed Brier by −.000013 [−.000213, +.000188] for pregame training and −.000206 [−.000794, +.000382] for postmortem training. These intervals cover all six comparisons jointly across 10,000 resamples of game dates. The exercise tests the effect of excluding drafts at the reading stage. It leaves the earlier training columns and scout prose unchanged. No prices or outcomes enter the removal rule.
+
 ### What if the scouts had not received the PDFs?
 
 For 255 earlier and 251 DEV games remove only the screened PDF prose. Keep the preview, other documents, availability data, anonymous game statistics, prompts and model fixed. Replay the original receipts. Ask Claude to regenerate exactly the team roles losing notes and the matchup role. Reuse every unaffected report. The 1,169 planned replacements took 1,199 responses including any reissues. These are independent generations, so the changes include sampling noise.
@@ -2517,8 +2534,8 @@ Status: `next`, `queued`, `needs-decision`, `needs-approval`, `running`, `done`,
 | dropped | CPU | Cutoff moneyline as an input feature: the market is the benchmark, never an input |
 | needs-decision | CPU | All-season nested shuffle: draw TRAIN, DEV and TEST seasons from the fourteen complete seasons 2012–13 to 2025–26 so every season is tested once; this consumes the published TEST period |
 | done | Local | Closed-book game recall on 60 TRAIN games using dates and teams only. Claude matched five exact scores. Both Qwen models matched none |
-| queued | Local | Screen generated prose for outcome leakage, including final records, playoff results, awards and later trades |
-| queued | Data | Extend the pilot's price-language and postgame checks to full source packets before unrestricted text generation |
+| done | Local | Screen the original scouts, training columns and out-of-season Qwen4 drafts for score matches, final records, playoff results, awards and later trades. Repeat the reader fit after exclusions |
+| done | Data | Replay the price-language, pregame and calendar checks on the original and expanded scout packets |
 | done | Local | Measure Qwen2.5-14B and Qwen4-35B-A3B LoRA training and inference on the M5 Pro |
 | queued | Local | Season-fold cross-fitted writer adapters, required before any report-arm claim on shuffled seasons |
 | done | Local | Cross-fit the 646-game structured Qwen4 pilot and train a separate network to combine its predictions with statistics |
