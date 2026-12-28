@@ -700,6 +700,24 @@ Use separate BGE features for the shared preview and the average of available te
 
 Expanding both stages moved DEV Brier by −0.000009 (simultaneous 95% interval −0.000263 to +0.000246). Expanding training alone moved it by −0.000043, and expanding only at prediction by +0.000034. The intervals use 10,000 resamples of game dates and cover 11 contrasts per group. Using only shared previews scored 0.20445. Using only team publications also scored 0.20445. Keep lineups as the reference. This comparison measures direct encoding, leaving open whether a scout can extract more useful information.
 
+#### What happens on the games that actually gained a document?
+
+Only 22 DEV games gained a source at prediction time. The eight seasons from 2015–16 to 2022–23 offer a larger historical comparison. Of 9,519 TRAIN games, 1,849 gained at least one document, including 1,846 with a price. Fit on prior seasons only. For each season choose the common ridge penalty with the lowest pooled Brier among earlier out-of-season forecasts using full coverage, starting in 2013–14. This selected 2,048 in all eight seasons. The separate four-season tuning window above chose 256.
+
+| Priced TRAIN games | n | Earlier coverage | New inputs only | New training only | Both | Lineups | Moneyline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gained a source | 1,846 | .214340 | .214171 | .214386 | .214205 | .214537 | .206931 |
+| First source | 94 | .230381 | .230987 | .230381 | .231064 | .230381 | .223569 |
+| Already had a source | 1,752 | .213480 | .213269 | .213528 | .213301 | .213687 | .206039 |
+| Added shared preview only | 833 | .212673 | .212236 | .212729 | .212237 | .212788 | .203914 |
+| Added team material only | 939 | .216288 | .216210 | .216323 | .216240 | .216571 | .209754 |
+| Added both kinds | 74 | .208405 | .210094 | .208458 | .210549 | .208404 | .205088 |
+| Full schedule | 9,501 | .214791 | .214759 | .214810 | .214775 | .214899 | .208173 |
+
+**Prediction-time change.** On the 1,846 games, adding the new material to the earlier fit moved probabilities by 0.41 percentage points in absolute value on average. Brier changed by −0.000169 (simultaneous 95% interval −0.000497 to +0.000159). It improved in five of eight seasons. Omitting each season in turn gave changes between −0.000220 and −0.000087. Omitting each team gave −0.000245 to −0.000116. These checks hold the forecasts fixed. Including all 1,849 games changed Brier by −0.000160. The 7,655 priced games without a new input retained identical probabilities.
+
+**Training change.** Expanding only training moved Brier by +0.000046 (−0.000024 to +0.000116) on affected games. Adding the documents at prediction time under this expanded fit changed it by −0.000181 (−0.000543 to +0.000181). The combined change was −0.000135 (−0.000504 to +0.000233). Intervals use 10,000 date resamples over six contrasts in each priced group. The input change looks more useful than expanding training alone. Neither effect is clear enough to change the baseline.
+
 ### Do team publications help predict who plays?
 
 Use the [PR 17 archive](https://github.com/TommySini/nba-deep-learning-forecasting/pull/17) to add reporting from each side to the existing shared previews. Of 13,846 screened team documents in TRAIN and DEV, 49 had only an anonymized OCR reading for this analysis. Use the remaining 13,797 across 10,493 games. Match a full name only to a player known from earlier dates and still associated with that team in its last 22 recorded rotations. Recheck the cutoff, source hash and masked passage. Keep counts and indicators for absence, doubt, return, health, role and form. This gave 85,815 player-games with a team mention. Require a complete final player box when fitting or evaluating player labels. The win comparison includes games with incomplete boxes.
