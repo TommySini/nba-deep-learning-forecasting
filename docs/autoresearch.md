@@ -636,12 +636,22 @@ The middle two treatments restore only the team readings or only the matchup rea
 | All priced | 1789 | 0.20362 | 0.20361 | 0.20360 | 0.20359 | 0.20357 | 0.20339 | 0.20422 | 0.20142 | 0.03 |
 
 
-#### Does the PDF help after the writer reads the scouts?
+**Pregame training.** On the 250 priced DEV games, the PDF moved probabilities by 1.55 percentage points on average in absolute terms. Brier changed by −.00112 [−.00474, +.00250] overall and −.00481 [−.01294, +.00333] a season earlier. Removing each team in turn preserved both signs. The direct forecast before drafting changed by +.00032 [−.00286, +.00351] on DEV. Compared with scouts alone, the added effect of PDFs after writing was −.00090 [−.00458, +.00278]. The same 14 comparisons apply. Of the affected drafts, 2,523 original and 2,528 replacement drafts were usable. All 818 usable drafts on the 164 unchanged batch partners reproduced exactly.
+
+**Did training change the value of the PDF?** The two writers moved the forecast in the same direction 60.4% of the time on the 250 priced games. The postmortem writer’s Brier change minus the pregame writer’s change was −.00228 [−.00776, +.00320] on DEV and +.00642 [−.00202, +.01486] in 2022–23. For the pregame writer, the 163 games with one PDF moved from .20095 to .19816, while the 87 with two PDFs moved from .17446 to .17648. This second family covers five comparisons per group. The estimates leave open whether postmortem training helps the writer use the PDF.
+
+**Wording sensitivity.** The same screen covered 6,571 scout reports and usable drafts after PDF removal. No detected pair of scores matched the final score. Three earlier drafts mentioned later years. One DEV scout and two DEV drafts used numerical favorite or underdog language. The supplied pregame packets contained no such phrases. Omit a game from both arms if either version of its scouts or drafts mentioned a later year or triggered the price screen beyond the word “betting” alone. This removed five priced games per period. On the remaining 245 DEV games, the changes were −.00112 for the pregame writer and −.00349 for the postmortem writer. These checks cannot rule out pretraining familiarity.#### Does the PDF help after the writer reads the scouts?
 
 Regenerate five Qwen4 drafts from the reports with the PDF removed. Keep the adapter, decoder seed, batch order and prior-season reader fits frozen. Each row evaluates a different way to use the two sets of reports for the same games. “Scouts only” keeps the PDF-informed scout correction but supplies replacement reports to the writer. “Drafts only” does the opposite. Qwen4 sees the PDF through the reports. Its direct forecast is taken before the drafts.
 
 | Training | Priced games | n | No PDF | Scouts only | Drafts only | Both | Direct without | Direct with | Market |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pregame | 2022–23 with PDFs | 253 | .21350 | .21520 | .21088 | .20869 | .21615 | .21699 | .20663 |
+| Pregame | DEV with PDFs | 250 | .19173 | .19100 | .19149 | .19061 | .20209 | .20241 | .19358 |
+| Pregame | Two PDFs | 87 | .17446 | .17315 | .17698 | .17648 | .18757 | .18601 | .18034 |
+| Pregame | Additional with PDFs | 94 | .21265 | .21263 | .21497 | .21300 | .21618 | .21562 | .20625 |
+| Pregame | All with reports | 374 | .19840 | .19791 | .19824 | .19765 | .20737 | .20758 | .19915 |
+| Pregame | All priced | 1,789 | .20340 | .20330 | .20337 | .20325 | .20528 | .20532 | .20142 |
 | Postmortem | 2022–23 with PDFs | 253 | .20872 | .20844 | .20957 | .21033 | .21652 | .21724 | .20663 |
 | Postmortem | DEV with PDFs | 250 | .19258 | .19284 | .19117 | .18918 | .20168 | .20271 | .19358 |
 | Postmortem | Two PDFs | 87 | .17609 | .17677 | .17625 | .17414 | .18723 | .18719 | .18034 |
@@ -762,6 +772,12 @@ The primary comparison is the change in Brier from adding the matchup scout to s
 **If generation stops early.** Leave the full comparison pending. For an interim estimate, take the longest uninterrupted run of completed DEV prompts from the start of the fixed order, sorted by the SHA-256 of each game ID. End the sample at the first missing response when the subscription or experiment window stops collection. Exclude the three TRAIN pilots from this estimate and postpone the separate earlier comparison until it is complete. Keep the shooting-adjusted lineup forecast wherever a matchup report is missing. Report the actual denominator and separate the games with newly generated reports from the full schedule. No game outcome enters the stopping rule.
 
 The packet digest is `8af30817955e17e3452f4531cb32ae7a9649b69f8a2410caed1f25053becbaf2`. The ordered matchup prompt digest is `71f324f735c4ba7ae1b9c263ce30584f4d77e305f3650255e5558228e7d7338d`.
+
+### How does the expanded forecast perform on the full schedule?
+
+**Rule fixed before scoring the new reports.** Keep the pregame Qwen4 reader on the original 374 priced games. Extend it to the 346 new priced games with a team PDF. Use just the matchup scout on the remaining 1,069 when a reading is available, with shooting-adjusted lineups on any unfinished games. Freeze every component. Compare this rule to applying the same shooting adjustment without the new text on the 1,415 priced games outside the original set. This comparison holds the original reports, shooting correction and unfinished forecasts fixed.
+
+On all 1,789 priced games, also compare against the original writer with lineup fallback, the expanded writer with lineup fallback, plain lineups and the moneyline. Show the effect of replacing the lineup with the recovered official statuses separately. Score Brier first and log loss as a check. Resample by game date, repeat by calendar week, and omit each team in turn. Report actual coverage and results without prices on the full 1,794. Keep earlier-season comparisons separate and wait for complete coverage before interpreting them.
 
 ### How much of the gain comes from the text?
 
