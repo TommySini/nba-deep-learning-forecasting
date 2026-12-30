@@ -91,7 +91,8 @@ def extract_worker(archive, directory):
                     shutil.copyfileobj(source, dest)
 
 
-def prepare(output, writer, odds):
+def forecast_games(writer, odds):
+    """Statistics, outcomes, report vectors and market-smoothed targets for every forecast game."""
     from nba_dataset import Dataset
     from run_gradient_boosting import FEATURE_NAMES, arrays, prepare_examples
 
@@ -129,28 +130,48 @@ def prepare(output, writer, odds):
     # additional matched priors for every paired game. Later seasons used all quotes.
     eligible = np.isfinite(market) & ((seasons >= 2024) | paired | np.isin(ids, list(prior_ids)))
     target = np.where(eligible, .7 * y + .3 * market, y).astype(np.float32)
-    first = seasons < 2023
-    later = dates > "2025-01-15"
-    dev = ~first & ~later
     phase = np.digitize(x[:, [FEATURE_NAMES.index(side + "_previous_games")
                                for side in ("home", "away")]].mean(axis=1), [27, 54])
-    counts = [(int(g.sum()), int(paired[g].sum())) for g in (first, dev, later)]
+    boosting = dict(**config["model_parameters"], max_depth=2, n_estimators=200, random_state=config["seed"])
+    return dict(ids=ids, seasons=seasons, dates=dates, x=x, y=y, paired=paired, v=v, weights=weights,
+                market=market, target=target, phase=phase), boosting
+
+
+def published_split(games):
+    """Initial fit through 2022–23, DEV through January 15, 2025, TEST afterwards."""
+    first = games["seasons"] < 2023
+    later = games["dates"] > "2025-01-15"
+    dev = ~first & ~later
+    counts = [(int(g.sum()), int(games["paired"][g].sum())) for g in (first, dev, later)]
     if counts != [(13208, 248), (1794, 105), (1819, 43)]:
         raise ValueError(f"Published split membership changed: {counts}")
+    return first, dev, later
+
+
+def bundle(games, fit, evaluate, visible=None):
+    """Fitting archive for one partition; `visible` limits which evaluated games may use reports."""
+    paired = games["paired"]
+    shown = paired if visible is None else paired & visible
+    result = dict(train_y=games["y"][fit], target=games["target"][fit], weights=games["weights"][fit[paired]])
+    for key, group, mask in [("train", fit, paired), ("test", evaluate, shown)]:
+        result[key + "_x"] = games["x"][group]
+        result[key + "_mask"] = mask[group]
+        result[key + "_v"] = games["v"][(group & mask)[paired]]
+    return result
+
+
+def prepare(output, writer, odds):
+    games, boosting = forecast_games(writer, odds)
+    first, dev, later = published_split(games)
     for name, fit, evaluate in [("initial", first, dev), ("final", ~later, later)]:
-        bundle = dict(train_y=y[fit], target=target[fit], weights=weights[fit[paired]])
-        for key, group in [("train", fit), ("test", evaluate)]:
-            bundle[key + "_x"] = x[group]
-            bundle[key + "_mask"] = paired[group]
-            bundle[key + "_v"] = v[group[paired]]
-        np.savez_compressed(output / (name + ".npz"), **bundle)
-    params = dict(**config["model_parameters"], max_depth=2, n_estimators=200, random_state=config["seed"])
-    (output / "params.json").write_text(json.dumps(params, indent=2) + "\n")
+        np.savez_compressed(output / (name + ".npz"), **bundle(games, fit, evaluate))
+    (output / "params.json").write_text(json.dumps(boosting, indent=2) + "\n")
     with (output / "games.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["game_id", "date", "season", "split", "home_win", "with_reports", "phase"])
         splits = np.select([first, dev], ["train", "dev"], default="test")
-        w.writerows(zip(ids, dates, seasons, splits, y.astype(int), paired.astype(int), phase, strict=True))
+        w.writerows(zip(games["ids"], games["dates"], games["seasons"], splits, games["y"].astype(int),
+                        games["paired"].astype(int), games["phase"], strict=True))
 
 
 if __name__ == "__main__":

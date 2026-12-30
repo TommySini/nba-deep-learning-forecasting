@@ -28,3 +28,5 @@ On the 43 TEST games with reports, adding reports lowered Brier by 0.00158. The 
 Polymarket had the lowest Brier score on the 1,814 TEST games with a price at the forecast cutoff (0.1951 versus 0.2045 for the report model on those same games). On the 43 games with reports, Polymarket scored 0.2346 versus 0.2142 for the report model.
 
 [Reproduce the results](docs/reproduction.md) · [Numerical findings](results/report_forecasts.json) · [Data and provenance](reports/data.md)
+
+Ongoing experiments run through the [autoresearch loop](docs/autoresearch.md); its ledger is `results/experiments.jsonl`.
